@@ -7,7 +7,15 @@ from threading import Barrier
 import pytest
 
 from app import create_app, db
-from app.models import IotDevice, Sample, SensorReading, User, WaterSource, utcnow
+from app.models import (
+    IotAuditLog,
+    IotDevice,
+    Sample,
+    SensorReading,
+    User,
+    WaterSource,
+    utcnow,
+)
 from app.services.telemetri import (
     IngestError,
     accept_reading,
@@ -163,6 +171,41 @@ def test_concurrent_ingest_enforces_per_device_rate_limit_atomically(app):
         ).count() == 1
 
 
+def test_ingest_rate_limit_and_authentication_failures_are_audited(app):
+    app.config["IOT_INGEST_RATE_LIMIT"] = 2
+    app.config["IOT_INGEST_RATE_WINDOW_SECONDS"] = 60
+    client = app.test_client()
+
+    failed_auth = client.post(
+        "/api/iot/ingest",
+        json=_payload(ts="2026-11-24T12:05:00Z"),
+        headers={"X-API-Key": "invalid"},
+    )
+    assert failed_auth.status_code == 401
+    accepted = client.post(
+        "/api/iot/ingest",
+        json=_payload(ts="2026-11-24T12:05:01Z"),
+        headers={"X-API-Key": "demo-sensor-01-key"},
+    )
+    assert accepted.status_code == 202
+    limited = client.post(
+        "/api/iot/ingest",
+        json=_payload("SENSOR-02", ts="2026-11-24T12:05:02Z"),
+        headers={"X-API-Key": "demo-sensor-02-key"},
+    )
+    assert limited.status_code == 429
+    assert int(limited.headers["Retry-After"]) >= 1
+
+    with app.app_context():
+        events = {
+            entry.event_type: entry
+            for entry in IotAuditLog.query.order_by(IotAuditLog.id).all()
+        }
+        assert events["auth_failed"].device_identifier == "SENSOR-01"
+        assert events["auth_failed"].ip_address == "127.0.0.1"
+        assert events["rate_limited"].device_identifier == "SENSOR-02"
+
+
 def test_queue_processes_fifo_and_uses_same_diagnosis_tree(app):
     with app.app_context():
         first = accept_reading(
@@ -296,6 +339,43 @@ def test_admin_device_key_is_hashed_and_displayed_once(app):
         assert db.session.get(IotDevice, device_id) is not None
 
 
+def test_admin_rotates_device_key_once_and_audits_rotation(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    page = client.get("/admin/telemetri/perangkat")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
+    ).group(1)
+    rotated = client.post(
+        "/admin/telemetri/perangkat/1/rotasi-key",
+        data={"csrf_token": token},
+    )
+    assert rotated.status_code == 200
+    new_key = re.search(rb"<code>([^<]+)</code>", rotated.data).group(1).decode()
+    assert b"api_key_rotated" in rotated.data
+
+    next_page = client.get("/admin/telemetri/perangkat")
+    assert new_key.encode() not in next_page.data
+    old_key_response = client.post(
+        "/api/iot/ingest",
+        json=_payload(ts="2026-11-24T12:06:00Z"),
+        headers={"X-API-Key": "demo-sensor-01-key"},
+    )
+    assert old_key_response.status_code == 401
+    new_key_response = client.post(
+        "/api/iot/ingest",
+        json=_payload(ts="2026-11-24T12:06:01Z"),
+        headers={"X-API-Key": new_key},
+    )
+    assert new_key_response.status_code == 202
+
+    with app.app_context():
+        device = IotDevice.query.filter_by(kode="SENSOR-01").one()
+        events = IotAuditLog.query.filter_by(device_id=device.id).all()
+        assert any(event.event_type == "api_key_rotated" for event in events)
+        assert any(event.event_type == "auth_failed" for event in events)
+
+
 def test_admin_can_deactivate_and_delete_device_with_readings(app):
     client = app.test_client()
     assert _login(client).status_code == 302
@@ -315,6 +395,11 @@ def test_admin_can_deactivate_and_delete_device_with_readings(app):
     assert disabled.status_code == 302
     with app.app_context():
         assert db.session.get(IotDevice, device_id).aktif is False
+        status_event = IotAuditLog.query.filter_by(
+            device_id=device_id,
+            event_type="device_status_changed",
+        ).one()
+        assert "aktif ke nonaktif" in status_event.detail
 
     page = client.get("/admin/telemetri/perangkat")
     token = re.search(

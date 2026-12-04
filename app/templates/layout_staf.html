@@ -6,8 +6,13 @@
     <nav class="staff-nav">
       {% if current_user.role == "admin" %}
       <a class="staff-link {% if request.path == '/admin/dashboard' %}is-active{% endif %}" href="{{ url_for('pages.admin_dashboard') }}"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Dashboard wilayah</a>
+      <a class="staff-link {% if request.path.startswith('/admin/pengguna') %}is-active{% endif %}" href="{{ url_for('admin.pengguna') }}"><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>Pengguna</a>
+      <a class="staff-link {% if request.path.startswith('/admin/wilayah') %}is-active{% endif %}" href="{{ url_for('admin.wilayah') }}"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Wilayah</a>
+      <a class="staff-link {% if request.path.startswith('/admin/sumber-air') %}is-active{% endif %}" href="{{ url_for('admin.sumber_air') }}"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span>Sumber air</a>
+      <a class="staff-link {% if request.path.startswith('/admin/diagnosis') %}is-active{% endif %}" href="{{ url_for('admin.diagnosis') }}"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Parameter diagnosis</a>
       <a class="staff-link {% if request.path.startswith('/admin/jaringan') %}is-active{% endif %}" href="{{ url_for('admin.jaringan') }}"><span class="material-symbols-outlined" aria-hidden="true">hub</span>Jaringan</a>
       <a class="staff-link {% if request.path.startswith('/admin/telemetri/perangkat') %}is-active{% endif %}" href="{{ url_for('iot.devices') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Perangkat IoT</a>
+      <a class="staff-link {% if request.path == '/admin/notifikasi' %}is-active{% endif %}" href="{{ url_for('notifications.admin_log') }}"><span class="material-symbols-outlined" aria-hidden="true">notifications</span>Log notifikasi</a>
       {% else %}
       <a class="staff-link {% if request.path == '/petugas/dashboard' %}is-active{% endif %}" href="{{ url_for('pages.petugas_dashboard') }}"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Ringkasan</a>
       {% endif %}
@@ -22,6 +27,7 @@
   </aside>
   <main id="main-content" class="staff-main">
     {% include "partials/_toast.html" %}
+    {% include "partials/_notification_preview.html" %}
     {% block content %}{% endblock %}
   </main>
 </div>

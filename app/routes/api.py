@@ -1,9 +1,22 @@
-from flask import Blueprint, abort, g, jsonify, request, session
+import json
+import time
+from datetime import date
+
+from flask import (
+    Blueprint,
+    Response,
+    abort,
+    current_app,
+    g,
+    jsonify,
+    request,
+    session,
+    stream_with_context,
+    url_for,
+)
 
 from app import db
-from app.config import thresholds
 from app.models import (
-    EntryAction,
     IotDevice,
     RiverEdge,
     Sample,
@@ -16,12 +29,15 @@ from app.services.diagnosis import (
     build_decision_tree,
     build_diagnosis_trail,
     evaluate_measurements,
+    get_active_thresholds,
 )
 from app.services.jaringan import (
     build_source_graph,
     nearest_clean_source,
     trace_downstream,
+    upstream_pollution_impacts,
 )
+from app.services.ika import build_ika_analytics
 from app.services.riwayat import build_source_history
 from app.services.telemetri import (
     build_reading_queue,
@@ -29,7 +45,7 @@ from app.services.telemetri import (
     latest_readings,
     sensor_series,
 )
-from app.services.undo import build_undo_stack
+from app.services.undo import action_label, build_undo_stack
 from app.services.wilayah import region_dashboard_data
 
 api_bp = Blueprint("api", __name__, url_prefix="/api")
@@ -48,6 +64,32 @@ def _response(data, operation, time_complexity, space_complexity):
     )
 
 
+@api_bp.get("/analytics/trends")
+def ika_analytics():
+    period = request.args.get("period", "weekly")
+    try:
+        start_raw = request.args.get("start_date", "").strip()
+        end_raw = request.args.get("end_date", "").strip()
+        start_date = date.fromisoformat(start_raw) if start_raw else None
+        end_date = date.fromisoformat(end_raw) if end_raw else None
+        raw_region_id = request.args.get("region_id", "").strip()
+        region_id = int(raw_region_id) if raw_region_id else None
+        data = build_ika_analytics(
+            start_date=start_date,
+            end_date=end_date,
+            period=period,
+            region_id=region_id,
+        )
+    except (ValueError, LookupError) as error:
+        return jsonify({"error": str(error)}), 422
+    return _response(
+        data,
+        f"IKA {period} -> {data['result_count']} hasil",
+        "O(n)",
+        "O(n)",
+    )
+
+
 def _sample_item(sample, position=None):
     return {
         "id": sample.id,
@@ -59,6 +101,112 @@ def _sample_item(sample, position=None):
         "created_at": sample.created_at.isoformat(),
         "position": position,
     }
+
+
+def _public_iot_snapshot():
+    devices = IotDevice.query.order_by(IotDevice.kode).all()
+    latest = latest_readings(20)
+    latest_results = {}
+    for result in TestResult.query.order_by(
+        TestResult.created_at.desc(), TestResult.id.desc()
+    ).all():
+        latest_results.setdefault(result.source_id, result)
+
+    status_counts = {
+        "BERSIH": 0,
+        "WASPADA": 0,
+        "TIDAK_LAYAK": 0,
+        "BELUM_DIUJI": 0,
+    }
+    for source in WaterSource.query.all():
+        result = latest_results.get(source.id)
+        status = result.vonis if result and result.vonis else "BELUM_DIUJI"
+        status_counts[status] = status_counts.get(status, 0) + 1
+
+    return {
+        "devices": [
+            {
+                "id": device.id,
+                "source_id": device.source_id,
+                "source_name": device.source.nama,
+                "active": device.aktif,
+                "online": device_is_online(device),
+                "last_seen": (
+                    device.last_seen.isoformat() if device.last_seen else None
+                ),
+                "sensor_status": device.source.status_sensor,
+            }
+            for device in devices
+        ],
+        "readings": [
+            {
+                "id": reading.id,
+                "device_code": reading.device.kode,
+                "source_name": reading.source.nama,
+                "ph": reading.ph,
+                "kekeruhan_ntu": reading.kekeruhan_ntu,
+                "tds_mgl": reading.tds_mgl,
+                "status": reading.vonis,
+                "received_at": reading.diterima_at.isoformat(),
+            }
+            for reading in latest
+        ],
+        "source_status_counts": status_counts,
+    }
+
+
+def _lab_queue_snapshot():
+    lanes = build_sample_queue().display()
+    priority = [
+        _sample_item(sample, index)
+        for index, sample in enumerate(lanes["priority"], start=1)
+    ]
+    regular = [
+        _sample_item(sample, len(priority) + index)
+        for index, sample in enumerate(lanes["regular"], start=1)
+    ]
+    combined = priority + regular
+    return {
+        "priority": priority,
+        "regular": regular,
+        "front": combined[0] if combined else None,
+        "rear": combined[-1] if combined else None,
+        "size": len(combined),
+    }
+
+
+def _event_stream(snapshot_builder):
+    interval = float(current_app.config.get("SSE_POLL_INTERVAL_SECONDS", 2))
+    once = request.args.get("once") == "1"
+
+    @stream_with_context
+    def generate():
+        previous = None
+        last_heartbeat = time.monotonic()
+        while True:
+            snapshot = snapshot_builder()
+            encoded = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+            db.session.remove()
+            now = time.monotonic()
+            if encoded != previous:
+                yield f"event: update\ndata: {encoded}\n\n"
+                previous = encoded
+                last_heartbeat = now
+            elif now - last_heartbeat >= 15:
+                yield ": keep-alive\n\n"
+                last_heartbeat = now
+            if once:
+                break
+            time.sleep(interval)
+
+    return Response(
+        generate(),
+        mimetype="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @api_bp.get("/queue")
@@ -114,6 +262,7 @@ def stack_visualization():
         {
             "id": action.id,
             "action": action.aksi,
+            "action_label": action_label(action.aksi),
             "payload": action.payload_json,
             "created_at": action.created_at.isoformat(),
         }
@@ -228,21 +377,22 @@ def _decision_node(node):
 @role_required("petugas_lab", "admin")
 def decision_tree_visualization():
     decision_tree = build_decision_tree()
+    active = get_active_thresholds()
     data = {
         "root": _decision_node(decision_tree.root),
         "thresholds": {
-            "ph_min": thresholds.PH_MIN,
-            "ph_max": thresholds.PH_MAX,
-            "kekeruhan_max_ntu": thresholds.KEKERUHAN_MAX_NTU,
-            "tds_max_mgl": thresholds.TDS_MAX_MGL,
-            "is_example": thresholds.IS_EXAMPLE,
-            "regulation_source": thresholds.REGULATION_SOURCE,
+            "ph_min": active["PH_MIN"],
+            "ph_max": active["PH_MAX"],
+            "kekeruhan_max_ntu": active["KEKERUHAN_MAX_NTU"],
+            "tds_max_mgl": active["TDS_MAX_MGL"],
+            "is_example": active["IS_EXAMPLE"],
+            "regulation_source": active["REGULATION_SOURCE"],
         },
         "evaluation": None,
     }
     fields = ("ph", "kekeruhan_ntu", "tds_mgl")
     present = [field in request.args for field in fields]
-    operation = "build_decision_tree() dari thresholds.py"
+    operation = "build_decision_tree() dari konfigurasi ambang aktif"
     if any(present) and not all(present):
         return jsonify({"error": "Kirim ph, kekeruhan_ntu, dan tds_mgl bersama-sama."}), 422
     if all(present):
@@ -295,6 +445,12 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
             )
         return None, "Belum ada data"
 
+    def source_filter_status(source):
+        test_result = latest_results.get(source.id)
+        if test_result is None:
+            return "belum_diuji" if source.is_simulated else "belum_ada"
+        return test_result.vonis or "belum_diklasifikasikan"
+
     statuses = {source.id: source_status(source) for source in sources}
     return {
         "nodes": [
@@ -303,6 +459,7 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
                 "name": source.nama,
                 "status": statuses[source.id][0],
                 "status_label": statuses[source.id][1],
+                "filter_status": source_filter_status(source),
                 "has_test_result": source.id in latest_results,
                 "source_data": source.sumber_data,
                 "is_simulated": source.is_simulated,
@@ -310,6 +467,32 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
                 "sensor_status": source.status_sensor,
                 "lat": source.lat,
                 "lng": source.lng,
+                "region_name": source.region.nama if source.region else None,
+                "photo_url": (
+                    url_for("static", filename=source.foto_path)
+                    if source.foto_path
+                    else None
+                ),
+                "ph": (
+                    latest_results[source.id].ph
+                    if source.id in latest_results
+                    else None
+                ),
+                "kekeruhan_ntu": (
+                    latest_results[source.id].kekeruhan_ntu
+                    if source.id in latest_results
+                    else None
+                ),
+                "tds_mgl": (
+                    latest_results[source.id].tds_mgl
+                    if source.id in latest_results
+                    else None
+                ),
+                "measured_at": (
+                    latest_results[source.id].created_at.isoformat()
+                    if source.id in latest_results
+                    else None
+                ),
             }
             for source in sources
         ],
@@ -484,10 +667,65 @@ def telemetry_queue_visualization():
 @api_bp.get("/public/graph")
 def public_graph_visualization():
     data = _graph_data()
+    impacts = upstream_pollution_impacts()
+    nodes = {node["id"]: node for node in data["nodes"]}
+    warning_edges = {}
+    severity = {"WASPADA": 1, "TIDAK_LAYAK": 2}
+    for target_id, items in impacts.items():
+        target = nodes.get(target_id)
+        if target is None:
+            continue
+        target["potential_impacts"] = [
+            {
+                "upstream_source_id": item["source"].id,
+                "upstream_source_name": item["source"].nama,
+                "status": item["status"],
+                "distance_km": item["distance_km"],
+                "route": item["route"],
+            }
+            for item in items
+        ]
+        for item in items:
+            route = item["route"]
+            for index in range(len(route) - 1):
+                key = (route[index], route[index + 1])
+                previous = warning_edges.get(key)
+                if previous is None or severity[item["status"]] > severity[previous]:
+                    warning_edges[key] = item["status"]
+    for edge in data["edges"]:
+        edge["warning_status"] = warning_edges.get((edge["from"], edge["to"]))
+        edge["potential_impact"] = edge["warning_status"] is not None
     return _response(
         data,
         f"public graph -> {len(data['nodes'])} sumber, {len(data['edges'])} edge",
         "O(V+E)",
+        "O(V+E)",
+    )
+
+
+@api_bp.get("/public/pollution-impact/<int:source_id>")
+def public_pollution_impact(source_id):
+    source = db.session.get(WaterSource, source_id)
+    if source is None:
+        abort(404)
+    impacts = upstream_pollution_impacts().get(source_id, [])
+    data = {
+        "source": {"id": source.id, "name": source.nama},
+        "potential_impacts": [
+            {
+                "upstream_source_id": item["source"].id,
+                "upstream_source_name": item["source"].nama,
+                "status": item["status"],
+                "distance_km": item["distance_km"],
+                "route": item["route"],
+            }
+            for item in impacts
+        ],
+    }
+    return _response(
+        data,
+        f"upstream_pollution_impacts({source_id}) -> {len(impacts)} peringatan",
+        "O(H(V+E) log V)",
         "O(V+E)",
     )
 
@@ -543,3 +781,24 @@ def public_sensor_series(device_id):
         "O(n)",
         "O(n)",
     )
+
+
+@api_bp.get("/public/iot-snapshot")
+def public_iot_snapshot():
+    return _response(
+        _public_iot_snapshot(),
+        "snapshot IoT publik",
+        "O(n log n)",
+        "O(n)",
+    )
+
+
+@api_bp.get("/stream/iot")
+def iot_stream():
+    return _event_stream(_public_iot_snapshot)
+
+
+@api_bp.get("/stream/lab-queue")
+@role_required("petugas_lab", "admin")
+def lab_queue_stream():
+    return _event_stream(_lab_queue_snapshot)

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Notifikasi — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard notification-page">
+  <p class="eyebrow">PEMBARUAN AKUN</p><h1>Notifikasi</h1>
+  {% for entry in entries %}
+  <article class="card notification-entry{% if not entry.is_read %} is-unread{% endif %}">
+    <div class="notification-entry-heading"><h2>{{ entry.title }}</h2><time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at.strftime("%d %b %Y, %H:%M") }}</time></div>
+    <p>{{ entry.message }}</p>
+    {% if not entry.is_read %}
+    <form method="post" action="{{ url_for('notifications.mark_read', notification_id=entry.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-outline" type="submit">Tandai sudah dibaca</button>
+    </form>
+    {% else %}<span class="notification-read-label">Sudah dibaca</span>{% endif %}
+  </article>
+  {% else %}
+  <div class="empty-card"><h2>Belum ada notifikasi</h2><p>Pembaruan hasil uji dan peringatan sistem akan muncul di sini.</p></div>
+  {% endfor %}
+</section>
+{% endblock %}

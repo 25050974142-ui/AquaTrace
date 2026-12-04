@@ -2,6 +2,11 @@ from app import db
 from app.ds.linked_list import LinkedList
 from app.models import Sample, TestResult, WaterSource
 from app.services.diagnosis import evaluate_measurements
+from app.services.undo import (
+    recalculate_source_status,
+    record_action,
+    snapshot_test_result,
+)
 
 
 def build_source_history(source_id):
@@ -22,17 +27,7 @@ def search_history(source_id, result_id):
     return build_source_history(source_id).search(result_id)
 
 
-def _recalculate_source_status(source):
-    latest = (
-        TestResult.query.filter_by(source_id=source.id)
-        .filter(TestResult.vonis.isnot(None))
-        .order_by(TestResult.created_at.desc(), TestResult.id.desc())
-        .first()
-    )
-    source.status_terakhir = latest.vonis if latest else "belum_diuji"
-
-
-def delete_history_entry(source_id, result_id):
+def delete_history_entry(source_id, result_id, user_id=None):
     """Delete one history node, requeue its sample, and recalculate source status."""
     try:
         source = WaterSource.query.filter_by(id=source_id).with_for_update().first()
@@ -42,17 +37,36 @@ def delete_history_entry(source_id, result_id):
         result = history.delete(result_id)
         if result is None:
             return None
-        persisted = db.session.get(TestResult, result.id)
+        persisted = (
+            TestResult.query.filter_by(id=result.id, source_id=source_id)
+            .with_for_update()
+            .first()
+        )
         if persisted is None:
             return None
         if persisted.sumber_data == "publikasi":
             raise ValueError("Hasil publikasi hanya dapat diperbarui melalui data sumbernya.")
-        sample = db.session.get(Sample, persisted.sample_id)
+        sample = (
+            Sample.query.filter_by(id=persisted.sample_id)
+            .with_for_update()
+            .first()
+            if persisted.sample_id is not None
+            else None
+        )
+        if user_id is not None:
+            record_action(
+                user_id,
+                "hapus_hasil",
+                {
+                    "result": snapshot_test_result(persisted),
+                    "sample_status": sample.status if sample is not None else None,
+                },
+            )
         db.session.delete(persisted)
         if sample is not None:
             sample.status = "menunggu"
         db.session.flush()
-        _recalculate_source_status(source)
+        recalculate_source_status(source)
         db.session.commit()
         return result
     except Exception:
@@ -60,7 +74,7 @@ def delete_history_entry(source_id, result_id):
         raise
 
 
-def correct_history_entry(source_id, result_id, measurements):
+def correct_history_entry(source_id, result_id, measurements, user_id=None):
     """Correct a result in-place via LinkedList search and recompute the verdict."""
     try:
         source = WaterSource.query.filter_by(id=source_id).with_for_update().first()
@@ -70,19 +84,34 @@ def correct_history_entry(source_id, result_id, measurements):
         result = history.search(result_id)
         if result is None:
             return None
-        persisted = db.session.get(TestResult, result.id)
+        persisted = (
+            TestResult.query.filter_by(id=result.id, source_id=source_id)
+            .with_for_update()
+            .first()
+        )
         if persisted is None:
             return None
         if persisted.sumber_data == "publikasi":
             raise ValueError("Hasil publikasi tidak dapat dikoreksi dengan ambang contoh.")
+        before = snapshot_test_result(persisted)
         verdict, trace = evaluate_measurements(measurements)
         persisted.ph = float(measurements["ph"])
         persisted.kekeruhan_ntu = float(measurements["kekeruhan_ntu"])
         persisted.tds_mgl = float(measurements["tds_mgl"])
         persisted.vonis = verdict
         persisted.jejak_keputusan = " → ".join(trace)
+        if user_id is not None:
+            record_action(
+                user_id,
+                "koreksi_hasil",
+                {
+                    "result_id": persisted.id,
+                    "source_id": persisted.source_id,
+                    "before": before,
+                },
+            )
         db.session.flush()
-        _recalculate_source_status(source)
+        recalculate_source_status(source)
         db.session.commit()
         return persisted
     except Exception:

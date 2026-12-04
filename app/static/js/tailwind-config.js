@@ -4,37 +4,38 @@ window.tailwind.config = {
     extend: {
       colors: {
         aqua: {
-          canvas: "#ffffff",
-          "surface-soft": "#f1f4f7",
-          "ink-deep": "#0a1317",
-          ink: "#1c1e21",
-          charcoal: "#444950",
-          slate: "#4b4c4f",
-          steel: "#5d6c7b",
-          stone: "#8595a4",
-          hairline: "#ced0d4",
-          "hairline-soft": "#dee3e9",
-          "disabled-text": "#bcc0c4",
-          "ink-button": "#000000",
-          primary: "#0064e0",
-          "primary-deep": "#0457cb",
-          "primary-soft": "#0091ff",
-          "fb-blue": "#1876f2",
-          "selected-border": "#0143b5",
-          "oculus-purple": "#a121ce",
-          success: "#31a24c",
-          "success-soft": "#e7f5eb",
-          warning: "#f7b928",
-          "warning-soft": "#fff4d6",
-          attention: "#f2a918",
-          critical: "#e41e3f",
-          "critical-strong": "#f0284a",
-          "critical-soft": "#ffeaed",
-          "telemetry-soft": "#f8e9fc"
+          canvas: "#F5F8FA",
+          surface: "#FFFFFF",
+          "surface-soft": "#EDF3F6",
+          "ink-deep": "#172b3a",
+          ink: "#263d4d",
+          charcoal: "#0b3b60",
+          slate: "#647789",
+          steel: "#879aa8",
+          stone: "#cbd5e1",
+          hairline: "#dce6ec",
+          "hairline-soft": "#edf3f6",
+          "disabled-text": "#879aa8",
+          "ink-button": "#0b3b60",
+          primary: "#1597bb",
+          "primary-deep": "#0b3b60",
+          "primary-soft": "#38c6d9",
+          "fb-blue": "#1597bb",
+          "selected-border": "#0b3b60",
+          "oculus-purple": "#38c6d9",
+          success: "#16a37a",
+          "success-soft": "#d1fae5",
+          warning: "#e9a23b",
+          "warning-soft": "#fef3c7",
+          attention: "#9a5d00",
+          critical: "#dc5b62",
+          "critical-strong": "#ad333b",
+          "critical-soft": "#ffe4e6",
+          "telemetry-soft": "#ccfbf1"
         }
       },
       fontFamily: {
-        sans: ["Montserrat", "Helvetica", "Arial", "Noto Sans", "sans-serif"],
+        sans: ["Plus Jakarta Sans", "Inter", "Helvetica", "Arial", "sans-serif"],
         mono: ["JetBrains Mono", "Consolas", "monospace"]
       },
       fontWeight: {
@@ -96,7 +97,7 @@ window.tailwind.config = {
         lg: "1360px"
       },
       boxShadow: {
-        sticky: "0 1px 4px rgba(20, 22, 26, .3)"
+        sticky: "0 8px 26px rgba(15, 23, 42, .08)"
       }
     }
   }

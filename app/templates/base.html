@@ -4,53 +4,84 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AquaTrace — sistem pengujian dan pelacakan kualitas air.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#0b1f3a">
   <title>{% block title %}AquaTrace{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  {% if request.endpoint == "pages.publik" %}
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {% endif %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5004">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
   <header class="topbar">
-    <div class="topbar-brand">
-      {% if current_user and current_user.role in ("petugas_lab", "admin") %}
-      <button class="icon-button menu-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false" aria-controls="staff-navigation">
-        <span class="material-symbols-outlined" aria-hidden="true">menu</span>
-      </button>
-      {% endif %}
-      <a class="brand" href="{{ url_for('pages.landing') }}" aria-label="AquaTrace, beranda">
-        <span class="brand-mark material-symbols-outlined" aria-hidden="true">water_drop</span>
-        <span>AquaTrace</span>
-      </a>
-      <span class="sdg-chip">SDG 6 · Air Bersih</span>
+    <div class="nav-shell">
+      <div class="topbar-brand">
+        {% if current_user and current_user.role in ("petugas_lab", "admin") %}
+        <button class="icon-button menu-toggle" type="button" aria-label="Buka navigasi" aria-expanded="false" aria-controls="staff-navigation">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+        {% endif %}
+        <a class="brand" href="{{ url_for('pages.landing') }}" aria-label="AquaTrace, beranda">
+          <span class="brand-mark material-symbols-outlined" aria-hidden="true">water_drop</span>
+          <span>AquaTrace</span>
+        </a>
+        <span class="sdg-chip">SDG 6 · Air Bersih</span>
+      </div>
+      <nav class="topbar-actions" aria-label="Akun dan navigasi">
+        {% if request.endpoint == "pages.landing" %}
+          <a class="pill-tab landing-nav-link" href="#fitur">Fitur</a>
+          <a class="pill-tab landing-nav-link" href="#alur">Cara kerja</a>
+        {% endif %}
+        <a class="pill-tab {% if request.path.startswith('/publik') %}is-active{% endif %}" href="{{ url_for('pages.publik') }}"{% if request.path.startswith('/publik') %} aria-current="page"{% endif %}>Publik</a>
+        {% if current_user %}
+          <span class="account-name">{{ current_user.nama }}</span>
+          <a class="notification-nav-link" href="{{ url_for('notifications.index') }}" aria-label="Notifikasi, {{ notification_unread_count }} belum dibaca">
+            <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
+            <span>Notifikasi</span>
+            {% if notification_unread_count %}<strong class="notification-count">{{ notification_unread_count if notification_unread_count < 100 else "99+" }}</strong>{% endif %}
+          </a>
+          <form action="{{ url_for('auth.logout') }}" method="post" class="inline-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="button button-secondary" type="submit">Keluar</button>
+          </form>
+        {% else %}
+          <a class="pill-tab" href="{{ url_for('auth.login') }}">Masuk</a>
+          <a class="button button-primary" href="{{ url_for('auth.register') }}">Daftar</a>
+        {% endif %}
+      </nav>
     </div>
-    <nav class="topbar-actions" aria-label="Akun dan navigasi">
-      <a class="pill-tab {% if request.path.startswith('/publik') %}is-active{% endif %}" href="{{ url_for('pages.publik') }}">Publik</a>
-      {% if current_user %}
-        <span class="account-name">{{ current_user.nama }}</span>
-        <form action="{{ url_for('auth.logout') }}" method="post" class="inline-form">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="button button-secondary" type="submit">Keluar</button>
-        </form>
-      {% else %}
-        <a class="pill-tab" href="{{ url_for('auth.login') }}">Masuk</a>
-        <a class="button button-primary" href="{{ url_for('auth.register') }}">Daftar</a>
-      {% endif %}
-    </nav>
   </header>
 
   {% block app_layout %}
-  <main id="main-content" class="page-content">
+  <main id="main-content" class="page-content {% block page_class %}{% endblock %}">
     {% include "partials/_toast.html" %}
     {% block content %}{% endblock %}
   </main>
   {% endblock %}
 
   <footer class="site-footer">
-    <span>AquaTrace · Data simulasi</span>
-    <a href="{{ url_for('pages.publik') }}">Informasi publik</a>
+    <div class="footer-brand">
+      <strong>AquaTrace</strong>
+      <span>Data demo dan simulasi diberi label sesuai sumber.</span>
+    </div>
+    <nav aria-label="Tautan informasi">
+      <a href="{{ url_for('pages.publik') }}">Data publik</a>
+      <a href="{{ url_for('auth.login') }}">Masuk</a>
+      <a href="{{ url_for('auth.register') }}">Daftar</a>
+    </nav>
   </footer>
   {% include "partials/_modal_konfirmasi.html" %}
-  <script src="{{ url_for('static', filename='js/visualisasi.js') }}" defer></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+  {% if request.endpoint == "pages.publik" %}
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5004" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=5003" defer></script>
+  <script src="{{ url_for('static', filename='js/live.js') }}?v=5003" defer></script>
 </body>
 </html>

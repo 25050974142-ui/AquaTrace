@@ -198,3 +198,14 @@ def ensure_phase_d_schema():
         with db.engine.begin() as connection:
             _add_missing_columns(connection)
             _migrate_mysql_tables(connection)
+
+
+def ensure_admin_schema():
+    """Create the additive diagnosis-configuration history table if needed."""
+    from app.models import DiagnosisThresholdConfig
+
+    dialect = db.session.get_bind().dialect.name
+    if dialect not in {"sqlite", "mysql"}:
+        raise RuntimeError(f"Migrasi admin tidak mendukung database {dialect}.")
+    with db.engine.begin() as connection:
+        DiagnosisThresholdConfig.__table__.create(bind=connection, checkfirst=True)

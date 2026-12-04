@@ -1,0 +1,28 @@
+{% extends "layout_staf.html" %}
+{% block title %}Pengguna dan hak akses — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">ADMIN · RBAC</p><h1>Pengguna dan hak akses</h1>
+  <p class="muted">Akun admin aktif terakhir dan akun Anda sendiri dilindungi dari penurunan role atau penonaktifan.</p>
+  {% for user in users %}
+  <article class="card">
+    <h2>{{ user.nama }}</h2><p>{{ user.email }} · dibuat {{ user.created_at.strftime("%d %b %Y") }}</p>
+    <form method="post" action="{{ url_for('admin.perbarui_pengguna', user_id=user.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="role-{{ user.id }}">Role</label>
+      <select id="role-{{ user.id }}" name="role">
+        {% for role in ("warga", "petugas_lab", "admin") %}
+        <option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role|replace("_", " ")|title }}</option>
+        {% endfor %}
+      </select>
+      <label for="aktif-{{ user.id }}">Status akun</label>
+      <select id="aktif-{{ user.id }}" name="aktif">
+        <option value="true" {% if user.aktif %}selected{% endif %}>Aktif</option>
+        <option value="false" {% if not user.aktif %}selected{% endif %}>Nonaktif</option>
+      </select>
+      <button class="button button-core" type="submit">Simpan hak akses</button>
+    </form>
+  </article>
+  {% else %}<p>Belum ada pengguna.</p>{% endfor %}
+</section>
+{% endblock %}

@@ -1,7 +1,8 @@
 import json
 import math
 
-from sqlalchemy import select, update
+from flask import has_app_context
+from sqlalchemy import inspect, update
 
 from app import db
 from app.config import thresholds
@@ -28,8 +29,98 @@ MEASUREMENT_FIELDS = {
 MEASUREMENT_ORDER = ("ph", "kekeruhan_ntu", "tds_mgl")
 
 
+def diagnosis_threshold_presets():
+    return [
+        {
+            "id": "air_minum_permenkes",
+            "label": "Air Minum (Permenkes No. 2 Tahun 2023)",
+            "source": "Permenkes No. 2 Tahun 2023",
+            "ph_min": 6.5,
+            "ph_max": 8.5,
+            "kekeruhan_max_ntu": 3.0,
+            "tds_max_mgl": 300.0,
+            "turbidity_note": "",
+        },
+        {
+            "id": "sungai_kelas_i",
+            "label": "Air Sungai Kelas I (PP No. 22 Tahun 2021)",
+            "source": "PP No. 22 Tahun 2021, Lampiran VI",
+            "ph_min": 6.0,
+            "ph_max": 9.0,
+            "kekeruhan_max_ntu": 5.0,
+            "tds_max_mgl": 1000.0,
+            "turbidity_note": (
+                "Batas kekeruhan 5 NTU adalah nilai screening AquaTrace; "
+                "Lampiran VI menetapkan TSS, bukan kekeruhan."
+            ),
+        },
+        {
+            "id": "sungai_kelas_ii",
+            "label": "Air Sungai Kelas II (PP No. 22 Tahun 2021)",
+            "source": "PP No. 22 Tahun 2021, Lampiran VI",
+            "ph_min": 6.0,
+            "ph_max": 9.0,
+            "kekeruhan_max_ntu": 5.0,
+            "tds_max_mgl": 1000.0,
+            "turbidity_note": (
+                "Batas kekeruhan 5 NTU adalah nilai screening AquaTrace; "
+                "Lampiran VI menetapkan TSS, bukan kekeruhan."
+            ),
+        },
+        {
+            "id": "default_aquatrace",
+            "label": "Default AquaTrace (nilai contoh)",
+            "source": None,
+            "ph_min": thresholds.PH_MIN,
+            "ph_max": thresholds.PH_MAX,
+            "kekeruhan_max_ntu": thresholds.KEKERUHAN_MAX_NTU,
+            "tds_max_mgl": thresholds.TDS_MAX_MGL,
+            "turbidity_note": "",
+        },
+    ]
+
+
+def get_active_thresholds():
+    """Return the latest persisted thresholds, or the legacy example defaults."""
+    values = {
+        "PH_MIN": thresholds.PH_MIN,
+        "PH_MAX": thresholds.PH_MAX,
+        "KEKERUHAN_MAX_NTU": thresholds.KEKERUHAN_MAX_NTU,
+        "TDS_MAX_MGL": thresholds.TDS_MAX_MGL,
+        "IS_EXAMPLE": True,
+        "REGULATION_SOURCE": None,
+    }
+    if not has_app_context():
+        return values
+
+    from app.models import DiagnosisThresholdConfig
+
+    if not inspect(db.engine).has_table(DiagnosisThresholdConfig.__tablename__):
+        return values
+    config = DiagnosisThresholdConfig.query.order_by(
+        DiagnosisThresholdConfig.updated_at.desc(),
+        DiagnosisThresholdConfig.id.desc(),
+    ).first()
+    if config is not None:
+        presets = {item["id"]: item for item in diagnosis_threshold_presets()}
+        preset_id = config.catatan.partition(" | ")[0].removeprefix("Preset: ")
+        preset = presets.get(preset_id)
+        values.update(
+            {
+                "PH_MIN": config.ph_min,
+                "PH_MAX": config.ph_max,
+                "KEKERUHAN_MAX_NTU": config.kekeruhan_max_ntu,
+                "TDS_MAX_MGL": config.tds_max_mgl,
+                "IS_EXAMPLE": preset is None or preset["source"] is None,
+                "REGULATION_SOURCE": preset["source"] if preset else None,
+            }
+        )
+    return values
+
+
 def build_decision_tree():
-    """Construct the screening tree from the human-editable threshold config."""
+    """Construct the screening tree from the active threshold configuration."""
+    active = get_active_thresholds()
     clean = DecisionNode(verdict="BERSIH", message="Indikasi screening: BERSIH.")
     warning_tds = DecisionNode(verdict="WASPADA", message="Indikasi screening: WASPADA.")
     warning_turbidity = DecisionNode(
@@ -38,7 +129,7 @@ def build_decision_tree():
     ph_too_high = DecisionNode(
         feature="ph",
         operator=">",
-        threshold=thresholds.PH_MAX,
+        threshold=active["PH_MAX"],
         when_true=DecisionNode(
             verdict="TIDAK_LAYAK",
             message="Indikasi screening: TIDAK_LAYAK (pH di atas rentang contoh).",
@@ -46,12 +137,12 @@ def build_decision_tree():
         when_false=DecisionNode(
             feature="kekeruhan_ntu",
             operator=">",
-            threshold=thresholds.KEKERUHAN_MAX_NTU,
+            threshold=active["KEKERUHAN_MAX_NTU"],
             when_true=warning_turbidity,
             when_false=DecisionNode(
                 feature="tds_mgl",
                 operator=">",
-                threshold=thresholds.TDS_MAX_MGL,
+                threshold=active["TDS_MAX_MGL"],
                 when_true=warning_tds,
                 when_false=clean,
             ),
@@ -61,7 +152,7 @@ def build_decision_tree():
         DecisionNode(
             feature="ph",
             operator="<",
-            threshold=thresholds.PH_MIN,
+            threshold=active["PH_MIN"],
             when_true=DecisionNode(
                 verdict="TIDAK_LAYAK",
                 message="Indikasi screening: TIDAK_LAYAK (pH di bawah rentang contoh).",
@@ -153,6 +244,7 @@ def save_result(sample_id, tester_id, measurements):
         )
         if source is None:
             raise ValueError("Sumber air untuk sampel tidak ditemukan.")
+        previous_source_status = source.status_terakhir
         result = TestResult(
             sample_id=sample.id,
             source_id=sample.source_id,
@@ -172,54 +264,18 @@ def save_result(sample_id, tester_id, measurements):
             {"sample_id": sample.id, "result_id": result.id},
         )
         db.session.commit()
-        return result
     except Exception:
         db.session.rollback()
         raise
 
+    from app.services.notifikasi import notify_lab_result
+
+    notify_lab_result(sample, result, previous_source_status)
+    return result
+
 
 def undo_latest_result(tester_id):
-    """Undo the user's most recent saved result and recalculate source status."""
-    from app.models import EntryAction
+    """Compatibility wrapper for undoing the user's most recent saved result."""
+    from app.services.undo import undo_latest_result as undo_saved_result
 
-    action = (
-        EntryAction.query.filter_by(user_id=tester_id, aksi="simpan_hasil")
-        .order_by(EntryAction.created_at.desc(), EntryAction.id.desc())
-        .with_for_update()
-        .first()
-    )
-    if action is None:
-        return None
-    try:
-        payload = json.loads(action.payload_json)
-        sample_id = int(payload["sample_id"])
-        result_id = int(payload["result_id"])
-    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as error:
-        raise ValueError("Data aksi undo tidak valid.") from error
-
-    sample = (
-        Sample.query.filter_by(id=sample_id, status="selesai")
-        .with_for_update()
-        .first()
-    )
-    result = db.session.get(TestResult, result_id)
-    if sample is None or result is None or result.sample_id != sample.id:
-        raise ValueError("Hasil tidak dapat diurungkan karena status sudah berubah.")
-    source_id = sample.source_id
-    source = (
-        WaterSource.query.filter_by(id=source_id)
-        .with_for_update()
-        .first()
-    )
-    db.session.delete(result)
-    db.session.delete(action)
-    sample.status = "menunggu"
-    db.session.flush()
-    latest = (
-        TestResult.query.filter_by(source_id=source_id)
-        .order_by(TestResult.created_at.desc(), TestResult.id.desc())
-        .first()
-    )
-    source.status_terakhir = latest.vonis if latest else "belum_diuji"
-    db.session.commit()
-    return sample
+    return undo_saved_result(tester_id)

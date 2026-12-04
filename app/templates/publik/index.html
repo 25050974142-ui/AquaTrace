@@ -1,25 +1,101 @@
 {% extends "base.html" %}
 {% block title %}Kondisi air publik — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard">
+{% set status_totals = namespace(clean=0, warning=0, critical=0, untested=0) %}
+{% for source in all_sources %}
+  {% set latest = latest_results.get(source.id) %}
+  {% if latest and latest.vonis == "BERSIH" %}
+    {% set status_totals.clean = status_totals.clean + 1 %}
+  {% elif latest and latest.vonis == "WASPADA" %}
+    {% set status_totals.warning = status_totals.warning + 1 %}
+  {% elif latest and latest.vonis == "TIDAK_LAYAK" %}
+    {% set status_totals.critical = status_totals.critical + 1 %}
+  {% else %}
+    {% set status_totals.untested = status_totals.untested + 1 %}
+  {% endif %}
+{% endfor %}
+<section class="dashboard" data-live-kind="iot" data-live-stream-url="{{ url_for('api.iot_stream') }}" data-live-fallback-url="{{ url_for('api.public_iot_snapshot') }}">
   <header class="hero public-hero">
-    <p class="eyebrow">GEOMETRI DATA NYATA · PENGUKURAN DEMO</p>
-    <h1>Kondisi sumber air</h1>
-    <p class="lead">Geometri sungai dan wilayah mencantumkan sumbernya. Hasil uji dan telemetri demo diberi label simulasi; status bukan sertifikasi kelayakan air.</p>
+    <span class="public-hero-orb public-hero-orb-one" aria-hidden="true"></span>
+    <span class="public-hero-orb public-hero-orb-two" aria-hidden="true"></span>
+    <div class="public-bubbles" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <svg class="public-hero-waves" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
+      <path class="public-wave public-wave-back" d="M0,160 C180,230 280,70 480,145 C680,220 800,270 1020,150 C1220,42 1330,125 1440,85 L1440,320 L0,320 Z"></path>
+      <path class="public-wave public-wave-mid" d="M0,205 C160,130 330,260 520,190 C730,112 850,145 1020,205 C1190,265 1320,170 1440,190 L1440,320 L0,320 Z"></path>
+      <path class="public-wave public-wave-front" d="M0,235 C210,285 330,170 540,225 C750,280 900,210 1060,240 C1220,272 1340,215 1440,230 L1440,320 L0,320 Z"></path>
+    </svg>
+    <div class="public-hero-copy">
+      <div class="public-hero-topline">
+        <p class="eyebrow">GEOMETRI DATA NYATA · PENGUKURAN DEMO</p>
+        <span class="system-live"><span class="status-pulse" aria-hidden="true"></span>Sistem publik aktif</span>
+        <span class="live-indicator" data-live-indicator data-live-state="connecting" aria-live="polite"><span class="live-indicator-dot" aria-hidden="true"></span><span data-live-label>Menghubungkan</span></span>
+      </div>
+      <h1>Kondisi sumber air<span class="public-hero-period">.</span></h1>
+      <p class="lead">Pantau status dan telusuri jaringan sumber air di satu tempat. Pengukuran demo bukan sertifikasi kelayakan air.</p>
+      <a class="button button-core public-hero-action" href="#public-network">
+        Jelajahi jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+      </a>
+    </div>
   </header>
-  <div class="card-grid">
-    <article class="metric-card"><p class="metric-label">Sumber terdata</p><p class="metric-value">{{ source_count }}</p><p class="metric-caption">dari basis data saat ini</p></article>
-    <article class="metric-card"><p class="metric-label">Sudah memiliki hasil</p><p class="metric-value">{{ measured_count }}</p><p class="metric-caption">sumber dengan hasil pengukuran</p></article>
-    <article class="metric-card"><p class="metric-label">Indeks hasil bersih</p><p class="metric-value">{% if clean_index is not none %}{{ clean_index }}%{% else %}—{% endif %}</p><p class="metric-caption">{% if classified_count %}{{ clean_count }} dari {{ classified_count }} sumber terklasifikasi{% else %}Belum ada hasil yang diklasifikasikan{% endif %}</p></article>
-  </div>
-  {% set visual_key = "public-network" %}{% set visual_type = "graph" %}{% set visual_title = "Peta jaringan sumber" %}{% set visual_caption = "Node dan aliran dibaca dari API publik." %}{% set visual_api_url = url_for("api.public_graph_visualization") %}
-  {% include "partials/_visualisasi.html" %}
-  <section class="public-source-list" aria-labelledby="public-source-heading">
-    <h2 id="public-source-heading">Sumber dan status data</h2>
+  <section class="public-summary-panel" aria-labelledby="public-summary-title">
+    <div class="public-summary-heading">
+      <div>
+        <p class="eyebrow">RINGKASAN PUBLIK</p>
+        <h2 id="public-summary-title">Status titik pantau</h2>
+      </div>
+      <span class="public-summary-total"><strong data-count-up="{{ source_count }}">{{ source_count }}</strong> titik pantau</span>
+    </div>
+    <div class="public-status-grid">
+      <article class="public-status-card is-clean" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Bersih</span><strong class="public-status-value" data-count-up="{{ status_totals.clean }}" data-live-status-count="BERSIH">{{ status_totals.clean }}</strong><span class="public-status-card-note">titik pantau</span></article>
+      <article class="public-status-card is-warning" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Waspada</span><strong class="public-status-value" data-count-up="{{ status_totals.warning }}" data-live-status-count="WASPADA">{{ status_totals.warning }}</strong><span class="public-status-card-note">titik pantau</span></article>
+      <article class="public-status-card is-critical" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Tidak layak</span><strong class="public-status-value" data-count-up="{{ status_totals.critical }}" data-live-status-count="TIDAK_LAYAK">{{ status_totals.critical }}</strong><span class="public-status-card-note">titik pantau</span></article>
+      <article class="public-status-card is-neutral" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Belum diuji</span><strong class="public-status-value" data-count-up="{{ status_totals.untested }}" data-live-status-count="BELUM_DIUJI">{{ status_totals.untested }}</strong><span class="public-status-card-note">titik pantau</span></article>
+    </div>
+    <div class="ika-public-summary" aria-label="Ringkasan skor IKA AquaTrace">
+      <span>Skor IKA AquaTrace · 30 hari terakhir</span>
+      {% if ika_summary.average_score is not none %}
+      <strong>{{ ika_summary.average_score }} / 100 · {{ ika_summary.category }}</strong>
+      <small>{{ ika_summary.result_count }} hasil uji · indikator screening, bukan sertifikasi resmi</small>
+      {% else %}
+      <strong>Belum ada hasil uji pada periode ini</strong>
+      <small>Skor IKA merupakan indikator screening AquaTrace.</small>
+      {% endif %}
+    </div>
+  </section>
+  {% set online_device_total = namespace(value=0) %}
+  {% for device, is_online in device_statuses %}{% if is_online %}{% set online_device_total.value = online_device_total.value + 1 %}{% endif %}{% endfor %}
+  <section class="public-device-status" aria-labelledby="public-device-status-title">
+    <div class="public-source-heading">
+      <div><p class="eyebrow">STATUS IOT</p><h2 id="public-device-status-title">Perangkat sensor</h2></div>
+      <span class="source-result-count"><strong data-live-online-device-count>{{ online_device_total.value }}</strong> online</span>
+    </div>
+    <div class="card-grid">
+      {% for device, is_online in device_statuses %}
+      <article class="card" data-live-device-id="{{ device.id }}">
+        <h3>{{ device.source.nama }}</h3>
+        <span data-device-online-status>{% set status = "online" if is_online else "offline" %}{% include "partials/_status_badge.html" %}</span>
+      </article>
+      {% else %}
+      <p class="muted">Belum ada perangkat sensor terdaftar.</p>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="public-source-list" aria-labelledby="public-network-title">
+    {% set search_action = url_for("pages.publik") %}{% set public_search = true %}
+    {% include "partials/_source_search.html" %}
+    <p class="source-result-count public-filter-result-count" data-source-result-count>{{ sources|length }} sumber ditampilkan</p>
+    {% set visual_key = "public-network" %}{% set visual_type = "graph" %}{% set visual_title = "Jaringan sumber air" %}{% set visual_caption = "" %}{% set visual_eyebrow = "" %}{% set visual_header_tabs = true %}{% set visual_extra_class = "public-network-card" %}{% set visual_api_url = url_for("api.public_graph_visualization") %}
+    {% include "partials/_visualisasi.html" %}
+    {% set visual_eyebrow = "" %}{% set visual_header_tabs = false %}{% set visual_extra_class = "" %}
     <div class="card-grid">
       {% for source in sources %}
       {% set latest = latest_results.get(source.id) %}
-      <article class="card">
+      {% set filter_status = latest.vonis if latest and latest.vonis else "BELUM_DIUJI" %}
+      <article class="card public-source-card" data-source-card data-source-id="{{ source.id }}" data-source-name="{{ source.nama|lower }}" data-source-status="{{ filter_status }}">
+        {% include "partials/_source_photo.html" %}
         <h3>{{ source.nama }}</h3>
         {% set provenance_source = source.sumber_data|upper %}
         {% set provenance_simulated = source.is_simulated %}
@@ -38,18 +114,37 @@
           {% set provenance_simulated = latest.sumber_data in ("simulasi", "sensor_demo") %}
           {% include "partials/_provenance_badge.html" %}
         {% endif %}
+        {% if latest %}
+          <p class="source-reading">pH <strong>{{ latest.ph }}</strong><span aria-hidden="true">·</span>TDS <strong>{{ latest.tds_mgl }} mg/L</strong></p>
+        {% else %}
+          <p class="source-reading muted">Belum ada hasil pengukuran</p>
+        {% endif %}
+        {% set source_impacts = potential_impacts.get(source.id, []) %}
+        {% if source_impacts %}
+        <aside class="pollution-warning" role="status" data-pollution-warning>
+          <strong>Potensi terdampak pencemaran dari hulu</strong>
+          <ul>{% for impact in source_impacts %}<li>{{ impact.source.nama }} · {{ impact.status }} · {{ impact.distance_km|round(2) }} km</li>{% endfor %}</ul>
+          <span>Indikasi berdasarkan jaringan dan status uji terakhir, bukan konfirmasi pencemaran.</span>
+        </aside>
+        {% endif %}
       </article>
+      {% else %}
+      <div class="empty-card source-filter-empty"><h3>Tidak ada sumber yang cocok</h3><p>Ubah atau reset kriteria pencarian untuk melihat sumber lainnya.</p></div>
       {% endfor %}
     </div>
+    <p class="source-filter-empty" data-source-empty hidden>Tidak ada sumber yang cocok dengan filter ini.</p>
   </section>
-  {% set visual_key = "public-feed" %}{% set visual_type = "telemetry-feed" %}{% set visual_title = "Feed sensor terkini" %}{% set visual_caption = "Data ringkas perangkat tanpa informasi identitas pengguna." %}{% set visual_api_url = url_for("api.public_telemetry_visualization") %}
-  {% include "partials/_visualisasi.html" %}
-  <h2 class="telemetry-accent">Grafik sensor</h2>
-  {% for device_id in device_ids %}
-    {% set visual_key = "public-sensor-" ~ device_id %}{% set visual_type = "sparkline" %}{% set visual_title = "Sensor #" ~ device_id %}{% set visual_caption = "Jendela bacaan terbaru dari API publik." %}{% set visual_api_url = url_for("api.public_sensor_series", device_id=device_id) %}
+  <details class="public-telemetry-details">
+    <summary>Detail telemetri dan grafik sensor</summary>
+    {% set visual_key = "public-feed" %}{% set visual_type = "telemetry-feed" %}{% set visual_title = "Feed sensor terkini" %}{% set visual_caption = "Data ringkas perangkat tanpa informasi identitas pengguna." %}{% set visual_api_url = url_for("api.public_telemetry_visualization") %}
     {% include "partials/_visualisasi.html" %}
-  {% else %}
-    {% set empty_title = "Belum ada perangkat sensor" %}{% set empty_message = "Grafik akan tersedia setelah perangkat mengirim data." %}{% set empty_icon = "sensors_off" %}{% include "partials/_empty_state.html" %}
-  {% endfor %}
+    <h2 class="telemetry-accent">Grafik sensor</h2>
+    {% for device_id in device_ids %}
+      {% set visual_key = "public-sensor-" ~ device_id %}{% set visual_type = "sparkline" %}{% set visual_title = "Sensor #" ~ device_id %}{% set visual_caption = "Jendela bacaan terbaru dari API publik." %}{% set visual_api_url = url_for("api.public_sensor_series", device_id=device_id) %}
+      {% include "partials/_visualisasi.html" %}
+    {% else %}
+      {% set empty_title = "Belum ada perangkat sensor" %}{% set empty_message = "Grafik akan tersedia setelah perangkat mengirim data." %}{% set empty_icon = "sensors_off" %}{% include "partials/_empty_state.html" %}
+    {% endfor %}
+  </details>
 </section>
 {% endblock %}

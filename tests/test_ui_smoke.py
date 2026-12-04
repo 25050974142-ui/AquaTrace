@@ -53,15 +53,42 @@ def _get_all(client, paths):
 def test_public_routes_render_without_login(app):
     client = app.test_client()
     _get_all(client, ["/", "/publik", "/publik/telemetri", "/login", "/register"])
+    public_page = client.get("/publik").get_data(as_text=True)
+    assert 'data-graph-view-switch-host' in public_page
+    assert 'id="public-network-title">Jaringan sumber air</h2>' in public_page
+    assert 'class="public-filter-actions"' in public_page
+    login_page = client.get("/login").get_data(as_text=True)
+    register_page = client.get("/register").get_data(as_text=True)
+    assert 'data-water-orb' in login_page and 'name="csrf_token"' in login_page
+    assert 'data-water-orb' in register_page and 'data-password-strength' in register_page
+    assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
+    assert b"aquatrace.css?v=5004" in landing.data
+    assert b"visualisasi.js?v=5004" in landing.data
+    assert b"app.js?v=5003" in landing.data
+    assert b"live.js?v=5003" in landing.data
+    assert b"gsap/3.12.5/gsap.min.js" in landing.data
+    assert b"gsap/3.12.5/ScrollTrigger.min.js" in landing.data
+    assert b"Plus+Jakarta+Sans" in landing.data
+    assert b'id="fitur"' in landing.data and b'id="alur"' in landing.data
+    assert b'data-visual="graph"' in landing.data
+    with app.app_context():
+        assert f'data-value="{WaterSource.query.count()}"'.encode() in landing.data
+        assert f'data-value="{Sample.query.count()}"'.encode() in landing.data
     stylesheet = client.get("/static/css/aquatrace.css")
     assert stylesheet.status_code == 200
-    assert b"montserrat-v31-300.ttf" in stylesheet.data
+    assert b"--primary: #1597bb" in stylesheet.data
+    assert b"cubic-bezier(.22, 1, .36, 1)" in stylesheet.data
     assert client.get("/static/fonts/montserrat-v31-300.ttf").status_code == 200
     assert client.get("/static/fonts/jetbrains-mono-v24-400.ttf").status_code == 200
     assert client.get("/static/fonts/material-symbols-outlined-v387.ttf").status_code == 200
-    assert client.get("/api/public/graph").status_code == 200
+    graph_response = client.get("/api/public/graph")
+    assert graph_response.status_code == 200
+    assert all(
+        {"filter_status", "ph", "tds_mgl", "measured_at"} <= node.keys()
+        for node in graph_response.json["data"]["nodes"]
+    )
     assert client.get("/api/public/telemetry/latest").status_code == 200
     real_node = next(
         node
@@ -72,8 +99,34 @@ def test_public_routes_render_without_login(app):
     assert real_node["status"] is None
     assert real_node["status_label"] == "Belum ada data"
     public_page = client.get("/publik").get_data(as_text=True)
+    assert "leaflet@1.9.4/dist/leaflet.css" in public_page
+    assert "leaflet@1.9.4/dist/leaflet.js" in public_page
+    assert 'data-live-kind="iot"' in public_page
+    assert "data-live-online-device-count" in public_page
     assert "Data nyata (sumber: OSM)" in public_page
     assert "Belum ada data" in public_page
+    assert "data-count-up=" in public_page
+    assert "Status titik pantau" in public_page
+    assert "Skor IKA AquaTrace" in public_page
+    assert public_page.count("data-public-status-card") == 4
+    assert "public-summary-panel" in public_page and "public-status-grid" in public_page
+    assert 'id="public-network"' in public_page
+    assert 'data-source-filter' in public_page
+    assert 'data-filter-toggle' in public_page and 'data-filter-advanced' in public_page
+    assert 'class="public-telemetry-details"' in public_page
+    assert 'data-graph-view-switch-host' in public_page
+
+
+def test_admin_iot_page_exposes_live_device_feed_and_sensor_charts(app):
+    client = app.test_client()
+    assert _login(client, "admin@aquatrace.test").status_code == 302
+    response = client.get("/admin/telemetri/perangkat")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    assert 'data-live-kind="iot"' in page
+    assert 'data-live-device-id="' in page
+    assert 'data-visual="telemetry-feed"' in page
+    assert 'data-visual="sparkline"' in page
 
 
 def test_warga_routes_render_and_visual_apis_are_present(app):
@@ -98,6 +151,14 @@ def test_warga_routes_render_and_visual_apis_are_present(app):
         "/warga/terdekat",
     ]
     _get_all(client, paths)
+    warga_dashboard = client.get("/warga/dashboard").get_data(as_text=True)
+    assert "Halo, Warga Demo" in warga_dashboard
+    assert 'data-stat="my-sources"' in warga_dashboard
+    assert "Sampel saya" in warga_dashboard
+    report_form = client.get("/warga/sumber/baru").get_data(as_text=True)
+    assert 'enctype="multipart/form-data"' in report_form
+    assert 'data-geolocation-button' in report_form
+    assert 'name="foto"' in report_form
     detail = client.get(f"/warga/sampel/{sample_id}").get_data(as_text=True)
     assert 'data-visual="queue"' in detail
     assert 'data-visual="linked-list"' in detail
@@ -123,6 +184,11 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
         "/petugas/telemetri",
     ]
     _get_all(client, paths)
+    dashboard = client.get("/petugas/dashboard").get_data(as_text=True)
+    assert "Ringkasan pemeriksaan" in dashboard
+    assert "Ruang kerja siap digunakan" not in dashboard
+    assert 'data-stat="waiting"' in dashboard
+    assert "Sampel terbaru" in dashboard and "Hasil terbaru" in dashboard
     page = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)
     token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
     response = client.post(
@@ -158,6 +224,12 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
             "/petugas/telemetri",
         ],
     )
+    admin_dashboard = client.get("/admin/dashboard").get_data(as_text=True)
+    assert 'data-stat="sources"' in admin_dashboard
+    assert "Sumber per wilayah" in admin_dashboard
+    assert "Sampel terbaru" in admin_dashboard
+    assert 'data-visual="ika-analytics"' in admin_dashboard
+    assert 'data-analytics-filters' in admin_dashboard
     styleguide = client.get("/styleguide").get_data(as_text=True)
     for visual in (
         "queue",

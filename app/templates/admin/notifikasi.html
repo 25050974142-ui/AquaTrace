@@ -1,0 +1,27 @@
+{% extends "layout_staf.html" %}
+{% block title %}Log notifikasi — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">ADMIN · AUDIT NOTIFIKASI</p><h1>Log notifikasi</h1>
+  {% if entries %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Waktu</th><th>Penerima</th><th>Kanal</th><th>Peristiwa</th><th>Status</th><th>Judul dan pesan</th><th>Dibaca</th></tr></thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr>
+          <td>{{ entry.created_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+          <td>{{ entry.user.nama if entry.user else "Eksternal / umum" }}</td>
+          <td>{{ entry.channel }}</td>
+          <td>{{ entry.event_type }}</td>
+          <td>{{ entry.status }}</td>
+          <td><strong>{{ entry.title }}</strong><br>{{ entry.message }}</td>
+          <td>{{ "Ya" if entry.is_read else "Belum" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-card"><h2>Belum ada log notifikasi</h2><p>Pengiriman notifikasi akan tercatat di sini.</p></div>{% endif %}
+</section>
+{% endblock %}

@@ -9,9 +9,9 @@ from app.services.diagnosis import (
     build_diagnosis_trail,
     evaluate_measurements,
     save_result,
-    undo_latest_result,
     validate_measurements,
 )
+from app.services.undo import undo_latest_action
 from seed import seed_database
 
 
@@ -118,8 +118,8 @@ def test_diagnosis_trail_is_lifo_and_result_undo_recalculates_source(app):
         assert source.status_terakhir == "WASPADA"
         assert EntryAction.query.filter_by(user_id=lab.id).count() == 2
 
-        undone = undo_latest_result(lab.id)
-        assert undone.id == second.id
+        undone = undo_latest_action(lab.id)
+        assert undone.sample_id == second.id
         assert second.status == "menunggu"
         assert source.status_terakhir == "BERSIH"
         assert TestResult.query.filter_by(sample_id=second.id).count() == 0

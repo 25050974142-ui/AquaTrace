@@ -1,9 +1,47 @@
 {% extends "layout_staf.html" %}
 {% block title %}Dashboard wilayah — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard"><p class="eyebrow">ADMIN · TREE WILAYAH</p><h1>Dashboard wilayah</h1>
+<section class="dashboard" aria-labelledby="page-title">
+  <header class="dashboard-intro">
+    <div><p class="eyebrow">ADMINISTRATOR · RINGKASAN</p><h1 id="page-title">Dashboard wilayah</h1><p class="lead">Ikhtisar sumber, pemeriksaan, dan respons perangkat; struktur wilayah di bawah mengikuti data yang tersedia.</p></div>
+    <div class="actions dashboard-actions">
+      <a class="button button-secondary" href="{{ url_for('admin.jaringan') }}">Kelola jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <a class="button button-core" href="{{ url_for('iot.devices') }}">Perangkat IoT <span class="material-symbols-outlined" aria-hidden="true">sensors</span></a>
+    </div>
+  </header>
+  {% include "partials/_workspace_metrics.html" %}
+  <div class="dashboard-note">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <p>Hitungan mencakup data simulasi/seed sesuai label sumber. {{ contaminated_count }} sumber tercatat berstatus tidak layak; status ini bukan sertifikasi kualitas air.</p>
+  </div>
+  <section class="visual-card" data-visual="ika-analytics" data-api-url="{{ url_for('api.ika_analytics') }}" aria-labelledby="ika-analytics-title">
+    <div class="visual-heading">
+      <div>
+        <h2 id="ika-analytics-title">Analitik tren kualitas air</h2>
+        <p class="visual-caption">Skor IKA AquaTrace adalah indikator screening internal, bukan indeks resmi atau sertifikasi mutu.</p>
+      </div>
+    </div>
+    <form class="analytics-filters" data-analytics-filters>
+      <label>Periode
+        <select name="period"><option value="weekly">Mingguan</option><option value="monthly">Bulanan</option></select>
+      </label>
+      <label>Dari tanggal <input type="date" name="start_date"></label>
+      <label>Sampai tanggal <input type="date" name="end_date"></label>
+      <label>Wilayah
+        <select name="region_id">
+          <option value="">Semua wilayah</option>
+          {% for region in analytics_regions %}<option value="{{ region.id }}">{{ region.nama }} · {{ region.level }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="button button-secondary" type="submit">Terapkan filter</button>
+    </form>
+    <div class="visual-content" aria-live="polite" aria-busy="true">
+      <p class="visual-loading" role="status">Memuat analitik IKA…</p>
+    </div>
+  </section>
   {% set visual_key = "region-tree" %}{% set visual_type = "region-tree" %}{% set visual_title = "Sumber per wilayah" %}{% set visual_caption = "Rekap wilayah dan status sumber diambil dari API." %}{% set visual_api_url = url_for("api.region_tree_visualization") %}
   {% include "partials/_visualisasi.html" %}
+  {% include "partials/_workspace_activity.html" %}
   <noscript>
     {% macro region_nodes(node) %}
       {% if node.type == "region" %}

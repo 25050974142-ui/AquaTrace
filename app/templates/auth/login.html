@@ -1,17 +1,65 @@
 {% extends "base.html" %}
 {% block title %}Masuk — AquaTrace{% endblock %}
+{% block page_class %}auth-page-content{% endblock %}
 {% block content %}
-<section class="form-card" aria-labelledby="page-title">
-  <p class="eyebrow">AKUN AQUATRACE</p>
-  <h1 id="page-title">Masuk</h1>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required maxlength="255">
-    <label for="password">Kata sandi</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
-    <button class="button button-dark button-wide" type="submit">Masuk</button>
-  </form>
-  <p class="form-footer">Belum punya akun? <a href="{{ url_for('auth.register') }}">Daftar sebagai warga</a></p>
+<section class="auth-shell" aria-label="Masuk ke AquaTrace">
+  <aside class="auth-aside">
+    <a class="auth-identity" href="{{ url_for('pages.landing') }}" aria-label="AquaTrace, beranda">
+      <span class="material-symbols-outlined" aria-hidden="true">water_drop</span>
+      <span>AquaTrace</span>
+    </a>
+    <div class="auth-aside-copy">
+      <span class="auth-kicker"><span class="material-symbols-outlined" aria-hidden="true">public</span> SDG 6 · AIR BERSIH</span>
+      <h2>Air bersih, terpantau bersama.</h2>
+      <p>Kenali kondisi sumber air dan ikuti setiap proses pemeriksaannya dengan data yang transparan.</p>
+      <ul class="auth-benefits">
+        <li><span class="material-symbols-outlined" aria-hidden="true">water_drop</span><span>Pantau sumber air di sekitar Anda</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">science</span><span>Ikuti proses dan riwayat pengujian</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">device_hub</span><span>Telusuri data sensor secara terbuka</span></li>
+      </ul>
+    </div>
+    <div class="auth-visual">
+      <div class="water-orb" data-water-orb aria-hidden="true">
+        <span class="water-orb-glow"></span>
+        <span class="water-orb-continent"></span>
+        <span class="water-orb-wave water-orb-wave-back"></span>
+        <span class="water-orb-wave water-orb-wave-front"></span>
+        <span class="water-orb-highlight"></span>
+        <span class="water-orb-ring water-orb-ring-one"></span>
+        <span class="water-orb-ring water-orb-ring-two"></span>
+      </div>
+      <span class="auth-visual-label"><span class="material-symbols-outlined" aria-hidden="true">sensors</span> Data transparan · Dampak terlacak</span>
+    </div>
+    <p class="auth-aside-note">Bersama menjaga akses air bersih untuk semua.</p>
+  </aside>
+  <div class="auth-main">
+    <section class="form-card auth-card" aria-labelledby="page-title">
+      <p class="eyebrow">SELAMAT DATANG KEMBALI</p>
+      <h1 id="page-title">Masuk ke akun</h1>
+      <p class="auth-intro">Lanjutkan memantau sumber dan kualitas air Anda.</p>
+      <form method="post" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="email">Email</label>
+        <div class="email-field">
+          <input id="email" name="email" type="email" autocomplete="email" required maxlength="255" placeholder="nama@email.com">
+          <span class="material-symbols-outlined email-valid-icon" data-email-valid aria-hidden="true" hidden>check_circle</span>
+        </div>
+        <label for="password">Kata sandi</label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Masukkan kata sandi">
+          <button class="password-toggle" type="button" data-password-toggle aria-controls="password" aria-label="Tampilkan kata sandi" aria-pressed="false">
+            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          </button>
+        </div>
+        <button class="button button-core button-wide" type="submit">
+          <span data-submit-label>Masuk</span>
+          <span class="material-symbols-outlined submit-arrow" aria-hidden="true">arrow_forward</span>
+          <span class="submit-spinner" aria-hidden="true" hidden></span>
+        </button>
+      </form>
+      <p class="form-footer">Belum punya akun? <a href="{{ url_for('auth.register') }}">Daftar sebagai warga</a></p>
+      <p class="auth-data-note"><span class="material-symbols-outlined" aria-hidden="true">shield</span> Data akun Anda dijaga dengan aman.</p>
+    </section>
+  </div>
 </section>
 {% endblock %}

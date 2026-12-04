@@ -1,0 +1,5 @@
+{% if source.foto_path %}
+<figure class="source-photo">
+  <img src="{{ url_for('static', filename=source.foto_path) }}" alt="Foto kondisi sumber air {{ source.nama }}" loading="lazy">
+</figure>
+{% endif %}

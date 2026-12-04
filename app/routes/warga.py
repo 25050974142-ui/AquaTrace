@@ -4,7 +4,10 @@ from app import db
 from app.models import Region, Sample, WaterSource
 from app.routes.auth import role_required
 from app.services.antrean import queue_position, submit_sample
+from app.services.jaringan import upstream_pollution_impacts
+from app.services.pencarian import region_filter_options, search_water_sources
 from app.services.riwayat import build_source_history
+from app.services.uploads import remove_source_photo, store_source_photo
 
 warga_bp = Blueprint("warga", __name__, url_prefix="/warga")
 
@@ -32,16 +35,27 @@ def sumber_baru():
         if not (-90 <= lat <= 90 and -180 <= lng <= 180):
             flash("Koordinat berada di luar rentang yang valid.", "error")
             return redirect(url_for("warga.sumber_baru"))
+        try:
+            foto_path = store_source_photo(request.files.get("foto"))
+        except ValueError as error:
+            flash(str(error), "error")
+            return redirect(url_for("warga.sumber_baru"))
         source = WaterSource(
             nama=nama,
             tipe=tipe,
             region_id=region.id,
             lat=lat,
             lng=lng,
+            foto_path=foto_path,
             dibuat_oleh=g.user.id,
         )
         db.session.add(source)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            remove_source_photo(foto_path)
+            raise
         flash("Sumber air berhasil dilaporkan.", "success")
         return redirect(url_for("warga.dashboard"))
 
@@ -59,7 +73,32 @@ def dashboard():
         .order_by(Sample.created_at.desc())
         .all()
     )
-    return render_template("warga/dashboard.html", sources=sources, samples=samples)
+    return render_template(
+        "warga/dashboard.html",
+        sources=sources,
+        samples=samples,
+        source_count=len(sources),
+        waiting_count=sum(sample.status == "menunggu" for sample in samples),
+        processing_count=sum(sample.status == "diproses" for sample in samples),
+        completed_count=sum(sample.status == "selesai" for sample in samples),
+    )
+
+
+@warga_bp.get("/cari-sumber")
+@role_required("warga")
+def cari_sumber():
+    try:
+        results = search_water_sources(request.args)
+    except ValueError as error:
+        flash(str(error), "error")
+        results = []
+    return render_template(
+        "warga/cari_sumber.html",
+        results=results,
+        regions=region_filter_options(),
+        search_filters=request.args,
+        potential_impacts=upstream_pollution_impacts(),
+    )
 
 
 @warga_bp.route("/sampel/baru", methods=["GET", "POST"])
@@ -111,4 +150,5 @@ def riwayat_sumber(source_id):
         "warga/riwayat.html",
         source=source,
         entries=build_source_history(source_id).traverse(),
+        potential_impacts=upstream_pollution_impacts().get(source_id, []),
     )

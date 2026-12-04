@@ -9,8 +9,8 @@ memakai snapshot data nyata yang mencantumkan sumbernya.
 
 - Python 3.12 atau lebih baru
 - SQLite untuk pengembangan dan pengujian lokal
-- MySQL 8+ opsional untuk penggunaan multi-user; koneksi dikonfigurasi melalui
-  `DATABASE_URL`
+- PostgreSQL atau MySQL opsional untuk penggunaan multi-user; koneksi
+  dikonfigurasi melalui `DATABASE_URL`
 
 ## Instalasi awal
 
@@ -19,10 +19,49 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 Copy-Item .env.example .env
+python -m flask --app run.py db upgrade
 python seed.py
 python run.py
 pytest
 ```
+
+## Migrasi database
+
+Database baru dibangun dari revisi Alembic dengan `flask --app run.py db upgrade`.
+Untuk database lama yang sebelumnya dikelola melalui `db.create_all()` atau
+`data_migrations.py`, buat backup dan pastikan skemanya sesuai baseline sebelum
+menandainya dengan `flask --app run.py db stamp a9b1174ddd8f`; setelah itu
+jalankan `flask --app run.py db upgrade` untuk menerapkan revisi berikutnya.
+Jangan menjalankan baseline `upgrade` langsung terhadap database lama yang belum
+di-stamp. `db.create_all()` tetap digunakan oleh tes terisolasi dan jalur seed
+legacy.
+
+## Deployment produksi
+
+Gunakan `.env.example` sebagai daftar konfigurasi, lalu isi `.env` atau secret
+manager di lingkungan deployment. Produksi memerlukan `APP_ENV=production`,
+`SECRET_KEY` acak yang kuat, dan `DATABASE_URL`; aplikasi menolak memakai nilai
+development/SQLite implisit jika salah satu konfigurasi wajib tersebut tidak ada.
+`FLASK_ENV` tetap didukung sebagai fallback jika `APP_ENV` belum diatur.
+
+Instal dependensi dan terapkan migrasi, kemudian jalankan Gunicorn pada sistem
+Linux/Unix:
+
+```sh
+python -m pip install -r requirements.txt
+flask --app wsgi:app db upgrade
+gunicorn --workers 1 --worker-class gthread --threads 8 --bind 0.0.0.0:8000 wsgi:app
+```
+
+Letakkan Nginx atau reverse proxy tepercaya di depan Gunicorn untuk TLS. `ProxyFix`
+aktif secara default pada mode produksi untuk meneruskan skema HTTPS dan alamat
+klien ke Flask; atur `PROXY_FIX_X_FOR`, `PROXY_FIX_X_PROTO`, `PROXY_FIX_X_HOST`,
+dan `PROXY_FIX_X_PORT` agar sesuai jumlah proxy yang benar-benar dipercaya.
+Jangan aktifkan kepercayaan proxy untuk header yang dapat dikirim langsung oleh
+klien publik. Contoh ini memakai worker ber-thread agar koneksi SSE tidak
+menghabiskan worker sinkron. Limiter IoT saat ini menyimpan hitungan di memori
+proses, jadi gunakan satu worker; deployment multi-worker/replica memerlukan
+backend limiter bersama agar batas berlaku konsisten.
 
 **Peringatan keamanan:** `SECRET_KEY` bawaan pada `config.py` hanya untuk
 pengembangan. Sebelum deploy atau penggunaan di luar lingkungan lokal, wajib
@@ -37,11 +76,52 @@ Untuk mensimulasikan sensor, gunakan contoh perintah pada
 
 - Akun demo tiga role, akses role di server, dan CSRF pada form.
 - Warga dapat melaporkan sumber, mengajukan sampel, dan melihat antrean/status.
+- Form laporan sumber menerima foto JPG/JPEG/PNG/WebP hingga 5 MB dan dapat
+  mengisi koordinat melalui Geolocation API; lokasi tetap dapat dimasukkan manual.
+- Pencarian sumber di halaman warga, admin, dan publik mendukung filter gabungan
+  nama, sub-wilayah, jenis, status, rentang parameter uji terakhir, serta tanggal.
+- Detail sumber warga dan daftar publik menandai potensi dampak dari hulu melalui
+  jaringan sungai jika status uji terakhir di hulu `WASPADA` atau `TIDAK_LAYAK`;
+  peringatan ini adalah indikasi jaringan, bukan konfirmasi pencemaran.
 - Petugas dapat mengambil sampel FIFO prioritas, menjalankan wizard diagnosis,
-  mengurungkan hasil, serta mengoreksi/menghapus riwayat.
+  serta mengurungkan simpan, koreksi, dan penghapusan riwayat uji.
 - Admin dapat melihat hitungan tercemar per wilayah dan mengelola edge jaringan.
+- Admin dapat memilih preset screening yang merujuk Permenkes No. 2 Tahun 2023
+  atau PP No. 22 Tahun 2021; nilai yang disimpan menjadi versi parameter baru
+  beserta catatan preset. Batas kekeruhan pada preset sungai adalah nilai internal
+  AquaTrace karena Lampiran VI PP 22/2021 mengatur TSS, bukan kekeruhan.
+- Dashboard admin menyediakan tren IKA mingguan/bulanan dan perbandingan wilayah,
+  dengan filter tanggal dan cakupan wilayah rekursif. Skor IKA AquaTrace memberi
+  bobot 40% pH, 30% TDS, dan 30% kekeruhan; skor pH dihitung dari jarak ke pH 7,5
+  (penalti 20 poin per unit), skor TDS dari 1000 mg/L, dan kekeruhan dari 50 NTU.
+  Kategori: Sangat Baik (90–100), Baik (75–89,9), Sedang (50–74,9), dan Buruk
+  (di bawah 50). Ini indikator screening internal, bukan indeks resmi atau
+  sertifikasi kelayakan air.
+- Petugas, admin, dan pemilik sampel warga dapat mengunduh sertifikat hasil uji
+  PDF. Admin dapat mengekspor rekap sumber dan hasil uji terakhir ke CSV atau
+  Excel, mengikuti filter pencarian yang sedang dipakai.
 - IoT menerima telemetri ber-API-key, memproses antrean, membentuk sampel
   prioritas untuk hasil sensor `TIDAK_LAYAK`, dan menyediakan simulator.
+- Endpoint ingest IoT membatasi 60 permintaan per IP per 60 detik secara default;
+  konfigurasi `IOT_INGEST_RATE_LIMIT` dan `IOT_INGEST_RATE_WINDOW_SECONDS`.
+  Limiter berbasis memori per proses; deployment multi-worker sebaiknya memakai
+  pembatas bersama di reverse proxy.
+- Admin dapat merotasi API key perangkat (key baru hanya ditampilkan sekali);
+  kegagalan autentikasi, rate limit, rotasi key, dan perubahan status dicatat
+  pada log audit IoT.
+- Notifikasi hasil lab dikirim ke warga pemilik sampel; anomali IoT dan potensi
+  dampak hulu-hilir memberi peringatan kepada Admin dan Petugas. In-app selalu
+  aktif; SMTP memakai `NOTIFICATION_SMTP_HOST`, `NOTIFICATION_SMTP_PORT`,
+  `NOTIFICATION_SMTP_USERNAME`, `NOTIFICATION_SMTP_PASSWORD`, dan
+  `NOTIFICATION_SMTP_FROM`. Set `NOTIFICATION_WEBHOOK_URL` untuk webhook umum,
+  atau `NOTIFICATION_TELEGRAM_BOT_TOKEN` bersama `NOTIFICATION_TELEGRAM_CHAT_ID`
+  untuk Telegram. Kanal eksternal yang belum dikonfigurasi dicatat sebagai
+  `dry_run` tanpa koneksi jaringan.
+- Peta publik memakai Leaflet/OpenStreetMap dengan marker kualitas air dan
+  aliran jaringan sungai berarah; diagram topologi SVG tetap tersedia.
+- Halaman publik dan Admin memperbarui status, feed, dan grafik IoT melalui
+  SSE; antrean Petugas Lab juga live. Polling menjadi fallback saat stream
+  terputus. Endpoint stream mendukung `?once=1` untuk pemeriksaan otomatis.
 - UI responsif tersedia untuk warga, petugas, admin, dan publik; visualisasi
   struktur data mengambil payload dari API role-aware.
 - `/publik` menampilkan ringkasan terbatas data publik; `/styleguide` hanya
@@ -78,23 +158,30 @@ token visual, komponen, dan pedoman aksesibilitas.
 Aturan visual proyek dicatat di
 [docs/desain/AQUATRACE_PROMPT_DESAIN_META.md](./docs/desain/AQUATRACE_PROMPT_DESAIN_META.md);
 implementasi dan rasio kontras ada di [docs/desain/design-system.md](./docs/desain/design-system.md).
-Font Montserrat v31, JetBrains Mono v24, dan Material Symbols Outlined v387
-dihost lokal di `app/static/fonts/` untuk demo offline. Lisensi OFL dan Apache-2.0
+Plus Jakarta Sans dimuat dari Google Fonts saat tersedia; JetBrains Mono v24 dan
+Material Symbols Outlined v387 dihost lokal di `app/static/fonts/` untuk data
+teknis dan dukungan offline. Lisensi OFL dan Apache-2.0
 disertakan bersama aset. CSS dan JavaScript lokal menyediakan semua komponen;
 Tailwind CDN tidak digunakan. `tailwind-config.js` menyimpan padanan token untuk
 alat build Tailwind bila diperlukan, tetapi tidak dibutuhkan aplikasi runtime.
 Tanpa internet, font/icon/font stack cadangan lokal/system tetap tersedia.
 
-## Konfigurasi MySQL
+## Konfigurasi database
 
-Buat database dan akun MySQL secara manual, lalu isi `.env`:
+Contoh URL PostgreSQL:
+
+```dotenv
+DATABASE_URL=postgresql://aquatrace:password@localhost:5432/aquatrace
+```
+
+Contoh URL MySQL:
 
 ```dotenv
 DATABASE_URL=mysql+pymysql://aquatrace:password@localhost:3306/aquatrace?charset=utf8mb4
 ```
 
-`PyMySQL` sudah dicantumkan sebagai driver. Jangan gunakan kredensial contoh di
-lingkungan publik.
+`psycopg2-binary` dan `PyMySQL` disertakan sebagai driver. Buat database dan
+akun secara manual; jangan gunakan kredensial contoh di lingkungan publik.
 
 ## Autentikasi dan multi-user
 
@@ -129,8 +216,10 @@ API key demo (khusus data simulasi lokal; seed hanya menyimpan hash):
 Hanya geometri sungai dan hierarki administratif yang bersumber dari data nyata.
 Sampel, hasil uji seed, dan telemetri adalah data simulasi tanpa identitas warga
 atau klaim alamat sampling nyata. Angka pengukuran seed bukan klaim baku mutu.
-Ambang resmi belum diisi dan harus
-diverifikasi manusia dari regulasi yang berlaku sebelum dipakai untuk keputusan.
+Preset referensi baku mutu dan parameter screening tersedia di pengaturan Admin,
+tetapi harus diverifikasi manusia terhadap regulasi dan peruntukan yang berlaku
+sebelum dipakai untuk keputusan. Nilai contoh `app/config/thresholds.py` tetap
+menjadi fallback apabila belum ada konfigurasi tersimpan.
 Sistem ditujukan untuk screening, bukan pengganti pengujian laboratorium lengkap.
 `app/config/thresholds.py` berisi nilai contoh untuk mendemonstrasikan cabang
 pohon keputusan. Nilai tersebut bukan angka baku mutu resmi dan ditandai

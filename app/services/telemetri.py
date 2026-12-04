@@ -227,6 +227,7 @@ def process_reading(reading_id):
         device = db.session.get(IotDevice, reading.device_id)
         if source is None or device is None:
             raise RuntimeError("Perangkat atau sumber telemetri tidak ditemukan.")
+        previous_sensor_status = source.status_sensor
         verdict, trace = evaluate_measurements(
             {
                 "ph": reading.ph,
@@ -255,7 +256,7 @@ def process_reading(reading_id):
                 db.session.add(triggered_sample)
                 db.session.flush()
         db.session.commit()
-        return {
+        outcome = {
             "reading_id": reading.id,
             "vonis": verdict,
             "sample_id": triggered_sample.id if triggered_sample else None,
@@ -263,6 +264,12 @@ def process_reading(reading_id):
     except Exception:
         db.session.rollback()
         raise
+
+    if verdict == "TIDAK_LAYAK" and previous_sensor_status != "TIDAK_LAYAK":
+        from app.services.notifikasi import notify_source_quality_alert
+
+        notify_source_quality_alert(source.id, verdict, "iot_anomaly")
+    return outcome
 
 
 def process_reading_queue(limit=None):
@@ -342,6 +349,30 @@ def register_device(source_id, code, name):
     except IntegrityError as error:
         db.session.rollback()
         raise ValueError("Kode perangkat sudah digunakan.") from error
+    return device, api_key
+
+
+def rotate_device_key(device_id, admin_id, ip_address=None):
+    """Replace a device key and commit its audit event atomically."""
+    from app.services.iot_security import add_iot_audit_log
+
+    device = IotDevice.query.filter_by(id=device_id).with_for_update().first()
+    if device is None:
+        return None
+    api_key = secrets.token_urlsafe(32)
+    device.api_key_hash = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
+    add_iot_audit_log(
+        "api_key_rotated",
+        device_id=device.id,
+        device_identifier=device.kode,
+        ip_address=ip_address,
+        detail=f"API key dirotasi oleh admin #{admin_id}.",
+    )
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        raise
     return device, api_key
 
 

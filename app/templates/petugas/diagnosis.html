@@ -3,6 +3,8 @@
 {% block content %}
 <section class="dashboard">
   <p class="eyebrow">PETUGAS LAB · DIAGNOSIS</p><h1>Sampel #{{ sample.id }}</h1>
+  {% set source = sample.source %}
+  {% include "partials/_source_photo.html" %}
   <p>Screening awal saja; hasil bukan pengganti uji laboratorium lengkap.</p>
   {% if thresholds_example %}<p class="message message-info">Ambang pohon keputusan adalah nilai contoh, bukan baku mutu resmi.</p>{% endif %}
   {% set steps = ["pH", "Kekeruhan", "TDS", "Tinjau"] %}

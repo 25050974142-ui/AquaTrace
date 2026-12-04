@@ -1,20 +1,74 @@
 {% extends "base.html" %}
 {% block title %}Daftar — AquaTrace{% endblock %}
+{% block page_class %}auth-page-content{% endblock %}
 {% block content %}
-<section class="form-card" aria-labelledby="page-title">
-  <p class="eyebrow">AKUN WARGA</p>
-  <h1 id="page-title">Buat akun</h1>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="nama">Nama</label>
-    <input id="nama" name="nama" autocomplete="name" required maxlength="120">
-    <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="email" required maxlength="255">
-    <label for="password">Kata sandi</label>
-    <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
-    <p class="help">Gunakan minimal 8 karakter.</p>
-    <button class="button button-dark button-wide" type="submit">Daftar</button>
-  </form>
-  <p class="form-footer">Sudah punya akun? <a href="{{ url_for('auth.login') }}">Masuk</a></p>
+<section class="auth-shell" aria-label="Daftar akun AquaTrace">
+  <aside class="auth-aside">
+    <a class="auth-identity" href="{{ url_for('pages.landing') }}" aria-label="AquaTrace, beranda">
+      <span class="material-symbols-outlined" aria-hidden="true">water_drop</span>
+      <span>AquaTrace</span>
+    </a>
+    <div class="auth-aside-copy">
+      <span class="auth-kicker"><span class="material-symbols-outlined" aria-hidden="true">public</span> SDG 6 · AIR BERSIH</span>
+      <h2>Mulai dari satu laporan. Berdampak untuk semua.</h2>
+      <p>Bergabunglah untuk membantu membangun pemantauan air yang lebih terbuka dan mudah diakses.</p>
+      <ul class="auth-benefits">
+        <li><span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span><span>Laporkan sumber air di sekitar</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">track_changes</span><span>Ajukan dan lacak sampel pengujian</span></li>
+        <li><span class="material-symbols-outlined" aria-hidden="true">history</span><span>Lihat riwayat hasil secara praktis</span></li>
+      </ul>
+    </div>
+    <div class="auth-visual">
+      <div class="water-orb" data-water-orb aria-hidden="true">
+        <span class="water-orb-glow"></span>
+        <span class="water-orb-continent"></span>
+        <span class="water-orb-wave water-orb-wave-back"></span>
+        <span class="water-orb-wave water-orb-wave-front"></span>
+        <span class="water-orb-highlight"></span>
+        <span class="water-orb-ring water-orb-ring-one"></span>
+        <span class="water-orb-ring water-orb-ring-two"></span>
+      </div>
+      <span class="auth-visual-label"><span class="material-symbols-outlined" aria-hidden="true">sensors</span> Data transparan · Dampak terlacak</span>
+    </div>
+    <p class="auth-aside-note">Bersama menjaga akses air bersih untuk semua.</p>
+  </aside>
+  <div class="auth-main">
+    <section class="form-card auth-card" aria-labelledby="page-title">
+      <p class="eyebrow">AKUN WARGA</p>
+      <h1 id="page-title">Buat akun baru</h1>
+      <p class="auth-intro">Daftar untuk mulai memantau sumber air di sekitar Anda.</p>
+      <form method="post" class="auth-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="nama">Nama</label>
+        <input id="nama" name="nama" autocomplete="name" required maxlength="120" placeholder="Nama lengkap">
+        <label for="email">Email</label>
+        <div class="email-field">
+          <input id="email" name="email" type="email" autocomplete="email" required maxlength="255" placeholder="nama@email.com">
+          <span class="material-symbols-outlined email-valid-icon" data-email-valid aria-hidden="true" hidden>check_circle</span>
+        </div>
+        <label for="password">Kata sandi</label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required placeholder="Buat kata sandi">
+          <button class="password-toggle" type="button" data-password-toggle aria-controls="password" aria-label="Tampilkan kata sandi" aria-pressed="false">
+            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          </button>
+        </div>
+        <div class="password-strength" data-password-strength hidden>
+          <div class="strength-track" role="progressbar" aria-label="Kekuatan kata sandi" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <span class="strength-label" data-strength-label aria-live="polite">Masukkan kata sandi</span>
+        </div>
+        <p class="help">Gunakan minimal 8 karakter.</p>
+        <button class="button button-core button-wide" type="submit">
+          <span data-submit-label>Buat akun</span>
+          <span class="material-symbols-outlined submit-arrow" aria-hidden="true">arrow_forward</span>
+          <span class="submit-spinner" aria-hidden="true" hidden></span>
+        </button>
+      </form>
+      <p class="form-footer">Sudah punya akun? <a href="{{ url_for('auth.login') }}">Masuk</a></p>
+      <p class="auth-data-note"><span class="material-symbols-outlined" aria-hidden="true">shield</span> Data akun Anda dijaga dengan aman.</p>
+    </section>
+  </div>
 </section>
 {% endblock %}

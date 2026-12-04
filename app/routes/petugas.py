@@ -8,8 +8,8 @@ from app.services.diagnosis import (
     MEASUREMENT_FIELDS,
     MEASUREMENT_ORDER,
     build_diagnosis_trail,
+    get_active_thresholds,
     save_result,
-    undo_latest_result,
 )
 from app.services.jaringan import trace_downstream
 from app.services.riwayat import (
@@ -17,7 +17,7 @@ from app.services.riwayat import (
     correct_history_entry,
     delete_history_entry,
 )
-from app.services.undo import build_undo_stack
+from app.services.undo import action_label, build_undo_stack, undo_latest_action
 
 petugas_bp = Blueprint("petugas", __name__, url_prefix="/petugas")
 
@@ -99,6 +99,7 @@ def diagnosis(sample_id):
 
     verdict = None
     trace = []
+    active_thresholds = get_active_thresholds()
     if step == "review":
         from app.services.diagnosis import evaluate_measurements
 
@@ -113,7 +114,10 @@ def diagnosis(sample_id):
         trail=trail.to_list(),
         verdict=verdict,
         trace=trace,
-        thresholds_example=True,
+        thresholds_example=(
+            active_thresholds["IS_EXAMPLE"]
+            or not active_thresholds["REGULATION_SOURCE"]
+        ),
     )
 
 
@@ -121,32 +125,52 @@ def diagnosis(sample_id):
 @role_required("petugas_lab", "admin")
 def riwayat_entri():
     stack = build_undo_stack(g.user.id)
-    return render_template("petugas/undo.html", actions=stack.to_list())
+    return render_template(
+        "petugas/undo.html",
+        actions=stack.to_list(),
+        action_label=action_label,
+    )
 
 
 @petugas_bp.post("/riwayat-entri/undo")
 @role_required("petugas_lab", "admin")
 def undo_entri():
     try:
-        sample = undo_latest_result(g.user.id)
+        outcome = undo_latest_action(g.user.id)
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("petugas.riwayat_entri"))
-    if sample is None:
+    if outcome is None:
         flash("Belum ada entri yang dapat diurungkan.", "info")
         return redirect(url_for("petugas.riwayat_entri"))
-    flash(f"Hasil sampel #{sample.id} diurungkan; sampel kembali menunggu.", "success")
+    if outcome.action == "simpan_hasil":
+        message = (
+            f"Hasil sampel #{outcome.sample_id} diurungkan; sampel kembali menunggu."
+        )
+    elif outcome.action == "koreksi_hasil":
+        message = (
+            f"Koreksi entri #{outcome.result_id} diurungkan; nilai diagnosis dan "
+            "status sumber dipulihkan."
+        )
+    else:
+        message = (
+            f"Penghapusan entri #{outcome.result_id} diurungkan; hasil dan status "
+            "sampel/sumber dipulihkan."
+        )
+    flash(message, "success")
     return redirect(url_for("petugas.riwayat_entri"))
 
 
 @petugas_bp.get("/sumber/<int:source_id>/riwayat")
 @role_required("petugas_lab", "admin")
 def riwayat_sumber(source_id):
-    history = build_source_history(source_id)
-    if db.session.get(WaterSource, source_id) is None:
+    source = db.session.get(WaterSource, source_id)
+    if source is None:
         abort(404)
+    history = build_source_history(source_id)
     return render_template(
         "petugas/riwayat.html",
+        source=source,
         source_id=source_id,
         entries=history.traverse(),
     )
@@ -156,7 +180,7 @@ def riwayat_sumber(source_id):
 @role_required("petugas_lab", "admin")
 def hapus_riwayat(source_id, result_id):
     try:
-        result = delete_history_entry(source_id, result_id)
+        result = delete_history_entry(source_id, result_id, g.user.id)
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("petugas.riwayat_sumber", source_id=source_id))
@@ -175,7 +199,7 @@ def koreksi_riwayat(source_id, result_id):
         "tds_mgl": request.form.get("tds_mgl"),
     }
     try:
-        result = correct_history_entry(source_id, result_id, measurements)
+        result = correct_history_entry(source_id, result_id, measurements, g.user.id)
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("petugas.riwayat_sumber", source_id=source_id))
@@ -188,7 +212,6 @@ def koreksi_riwayat(source_id, result_id):
 @petugas_bp.route("/lacak-dampak", methods=["GET", "POST"])
 @role_required("petugas_lab", "admin")
 def lacak_dampak():
-    from app.models import WaterSource
     from app.services.jaringan import network_snapshot
 
     sources, edges = network_snapshot()

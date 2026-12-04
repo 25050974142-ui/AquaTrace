@@ -1,8 +1,9 @@
 {% extends "layout_staf.html" %}
 {% block title %}Antrean sampel — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard">
+<section class="dashboard" data-live-kind="lab-queue" data-live-stream-url="{{ url_for('api.lab_queue_stream') }}" data-live-fallback-url="{{ url_for('api.queue_visualization') }}">
   <p class="eyebrow">PETUGAS LAB · QUEUE</p><h1>Antrean sampel</h1>
+  <span class="live-indicator" data-live-indicator data-live-state="connecting" aria-live="polite"><span class="live-indicator-dot" aria-hidden="true"></span><span data-live-label>Menghubungkan antrean</span></span>
   <form method="post" action="{{ url_for('petugas.proses_next') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-core" type="submit">Proses berikutnya</button></form>
   {% set visual_key = "staff-queue" %}{% set visual_type = "queue" %}{% set visual_title = "Antrean FIFO prioritas" %}{% set visual_caption = "Urutan sampel dimuat langsung dari API." %}{% set visual_api_url = url_for("api.queue_visualization") %}
   {% include "partials/_visualisasi.html" %}

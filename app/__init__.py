@@ -1,10 +1,12 @@
 import os
 
 from flask import Flask
+from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 db = SQLAlchemy()
 csrf = CSRFProtect()
@@ -24,8 +26,20 @@ def create_app(test_config=None):
     app.config.from_object("config.Config")
     if test_config:
         app.config.update(test_config)
+    if app.config.get("PROXY_FIX_ENABLED"):
+        app.wsgi_app = ProxyFix(
+            app.wsgi_app,
+            x_for=app.config["PROXY_FIX_X_FOR"],
+            x_proto=app.config["PROXY_FIX_X_PROTO"],
+            x_host=app.config["PROXY_FIX_X_HOST"],
+            x_port=app.config["PROXY_FIX_X_PORT"],
+        )
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
+    Migrate(app, db, compare_type=True, render_as_batch=True)
+    from app.services.iot_security import InMemoryRateLimiter
+
+    app.extensions["iot_ingest_limiter"] = InMemoryRateLimiter()
     csrf.init_app(app)
 
     with app.app_context():
@@ -34,7 +48,9 @@ def create_app(test_config=None):
         from app.routes.admin import admin_bp
         from app.routes.api import api_bp
         from app.routes.iot import iot_bp
+        from app.routes.notifications import notifications_bp
         from app.routes.pages import pages_bp
+        from app.routes.reports import reports_bp
         from app.routes.warga import warga_bp
         from app.routes.petugas import petugas_bp
 
@@ -42,7 +58,9 @@ def create_app(test_config=None):
         app.register_blueprint(admin_bp)
         app.register_blueprint(api_bp)
         app.register_blueprint(iot_bp)
+        app.register_blueprint(notifications_bp)
         app.register_blueprint(pages_bp)
+        app.register_blueprint(reports_bp)
         app.register_blueprint(warga_bp)
         app.register_blueprint(petugas_bp)
 
@@ -62,7 +80,24 @@ def create_app(test_config=None):
     def inject_user():
         from flask import g
 
-        return {"current_user": getattr(g, "user", None)}
+        user = getattr(g, "user", None)
+        if user is None:
+            return {"current_user": None}
+
+        from app.models import NotificationLog
+
+        query = NotificationLog.query.filter_by(
+            user_id=user.id, channel="in_app", is_read=False
+        )
+        return {
+            "current_user": user,
+            "notification_unread_count": query.count(),
+            "recent_notifications": query.order_by(
+                NotificationLog.created_at.desc(), NotificationLog.id.desc()
+            )
+            .limit(3)
+            .all(),
+        }
 
     @app.errorhandler(403)
     def forbidden(_error):

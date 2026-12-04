@@ -2,6 +2,7 @@ from flask import (
     Blueprint,
     current_app,
     flash,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -10,7 +11,7 @@ from flask import (
 )
 
 from app import db, csrf
-from app.models import IotDevice, WaterSource
+from app.models import IotAuditLog, IotDevice, WaterSource
 from app.routes.auth import role_required
 from app.services.telemetri import (
     IngestError,
@@ -21,16 +22,65 @@ from app.services.telemetri import (
     latest_readings,
     process_reading_queue,
     register_device,
+    rotate_device_key,
     sensor_series,
 )
+from app.services.iot_security import add_iot_audit_log
 
 iot_bp = Blueprint("iot", __name__)
+
+
+def _record_ingest_audit(event_type, payload, detail):
+    code = payload.get("kode") if isinstance(payload, dict) else None
+    identifier = code.strip()[:80] if isinstance(code, str) and code.strip() else None
+    device = IotDevice.query.filter_by(kode=identifier).first() if identifier else None
+    add_iot_audit_log(
+        event_type,
+        device_id=device.id if device else None,
+        device_identifier=identifier,
+        ip_address=request.remote_addr,
+        detail=detail,
+    )
+    db.session.commit()
+
+
+def _render_device_page(one_time_key=None, status=200):
+    response = render_template(
+        "admin/perangkat.html",
+        devices=IotDevice.query.order_by(IotDevice.kode).all(),
+        sources=WaterSource.query.order_by(WaterSource.nama).all(),
+        online=device_is_online,
+        one_time_key=one_time_key,
+        audit_logs=IotAuditLog.query.order_by(
+            IotAuditLog.created_at.desc(), IotAuditLog.id.desc()
+        )
+        .limit(100)
+        .all(),
+    )
+    return response, status
 
 
 @iot_bp.post("/api/iot/ingest")
 @csrf.exempt
 def ingest():
     payload = request.get_json(silent=True)
+    retry_after = current_app.extensions["iot_ingest_limiter"].retry_after(
+        request.remote_addr or "unknown",
+        current_app.config["IOT_INGEST_RATE_LIMIT"],
+        current_app.config["IOT_INGEST_RATE_WINDOW_SECONDS"],
+    )
+    if retry_after is not None:
+        _record_ingest_audit(
+            "rate_limited", payload, "Batas rate limit per alamat IP terlampaui."
+        )
+        response = jsonify(
+            {
+                "error": "Batas laju permintaan terlampaui.",
+                "fields": {},
+            }
+        )
+        response.headers["Retry-After"] = str(retry_after)
+        return response, 429
     if payload is None:
         return jsonify({"error": "Body harus berupa JSON yang valid.", "fields": {}}), 422
     try:
@@ -40,6 +90,10 @@ def ingest():
             payload,
         )
     except IngestError as error:
+        if error.status_code == 401:
+            _record_ingest_audit("auth_failed", payload, str(error))
+        elif error.status_code == 429:
+            _record_ingest_audit("rate_limited", payload, str(error))
         response = jsonify({"error": str(error), "fields": error.fields})
         if error.status_code == 429:
             response.headers["Retry-After"] = "2"
@@ -114,18 +168,33 @@ def devices():
                     sources=WaterSource.query.order_by(WaterSource.nama).all(),
                     online=device_is_online,
                     one_time_key=api_key,
+                    audit_logs=IotAuditLog.query.order_by(
+                        IotAuditLog.created_at.desc(), IotAuditLog.id.desc()
+                    )
+                    .limit(100)
+                    .all(),
                 ),
                 201,
             )
         return redirect(url_for("iot.devices"))
 
-    return render_template(
-        "admin/perangkat.html",
-        devices=IotDevice.query.order_by(IotDevice.kode).all(),
-        sources=WaterSource.query.order_by(WaterSource.nama).all(),
-        online=device_is_online,
-        one_time_key=None,
+    return _render_device_page()
+
+
+@iot_bp.post("/admin/telemetri/perangkat/<int:device_id>/rotasi-key")
+@role_required("admin")
+def rotate_device_api_key(device_id):
+    rotated = rotate_device_key(device_id, g.user.id, request.remote_addr)
+    if rotated is None:
+        from flask import abort
+
+        abort(404)
+    device, api_key = rotated
+    flash(
+        f"API key perangkat {device.kode} berhasil dirotasi. Key lama tidak berlaku.",
+        "success",
     )
+    return _render_device_page(one_time_key=api_key)
 
 
 @iot_bp.post("/admin/telemetri/perangkat/<int:device_id>/toggle")
@@ -136,7 +205,19 @@ def toggle_device(device_id):
         from flask import abort
 
         abort(404)
-    device.aktif = not device.aktif
+    previous_status = device.aktif
+    device.aktif = not previous_status
+    add_iot_audit_log(
+        "device_status_changed",
+        device_id=device.id,
+        device_identifier=device.kode,
+        ip_address=request.remote_addr,
+        detail=(
+            f"Status perangkat berubah dari "
+            f"{'aktif' if previous_status else 'nonaktif'} ke "
+            f"{'aktif' if device.aktif else 'nonaktif'} oleh admin #{g.user.id}."
+        ),
+    )
     db.session.commit()
     flash(f"Perangkat {device.kode} sekarang {'aktif' if device.aktif else 'nonaktif'}.", "success")
     return redirect(url_for("iot.devices"))

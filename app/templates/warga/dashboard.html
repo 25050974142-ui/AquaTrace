@@ -1,12 +1,62 @@
 {% extends "layout_warga.html" %}
 {% block title %}Dashboard warga — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard">
-  <p class="eyebrow">WARGA</p><h1>Dashboard</h1>
-  <div class="actions"><a class="button button-primary" href="{{ url_for('warga.sumber_baru') }}">Laporkan sumber</a><a class="button button-secondary" href="{{ url_for('warga.sampel_baru') }}">Ajukan sampel</a></div>
-  <h2>Sumber saya</h2>
-  <div class="card-grid">{% for source in sources %}<article class="metric-card"><strong>{{ source.nama }}</strong><p class="muted">{{ source.tipe }}</p>{% set provenance_source = source.sumber_data|upper %}{% set provenance_simulated = source.is_simulated %}{% include "partials/_provenance_badge.html" %}{% set status = source.status_terakhir %}{% include "partials/_status_badge.html" %}<p><a href="{{ url_for('warga.riwayat_sumber', source_id=source.id) }}">Lihat riwayat</a></p></article>{% else %}{% set empty_title = "Belum ada sumber" %}{% set empty_message = "Laporkan sumber air untuk mulai memantau kualitasnya." %}{% set empty_url = url_for("warga.sumber_baru") %}{% set empty_action = "Laporkan sumber" %}{% include "partials/_empty_state.html" %}{% endfor %}</div>
-  <h2>Sampel saya</h2>
-  <div class="card-grid">{% for sample in samples %}<article class="metric-card"><a href="{{ url_for('warga.sampel_detail', sample_id=sample.id) }}">Sampel #{{ sample.id }}</a><p>{% set status = sample.status %}{% include "partials/_status_badge.html" %}</p>{% if sample.prioritas %}<span class="tag">Prioritas</span>{% endif %}</article>{% else %}{% set empty_title = "Belum ada sampel" %}{% set empty_message = "Ajukan sampel untuk memulai pemeriksaan." %}{% set empty_url = url_for("warga.sampel_baru") %}{% set empty_action = "Ajukan sampel" %}{% set empty_icon = "science" %}{% include "partials/_empty_state.html" %}{% endfor %}</div>
+<section class="dashboard" aria-labelledby="page-title">
+  <header class="dashboard-intro">
+    <div><p class="eyebrow">RUANG WARGA</p><h1 id="page-title">Halo, {{ current_user.nama }}</h1><p class="lead">Kelola sumber air dan ikuti status sampel yang Anda ajukan.</p></div>
+    <div class="actions dashboard-actions">
+      <a class="button button-outline" href="{{ url_for('warga.cari_sumber') }}"><span class="material-symbols-outlined" aria-hidden="true">search</span>Cari sumber</a>
+      <a class="button button-secondary" href="{{ url_for('warga.sumber_baru') }}"><span class="material-symbols-outlined" aria-hidden="true">add_location_alt</span>Laporkan sumber</a>
+      <a class="button button-core" href="{{ url_for('warga.sampel_baru') }}"><span class="material-symbols-outlined" aria-hidden="true">science</span>Ajukan sampel</a>
+    </div>
+  </header>
+
+  <div class="workspace-metrics citizen-metrics" aria-label="Ringkasan aktivitas akun">
+    <article class="metric-card" data-stat="my-sources" data-value="{{ source_count }}"><p class="metric-label">Sumber saya</p><p class="metric-value" data-count-up="{{ source_count }}">{{ source_count }}</p><p class="metric-caption">dilaporkan melalui akun ini</p></article>
+    <article class="metric-card" data-stat="my-waiting" data-value="{{ waiting_count }}"><p class="metric-label">Menunggu</p><p class="metric-value" data-count-up="{{ waiting_count }}">{{ waiting_count }}</p><p class="metric-caption">sampel dalam antrean</p></article>
+    <article class="metric-card" data-stat="my-processing" data-value="{{ processing_count }}"><p class="metric-label">Diproses</p><p class="metric-value" data-count-up="{{ processing_count }}">{{ processing_count }}</p><p class="metric-caption">sedang diperiksa</p></article>
+    <article class="metric-card" data-stat="my-completed" data-value="{{ completed_count }}"><p class="metric-label">Selesai</p><p class="metric-value" data-count-up="{{ completed_count }}">{{ completed_count }}</p><p class="metric-caption">pemeriksaan selesai</p></article>
+  </div>
+
+  <section class="dashboard-list-section" aria-labelledby="my-sources-title">
+    <div class="panel-heading">
+      <div><p class="eyebrow">SUMBER AIR</p><h2 id="my-sources-title">Sumber saya</h2></div>
+      <a class="text-link" href="{{ url_for('warga.sumber_baru') }}">Tambah sumber <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+    </div>
+    <div class="card-grid">
+      {% for source in sources %}
+      <article class="card citizen-record">
+        {% include "partials/_source_photo.html" %}
+        <div class="record-heading"><span class="record-icon material-symbols-outlined" aria-hidden="true">water_drop</span><h3>{{ source.nama }}</h3></div>
+        <p class="muted">{{ source.tipe|replace("_", " ")|capitalize }}</p>
+        {% set provenance_source = source.sumber_data|upper %}{% set provenance_simulated = source.is_simulated %}{% include "partials/_provenance_badge.html" %}
+        {% set status = source.status_terakhir %}{% include "partials/_status_badge.html" %}
+        <a class="text-link" href="{{ url_for('warga.riwayat_sumber', source_id=source.id) }}">Detail dan riwayat <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      </article>
+      {% else %}
+      <div class="empty-card"><h3>Belum ada sumber yang Anda laporkan</h3><p>Tambahkan sumber air untuk mulai mencatat pengajuan sampel dan hasil pemeriksaan.</p><a class="button button-primary" href="{{ url_for('warga.sumber_baru') }}">Laporkan sumber</a></div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="dashboard-list-section" aria-labelledby="my-samples-title">
+    <div class="panel-heading">
+      <div><p class="eyebrow">PEMERIKSAAN</p><h2 id="my-samples-title">Sampel saya</h2></div>
+      <a class="text-link" href="{{ url_for('warga.sampel_baru') }}">Ajukan sampel <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+    </div>
+    <div class="card-grid">
+      {% for sample in samples %}
+      <article class="card citizen-record">
+        <div class="record-heading"><span class="record-icon material-symbols-outlined" aria-hidden="true">science</span><h3><a href="{{ url_for('warga.sampel_detail', sample_id=sample.id) }}">Sampel #{{ sample.id }}</a></h3></div>
+        <p class="muted">{{ sample.source.nama }} · {{ sample.created_at.strftime("%d %b %Y, %H:%M") }}</p>
+        {% set status = sample.status %}{% include "partials/_status_badge.html" %}
+        {% if sample.prioritas %}<span class="tag">Prioritas</span>{% endif %}
+        <a class="text-link" href="{{ url_for('warga.sampel_detail', sample_id=sample.id) }}">Lihat status <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      </article>
+      {% else %}
+      <div class="empty-card"><h3>Belum ada pengajuan sampel</h3><p>Ajukan sampel dari sumber yang sudah Anda daftarkan.</p><a class="button button-primary" href="{{ url_for('warga.sampel_baru') }}">Ajukan sampel</a></div>
+      {% endfor %}
+    </div>
+  </section>
 </section>
 {% endblock %}

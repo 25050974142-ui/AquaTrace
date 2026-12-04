@@ -1,0 +1,43 @@
+{% extends "layout_staf.html" %}
+{% block title %}Parameter diagnosis — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">ADMIN · DECISION TREE</p><h1>Parameter diagnosis</h1>
+  <p class="message message-info">Nilai ini untuk screening. Nilai awal berasal dari konfigurasi contoh dan perubahan tidak otomatis menjadi baku mutu resmi.</p>
+  <article class="empty-card">
+    <h2>Konfigurasi aktif</h2>
+    {% if active.REGULATION_SOURCE %}<p class="message message-info">Basis yang dipilih: {{ active.REGULATION_SOURCE }}. Pengaturan ini tetap untuk screening dan tidak membuktikan kepatuhan resmi.</p>{% endif %}
+    <form method="post" action="{{ url_for('admin.diagnosis') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="threshold-preset">Preset baku mutu</label>
+      <select id="threshold-preset" data-threshold-preset>
+        <option value="">Pilih preset untuk mengisi nilai</option>
+        {% for preset in presets %}
+        <option value="{{ preset.id }}"
+          data-ph-min="{{ preset.ph_min }}"
+          data-ph-max="{{ preset.ph_max }}"
+          data-turbidity-max="{{ preset.kekeruhan_max_ntu }}"
+          data-tds-max="{{ preset.tds_max_mgl }}"
+          data-note="{{ preset.turbidity_note }}">{{ preset.label }}</option>
+        {% endfor %}
+      </select>
+      <input id="threshold-preset-id" type="hidden" name="preset" value="">
+      <p class="muted">Preset air sungai mengambil pH dan TDS dari PP No. 22 Tahun 2021. Regulasi tersebut menetapkan TSS, bukan kekeruhan; nilai NTU pada preset sungai adalah batas screening internal AquaTrace.</p>
+      <label for="ph-min">pH minimum (0–14)</label><input id="ph-min" name="ph_min" type="number" step="any" min="0" max="14" value="{{ active.PH_MIN }}" required>
+      <label for="ph-max">pH maksimum (0–14)</label><input id="ph-max" name="ph_max" type="number" step="any" min="0" max="14" value="{{ active.PH_MAX }}" required>
+      <label for="turbidity-max">Kekeruhan maksimum (NTU)</label><input id="turbidity-max" name="kekeruhan_max_ntu" type="number" step="any" min="0" max="1000" value="{{ active.KEKERUHAN_MAX_NTU }}" required>
+      <label for="tds-max">TDS maksimum (mg/L)</label><input id="tds-max" name="tds_max_mgl" type="number" step="any" min="0" max="5000" value="{{ active.TDS_MAX_MGL }}" required>
+      <label for="catatan">Catatan perubahan</label><textarea id="catatan" name="catatan" maxlength="1000" rows="3"></textarea>
+      <button class="button button-core" type="submit">Simpan versi baru</button>
+    </form>
+  </article>
+  <h2>Riwayat perubahan</h2>
+  {% for config in history %}
+  <article class="card">
+    <h3>Versi #{{ config.id }} · {{ config.updated_at.strftime("%d %b %Y, %H:%M") }}</h3>
+    <p>pH {{ config.ph_min }}–{{ config.ph_max }} · Kekeruhan ≤ {{ config.kekeruhan_max_ntu }} NTU · TDS ≤ {{ config.tds_max_mgl }} mg/L</p>
+    <p class="muted">Diubah oleh {{ config.updater.nama if config.updater else "akun yang sudah tidak tersedia" }}{% if config.catatan %} · {{ config.catatan }}{% endif %}</p>
+  </article>
+  {% else %}<p>Belum ada perubahan. Nilai yang aktif masih menggunakan fallback contoh.</p>{% endfor %}
+</section>
+{% endblock %}

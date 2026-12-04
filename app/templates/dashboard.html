@@ -2,11 +2,28 @@
 {% block title %}Dashboard — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard" aria-labelledby="page-title">
-  <p class="eyebrow">RUANG KERJA</p>
-  <h1 id="page-title">Dashboard {{ dashboard_role }}</h1>
-  <div class="empty-card">
-    <h2>Ruang kerja siap digunakan</h2>
-    <p>Fitur operasional akan ditambahkan pada fase berikutnya. Data proyek ini adalah simulasi.</p>
+  <header class="dashboard-intro">
+    <div>
+      <p class="eyebrow">RUANG KERJA · PETUGAS LAB</p>
+      <h1 id="page-title">Ringkasan pemeriksaan</h1>
+      <p class="lead">Pantau antrean, progres diagnosis, dan hasil terbaru dari data yang tersimpan.</p>
+    </div>
+    <div class="actions dashboard-actions">
+      <a class="button button-secondary" href="{{ url_for('petugas.antrean') }}">Lihat antrean <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <form method="post" action="{{ url_for('petugas.proses_next') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="button button-core" type="submit"><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span> Proses sampel berikutnya</button>
+      </form>
+    </div>
+  </header>
+
+  {% include "partials/_workspace_metrics.html" %}
+
+  <div class="dashboard-note">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <p>Data hasil seed dan sensor demo ditandai sebagai simulasi. Ambang diagnosis saat ini adalah contoh, bukan baku mutu resmi.</p>
   </div>
+
+  {% include "partials/_workspace_activity.html" %}
 </section>
 {% endblock %}

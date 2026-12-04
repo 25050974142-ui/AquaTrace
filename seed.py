@@ -8,7 +8,7 @@ from sqlalchemy import inspect, text
 from werkzeug.security import generate_password_hash
 
 from app import create_app, db
-from app.data_migrations import ensure_phase_d_schema
+from app.data_migrations import ensure_admin_schema, ensure_phase_d_schema
 from app.models import (
     IotDevice,
     Region,
@@ -139,6 +139,7 @@ def _seed_osm_network(regions_by_code):
 def seed_database():
     ensure_phase_d_schema()
     ensure_telemetry_schema()
+    ensure_admin_schema()
     users = {}
     for email, name, role in (
         ("admin@aquatrace.test", "Admin Demo", "admin"),

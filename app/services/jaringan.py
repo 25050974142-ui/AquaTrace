@@ -51,6 +51,35 @@ def trace_downstream(source_id):
     return impacted
 
 
+def upstream_pollution_impacts():
+    """Map each downstream source to upstream warning/unsafe sources reaching it."""
+    sources = WaterSource.query.order_by(WaterSource.id).all()
+    sources_by_id = {source.id: source for source in sources}
+    graph = build_source_graph()
+    impacts = {}
+
+    for upstream in sources:
+        if upstream.status_terakhir not in {"WASPADA", "TIDAK_LAYAK"}:
+            continue
+        distances, previous = graph.dijkstra(upstream.id)
+        for target_id in graph.bfs(upstream.id)[1:]:
+            target = sources_by_id.get(target_id)
+            if target is None:
+                continue
+            impacts.setdefault(target_id, []).append(
+                {
+                    "source": upstream,
+                    "status": upstream.status_terakhir,
+                    "distance_km": distances[target_id],
+                    "route": _route_to(target_id, previous),
+                }
+            )
+
+    for items in impacts.values():
+        items.sort(key=lambda item: (item["distance_km"], item["source"].id))
+    return impacts
+
+
 def nearest_clean_source(source_id):
     """Find the reachable lab-clean source with minimum Dijkstra distance."""
     source = db.session.get(WaterSource, source_id)

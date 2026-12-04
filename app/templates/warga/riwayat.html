@@ -5,6 +5,20 @@
   {% set provenance_source = source.sumber_data|upper %}
   {% set provenance_simulated = source.is_simulated %}
   {% include "partials/_provenance_badge.html" %}
+  <article class="card">
+    {% include "partials/_source_photo.html" %}
+    <h2>Kondisi sumber</h2>
+    {% set status = source.status_terakhir %}{% include "partials/_status_badge.html" %}
+    {% if potential_impacts %}
+    <aside class="pollution-warning" role="status" data-pollution-warning>
+      <strong>Potensi terdampak pencemaran dari hulu</strong>
+      <ul>{% for impact in potential_impacts %}<li>{{ impact.source.nama }} · {{ impact.status }} · {{ impact.distance_km|round(2) }} km · rute {{ impact.route|join(" → ") }}</li>{% endfor %}</ul>
+      <span>Indikasi berdasarkan jaringan sungai dan status uji terakhir, bukan konfirmasi pencemaran.</span>
+    </aside>
+    {% else %}
+    <p class="muted">Tidak ada sumber hulu yang saat ini berstatus Waspada atau Tidak layak pada jaringan tercatat.</p>
+    {% endif %}
+  </article>
   {% set visual_key = "citizen-source-history-" ~ source.id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "HEAD ke TAIL mengikuti kronologi dari API." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source.id) %}
   {% include "partials/_visualisasi.html" %}
 </section>

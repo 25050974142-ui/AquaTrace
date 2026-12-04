@@ -14,6 +14,6 @@
   "offline": {"label": "Offline", "icon": "sensors_off", "class": "status-neutral"}
 } %}
 {% set badge = status_config.get(status_value, {"label": status_value|replace("_", " ")|capitalize, "icon": "info", "class": "status-neutral"}) %}
-<span class="status-badge {{ badge.class }}" aria-label="Status: {{ badge.label }}">
+<span class="status-badge {{ badge.class }}"{% if status_value == "online" %} data-sensor-active="true"{% endif %} aria-label="Status: {{ badge.label }}">
   <span class="material-symbols-outlined" aria-hidden="true">{{ badge.icon }}</span>{{ badge.label }}
 </span>

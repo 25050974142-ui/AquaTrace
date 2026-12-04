@@ -3,8 +3,16 @@
 {% block content %}
 <section class="dashboard">
   <p class="eyebrow">WARGA · STATUS</p><h1>Sampel #{{ sample.id }}</h1>
-  <div class="card"><p>Sumber: <strong>{{ sample.source.nama }}</strong></p><p>{% set status = sample.status %}{% include "partials/_status_badge.html" %}</p>
+  <div class="card">{% set source = sample.source %}{% include "partials/_source_photo.html" %}<p>Sumber: <strong>{{ sample.source.nama }}</strong></p><p>{% set status = sample.status %}{% include "partials/_status_badge.html" %}</p>
   {% if sample.status == "menunggu" %}<p>Posisi antrean: {{ position }}</p>{% elif sample.status == "diproses" %}<p>Sampel sedang diproses petugas.</p>{% else %}<p>Pengujian selesai.</p>{% endif %}</div>
+  {% for result in sample.test_results %}
+  <article class="card">
+    <h2>Hasil uji · {{ result.created_at.strftime("%d %b %Y, %H:%M") }}</h2>
+    <p>pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L · Kekeruhan {{ result.kekeruhan_ntu }} NTU</p>
+    <p>Diagnosis: {{ result.vonis or "Belum diklasifikasikan" }} · {{ result.jejak_keputusan }}</p>
+    <a class="button button-core" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>
+  </article>
+  {% endfor %}
   {% set visual_key = "citizen-queue-" ~ sample.id %}{% set visual_type = "queue" %}{% set visual_title = "Posisi sampel dalam antrean" %}{% set visual_caption = "Sampel akun Anda ditampilkan sesuai posisi antrean global." %}{% set visual_api_url = url_for("api.queue_visualization") %}
   {% include "partials/_visualisasi.html" %}
   {% set visual_key = "citizen-history-" ~ sample.source_id %}{% set visual_type = "linked-list" %}{% set visual_title = "Riwayat sumber" %}{% set visual_caption = "Riwayat hasil pengujian disusun dari HEAD ke TAIL." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=sample.source_id) %}

@@ -1,0 +1,314 @@
+import re
+
+import pytest
+
+from app import create_app, db
+from app.config import thresholds
+from app.models import (
+    DiagnosisThresholdConfig,
+    Region,
+    RiverEdge,
+    User,
+    WaterSource,
+)
+from app.services.diagnosis import evaluate_measurements, get_active_thresholds
+from seed import seed_database
+
+
+@pytest.fixture
+def app(tmp_path):
+    application = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "admin-management-test-secret",
+            "SQLALCHEMY_DATABASE_URI": f"sqlite:///{tmp_path / 'admin-management.db'}",
+        }
+    )
+    with application.app_context():
+        db.create_all()
+        seed_database()
+    yield application
+    with application.app_context():
+        db.session.remove()
+        db.engine.dispose()
+
+
+def _login(client, email="admin@aquatrace.test"):
+    page = client.get("/login")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
+    ).group(1)
+    return client.post(
+        "/login",
+        data={
+            "csrf_token": token,
+            "email": email,
+            "password": "AquaTraceDemo123!",
+        },
+    )
+
+
+def _csrf(client, path):
+    page = client.get(path)
+    match = re.search(
+        r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
+    )
+    assert match
+    return match.group(1)
+
+
+def test_admin_user_management_enforces_self_and_last_admin_protection(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        admin_id = User.query.filter_by(role="admin").one().id
+        warga_id = User.query.filter_by(role="warga").one().id
+
+    token = _csrf(client, "/admin/pengguna")
+    self_demotion = client.post(
+        f"/admin/pengguna/{admin_id}",
+        data={"csrf_token": token, "role": "warga", "aktif": "true"},
+        follow_redirects=True,
+    )
+    assert "tidak dapat menurunkan role" in self_demotion.get_data(as_text=True)
+    self_deactivation = client.post(
+        f"/admin/pengguna/{admin_id}",
+        data={"csrf_token": token, "role": "admin", "aktif": "false"},
+        follow_redirects=True,
+    )
+    assert "tidak dapat menurunkan role" in self_deactivation.get_data(as_text=True)
+
+    updated = client.post(
+        f"/admin/pengguna/{warga_id}",
+        data={"csrf_token": token, "role": "petugas_lab", "aktif": "false"},
+        follow_redirects=True,
+    )
+    assert "berhasil diperbarui" in updated.get_data(as_text=True)
+    with app.app_context():
+        user = db.session.get(User, warga_id)
+        assert user.role == "petugas_lab"
+        assert user.aktif is False
+
+
+def test_admin_region_crud_validates_parent_child_and_restricts_delete(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    token = _csrf(client, "/admin/wilayah")
+    with app.app_context():
+        province_id = Region.query.filter_by(
+            nama="Jawa Timur", level="provinsi"
+        ).one().id
+
+    created = client.post(
+        "/admin/wilayah",
+        data={
+            "csrf_token": token,
+            "nama": "Kabupaten Uji",
+            "level": "kabupaten",
+            "parent_id": str(province_id),
+        },
+        follow_redirects=True,
+    )
+    assert "berhasil ditambahkan" in created.get_data(as_text=True)
+    with app.app_context():
+        county_id = Region.query.filter_by(nama="Kabupaten Uji").one().id
+
+    invalid_parent = client.post(
+        "/admin/wilayah",
+        data={
+            "csrf_token": token,
+            "nama": "Kecamatan Tidak Valid",
+            "level": "kecamatan",
+            "parent_id": str(province_id),
+        },
+        follow_redirects=True,
+    )
+    assert "tidak sesuai dengan induknya" in invalid_parent.get_data(as_text=True)
+    blocked_delete = client.post(
+        f"/admin/wilayah/{province_id}/hapus",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert "memiliki anak atau sumber air" in blocked_delete.get_data(as_text=True)
+
+    edit = client.post(
+        f"/admin/wilayah/{county_id}/ubah",
+        data={
+            "csrf_token": token,
+            "nama": "Kabupaten Diperbarui",
+            "level": "kabupaten",
+            "parent_id": str(province_id),
+        },
+        follow_redirects=True,
+    )
+    assert "berhasil diperbarui" in edit.get_data(as_text=True)
+    with app.app_context():
+        assert Region.query.filter_by(nama="Kabupaten Diperbarui").one()
+        county_id = Region.query.filter_by(nama="Kabupaten Diperbarui").one().id
+    removed = client.post(
+        f"/admin/wilayah/{county_id}/hapus",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert "berhasil dihapus" in removed.get_data(as_text=True)
+
+
+def test_admin_source_crud_validates_coordinates_and_restricts_referenced_delete(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    token = _csrf(client, "/admin/sumber-air")
+    with app.app_context():
+        region_id = Region.query.filter_by(level="provinsi").first().id
+        protected_source_id = WaterSource.query.filter(
+            WaterSource.samples.any()
+        ).first().id
+
+    invalid_coordinates = client.post(
+        "/admin/sumber-air",
+        data={
+            "csrf_token": token,
+            "nama": "Koordinat invalid",
+            "tipe": "sumur",
+            "region_id": str(region_id),
+            "lat": "91",
+            "lng": "100",
+            "status_terakhir": "belum_diuji",
+        },
+        follow_redirects=True,
+    )
+    assert "rentang yang valid" in invalid_coordinates.get_data(as_text=True)
+
+    created = client.post(
+        "/admin/sumber-air",
+        data={
+            "csrf_token": token,
+            "nama": "Sumber Admin Baru",
+            "tipe": "mata_air",
+            "region_id": str(region_id),
+            "lat": "-7.25",
+            "lng": "112.75",
+            "status_terakhir": "belum_diuji",
+        },
+        follow_redirects=True,
+    )
+    assert "berhasil ditambahkan" in created.get_data(as_text=True)
+    with app.app_context():
+        source = WaterSource.query.filter_by(nama="Sumber Admin Baru").one()
+        source_id = source.id
+        assert source.lat == -7.25
+        assert source.lng == 112.75
+
+    updated = client.post(
+        f"/admin/sumber-air/{source_id}/ubah",
+        data={
+            "csrf_token": token,
+            "nama": "Sumber Admin Diperbarui",
+            "tipe": "sungai",
+            "region_id": "",
+            "lat": "",
+            "lng": "",
+            "status_terakhir": "WASPADA",
+        },
+        follow_redirects=True,
+    )
+    assert "berhasil diperbarui" in updated.get_data(as_text=True)
+    with app.app_context():
+        source = db.session.get(WaterSource, source_id)
+        assert source.status_terakhir == "WASPADA"
+        assert source.lat is None and source.lng is None
+
+    blocked = client.post(
+        f"/admin/sumber-air/{protected_source_id}/hapus",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert "tidak dapat dihapus" in blocked.get_data(as_text=True)
+    removed = client.post(
+        f"/admin/sumber-air/{source_id}/hapus",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert "berhasil dihapus" in removed.get_data(as_text=True)
+    with app.app_context():
+        assert db.session.get(WaterSource, source_id) is None
+
+
+def test_admin_threshold_updates_are_versioned_and_used_by_diagnosis_and_api(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        fallback = get_active_thresholds()
+        assert fallback["PH_MIN"] == thresholds.PH_MIN
+        assert DiagnosisThresholdConfig.query.count() == 0
+
+    token = _csrf(client, "/admin/diagnosis")
+    values = {
+        "csrf_token": token,
+        "ph_min": "7",
+        "ph_max": "8",
+        "kekeruhan_max_ntu": "4",
+        "tds_max_mgl": "400",
+        "catatan": "Konfigurasi uji",
+    }
+    saved = client.post("/admin/diagnosis", data=values, follow_redirects=True)
+    assert "versi baru" in saved.get_data(as_text=True)
+    with app.app_context():
+        active = get_active_thresholds()
+        assert active["PH_MIN"] == 7
+        assert active["PH_MAX"] == 8
+        assert evaluate_measurements(
+            {"ph": 6.8, "kekeruhan_ntu": 1, "tds_mgl": 100}
+        )[0] == "TIDAK_LAYAK"
+
+    api_result = client.get(
+        "/api/tree/decision?ph=6.8&kekeruhan_ntu=1&tds_mgl=100"
+    )
+    assert api_result.status_code == 200
+    assert api_result.json["data"]["thresholds"]["ph_min"] == 7
+    assert api_result.json["data"]["evaluation"]["verdict"] == "TIDAK_LAYAK"
+
+    second_token = _csrf(client, "/admin/diagnosis")
+    second = client.post(
+        "/admin/diagnosis",
+        data={**values, "csrf_token": second_token, "ph_min": "6.9"},
+        follow_redirects=True,
+    )
+    assert "versi baru" in second.get_data(as_text=True)
+    invalid_token = _csrf(client, "/admin/diagnosis")
+    invalid = client.post(
+        "/admin/diagnosis",
+        data={**values, "csrf_token": invalid_token, "ph_min": "9"},
+        follow_redirects=True,
+    )
+    assert "di luar rentang fisik" in invalid.get_data(as_text=True)
+    with app.app_context():
+        assert DiagnosisThresholdConfig.query.count() == 2
+        assert DiagnosisThresholdConfig.query.order_by(
+            DiagnosisThresholdConfig.id.desc()
+        ).first().updated_by == User.query.filter_by(role="admin").one().id
+    page = client.get("/admin/diagnosis").get_data(as_text=True)
+    assert "Konfigurasi uji" in page
+    assert "Riwayat perubahan" in page
+
+
+def test_admin_management_routes_require_admin_role(app):
+    client = app.test_client()
+    assert client.get("/admin/pengguna").status_code == 302
+    assert _login(client, "warga@aquatrace.test").status_code == 302
+    for path in ("/admin/pengguna", "/admin/wilayah", "/admin/sumber-air", "/admin/diagnosis"):
+        assert client.get(path).status_code == 403
+
+
+def test_admin_source_delete_checks_river_edges(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        edge = RiverEdge.query.first()
+        source_id = edge.source_from.id
+    token = _csrf(client, "/admin/sumber-air")
+    response = client.post(
+        f"/admin/sumber-air/{source_id}/hapus",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert "tidak dapat dihapus" in response.get_data(as_text=True)

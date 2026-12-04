@@ -4,34 +4,34 @@
 <section class="dashboard">
   <p class="eyebrow">ADMIN · DESIGN SYSTEM</p>
   <h1>Styleguide AquaTrace</h1>
-  <p class="lead">Kanvas putih, Montserrat, bentuk pil, dan satu aksi inti kobalt. Palet status dipakai hanya untuk hasil dan telemetri.</p>
+  <p class="lead">Sistem visual Plus Jakarta Sans dengan ruang lega, permukaan putih bersih, border halus, aksen ocean-blue dan teal, serta motion yang menghormati preferensi aksesibilitas.</p>
 
   <h2>Palet warna</h2>
   <div class="token-grid">
     {% for name, value, usage in [
-      ("Canvas", "#ffffff", "Latar utama"),
-      ("Surface soft", "#f1f4f7", "Permukaan lembut"),
-      ("Ink deep", "#0a1317", "Teks utama"),
-      ("Ink", "#1c1e21", "Teks isi"),
-      ("Charcoal", "#444950", "Tekan tombol hitam"),
-      ("Slate", "#4b4c4f", "Teks sekunder"),
-      ("Steel", "#5d6c7b", "Label navigasi"),
-      ("Stone", "#8595a4", "Dekoratif / disabled saja"),
-      ("Hairline", "#ced0d4", "Batas input"),
-      ("Hairline soft", "#dee3e9", "Batas kartu"),
-      ("Disabled text", "#bcc0c4", "Teks nonaktif"),
-      ("Ink button", "#000000", "Tombol utama umum"),
-      ("Primary", "#0064e0", "Aksi inti"),
-      ("Primary deep", "#0457cb", "Aksi inti ditekan"),
-      ("Primary soft", "#0091ff", "Aksen dekoratif"),
-      ("Focus", "#1876f2", "Cincin fokus"),
-      ("Selected border", "#0143b5", "Opsi terpilih"),
-      ("Oculus purple", "#a121ce", "IoT saja"),
-      ("Success", "#31a24c", "Status bersih"),
-      ("Warning", "#f7b928", "Status waspada"),
-      ("Attention", "#f2a918", "Perhatian"),
-      ("Critical", "#e41e3f", "Status/error"),
-      ("Critical strong", "#f0284a", "Batas error")
+      ("Canvas", "#F5F8FA", "Latar utama"),
+      ("Surface", "#FFFFFF", "Permukaan kartu"),
+      ("Ink deep", "#172B3A", "Teks utama"),
+      ("Ink", "#263D4D", "Teks isi"),
+      ("Charcoal", "#0B3B60", "Aksi sekunder"),
+      ("Slate", "#647789", "Teks sekunder"),
+      ("Steel", "#879AA8", "Label navigasi"),
+      ("Stone", "#CBD5E1", "Dekoratif / disabled saja"),
+      ("Hairline", "#DCE6EC", "Batas kartu dan input"),
+      ("Hairline soft", "#EDF3F6", "Permukaan lembut"),
+      ("Disabled text", "#879AA8", "Teks nonaktif"),
+      ("Ink button", "#0B3B60", "Aksi kontras"),
+      ("Primary", "#1597BB", "Aksen biru air"),
+      ("Primary deep", "#0B3B60", "Aksi inti"),
+      ("Primary soft", "#38C6D9", "Aksen cyan"),
+      ("Focus", "#0B3B60", "Cincin fokus"),
+      ("Selected border", "#0B3B60", "Opsi terpilih"),
+      ("Telemetry teal", "#38C6D9", "IoT dan telemetri"),
+      ("Success", "#16A37A", "Status bersih"),
+      ("Warning", "#E9A23B", "Status waspada"),
+      ("Attention", "#9A5D00", "Perhatian"),
+      ("Critical", "#DC5B62", "Status/error"),
+      ("Critical strong", "#AD333B", "Batas error")
     ] %}
       <article class="token-card">
         <span class="token-swatch" style="--swatch: {{ value }}" aria-hidden="true"></span>
@@ -42,12 +42,12 @@
 
   <h2>Tipografi</h2>
   <section class="panel typography-scale">
-    <p class="hero-sample">Hero 64 / 1.16 / 500</p>
-    <p class="display">Display 48 / 1.17 / 500</p>
-    <p class="heading-lg-sample">Heading large 36 / 1.28 / 500</p>
-    <p class="heading-md-sample">Editorial 28 / 1.21 / 300</p>
-    <p class="heading-sm-sample">Card 24 / 1.25 / 500</p>
-    <p class="lead">Subheading 18 / 1.44 / 300</p>
+    <p class="hero-sample">Hero 56 / 1.06 / 700</p>
+    <p class="display">Display 48 / 1.15 / 700</p>
+    <p class="heading-lg-sample">Heading large 36 / 1.2 / 650</p>
+    <p class="heading-md-sample">Editorial 28 / 1.25 / 600</p>
+    <p class="heading-sm-sample">Card 24 / 1.3 / 600</p>
+    <p class="lead">Subheading 17 / 1.7 / 400</p>
     <p>Body 16 / 1.5 / 400 · AquaTrace membantu warga menelusuri data kualitas air.</p>
     <p class="muted">Body small 14 / 1.43 · Label sekunder menggunakan slate.</p>
     <p class="caption-sample">Caption 12 / 1.33 · BADGE DAN LABEL</p>
@@ -56,30 +56,30 @@
 
   <h2>Bentuk dan aksi</h2>
   <div class="actions">
-    <button class="button button-primary" type="button">Aksi umum · hitam</button>
-    <button class="button button-core" type="button">Aksi inti · kobalt</button>
+    <button class="button button-primary" type="button">Aksi umum · ink</button>
+    <button class="button button-core" type="button">Aksi inti · ocean blue</button>
     <button class="button button-secondary" type="button">Sekunder · outline</button>
     <button class="button button-ghost" type="button">Ghost</button>
     <button class="button button-danger" type="button">Hapus</button>
   </div>
   <div class="shape-grid">
-    <article class="shape-card shape-main">Kartu utama · radius 32px</article>
+    <article class="shape-card shape-main">Kartu utama · radius 24px</article>
     <article class="shape-card shape-feature">Ikon / fitur · radius 16px</article>
-    <label class="shape-input">Input · radius 8px<input aria-label="Contoh input" value="44px tinggi"></label>
+    <label class="shape-input">Input · radius 12px<input aria-label="Contoh input" value="44px tinggi"></label>
   </div>
-  <p class="muted">Focus ring: 2px #1876f2, offset 2px. Target sentuh minimal 44px.</p>
+  <p class="muted">Focus ring: 3px #0B3B60, offset 3px. Target sentuh minimal 44px.</p>
 
   <h2>Kontras warna · WCAG 2.x</h2>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Foreground</th><th>Background</th><th>Rasio</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>Ink deep #0a1317</td><td>Success #31a24c</td><td class="mono">5.73:1</td><td>Lulus · badge bersih</td></tr>
-        <tr><td>Ink deep #0a1317</td><td>Warning #f7b928</td><td class="mono">10.66:1</td><td>Lulus · badge waspada</td></tr>
-        <tr><td>Putih #ffffff</td><td>Critical #e41e3f</td><td class="mono">4.61:1</td><td>Lulus · status kritis</td></tr>
-        <tr><td>Putih #ffffff</td><td>Success #31a24c</td><td class="mono">3.28:1</td><td>Gagal teks kecil · dihindari</td></tr>
-        <tr><td>Putih #ffffff</td><td>Warning #f7b928</td><td class="mono">1.76:1</td><td>Gagal · dihindari</td></tr>
-        <tr><td>Ink deep #0a1317</td><td>Critical soft #ffeaed</td><td class="mono">16.31:1</td><td>Lulus · error/alert</td></tr>
+        <tr><td>Emerald #065f46</td><td>Soft emerald #d1fae5</td><td class="mono">6.78:1</td><td>Lulus · status aman</td></tr>
+        <tr><td>Amber #92400e</td><td>Soft amber #fef3c7</td><td class="mono">6.37:1</td><td>Lulus · status waspada</td></tr>
+        <tr><td>Rose #9f1239</td><td>Soft rose #ffe4e6</td><td class="mono">6.68:1</td><td>Lulus · status tercemar</td></tr>
+        <tr><td>Ocean deep #0b3b60</td><td>Putih #ffffff</td><td class="mono">11.61:1</td><td>Lulus · aksi utama</td></tr>
+        <tr><td>Ink #172b3a</td><td>Canvas #f5f8fa</td><td class="mono">13.64:1</td><td>Lulus · teks utama</td></tr>
+        <tr><td>Teal #0f766e</td><td>Soft teal #ccfbf1</td><td class="mono">4.86:1</td><td>Lulus · telemetri</td></tr>
       </tbody>
     </table>
   </div>

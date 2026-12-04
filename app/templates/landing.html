@@ -1,13 +1,145 @@
 {% extends "base.html" %}
 {% block title %}AquaTrace — kualitas air yang terlacak{% endblock %}
 {% block content %}
-<section class="hero">
-  <p class="eyebrow">DATA SIMULASI · SDG 6</p>
-  <h1>Kenali kualitas air.<br>Telusuri dampaknya.</h1>
-  <p class="lead">AquaTrace membantu warga melaporkan sumber air dan membantu petugas menelusuri hasil pengujian dengan transparan.</p>
-  <div class="actions">
-    <a class="button button-dark" href="{{ url_for('auth.register') }}">Buat akun warga</a>
-    <a class="button button-outline" href="{{ url_for('auth.login') }}">Masuk</a>
+<section class="landing-page">
+  <div class="landing-hero">
+    <div class="landing-copy">
+      <span class="landing-kicker"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span> AIR BERSIH · DATA TERBUKA</span>
+      <h1>Kenali kualitas air.<br><span>Telusuri dampaknya.</span></h1>
+      <p class="lead">AquaTrace menghubungkan laporan warga, pemeriksaan, dan sensor dalam satu gambaran kualitas air yang mudah dipahami.</p>
+      <div class="actions">
+        <a class="button button-core" href="{{ url_for('auth.register') }}">Mulai sebagai warga <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+        <a class="button button-outline" href="{{ url_for('pages.publik') }}">Jelajahi data publik</a>
+      </div>
+      <p class="landing-note"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Data simulasi ditandai dengan jelas. Tidak ada klaim sertifikasi kualitas air.</p>
+    </div>
+    <div class="landing-visual" aria-label="Ilustrasi aliran air dan pemantauan sensor">
+      <div class="visual-card-float visual-card-source">
+        <span class="visual-icon"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span></span>
+        <span><strong>Sumber terpantau</strong><small>Jaringan air terlacak</small></span>
+        <span class="status-pulse" aria-label="Aktif"></span>
+      </div>
+      <svg class="landing-river" viewBox="0 0 560 390" role="img" aria-labelledby="river-title">
+        <title id="river-title">Ilustrasi aliran sungai dan titik pemantauan</title>
+        <defs>
+          <linearGradient id="river-gradient" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stop-color="#38bdf8"/>
+            <stop offset="1" stop-color="#0d9488"/>
+          </linearGradient>
+          <linearGradient id="river-bg" x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stop-color="#ecfeff"/>
+            <stop offset="1" stop-color="#cffafe"/>
+          </linearGradient>
+          <filter id="river-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="12" flood-color="#0f766e" flood-opacity=".14" stdDeviation="12"/>
+          </filter>
+        </defs>
+        <rect x="22" y="18" width="516" height="354" rx="34" fill="url(#river-bg)"/>
+        <circle cx="425" cy="88" r="48" fill="#fde68a" opacity=".8"/>
+        <path d="M34 205 129 94l84 79 82-107 100 101 55-55 54 48v191H34Z" fill="#bae6d5"/>
+        <path d="m75 238 72-88 60 59 83-93 83 92 46-49 90 76v107H75Z" fill="#99d7c6"/>
+        <path d="M42 266c74-39 127-47 196-19 71 29 120 33 189-11 38-25 73-25 99-13v121H42Z" fill="url(#river-gradient)" opacity=".93"/>
+        <path d="M65 284c55-24 98-30 146-13m51 24c58 12 103 3 151-27m28-7c27-12 47-13 71-7" fill="none" stroke="#e0f2fe" stroke-linecap="round" stroke-width="7" opacity=".8"/>
+        <g filter="url(#river-shadow)">
+          <path d="M178 132v72m182-118v91m-77 108v-52" stroke="#0f766e" stroke-dasharray="5 7" stroke-width="2"/>
+          <circle cx="178" cy="127" r="21" fill="#fff"/><circle cx="178" cy="127" r="13" fill="#0d9488"/>
+          <circle cx="360" cy="81" r="21" fill="#fff"/><circle cx="360" cy="81" r="13" fill="#0284c7"/>
+          <circle cx="283" cy="280" r="21" fill="#fff"/><circle cx="283" cy="280" r="13" fill="#059669"/>
+        </g>
+        <g fill="#fff" opacity=".8"><circle cx="113" cy="267" r="4"/><circle cx="126" cy="261" r="3"/><circle cx="138" cy="270" r="3"/><circle cx="420" cy="307" r="4"/><circle cx="435" cy="300" r="3"/></g>
+      </svg>
+      <div class="visual-card-float visual-card-reading">
+        <span class="reading-icon"><span class="material-symbols-outlined" aria-hidden="true">sensors</span></span>
+        <span><small>PANTAU SENSOR</small><strong>pH <b>7.2</b></strong></span>
+        <span class="reading-trend">Data simulasi</span>
+      </div>
+      <div class="landing-visual-caption"><span class="material-symbols-outlined" aria-hidden="true">info</span> Visualisasi demo · nilai bukan ambang baku mutu</div>
+    </div>
   </div>
+  <section class="landing-section" id="fitur" aria-labelledby="features-title">
+    <div class="section-heading">
+      <p class="eyebrow">SATU ALUR DATA</p>
+      <h2 id="features-title">Pemantauan air, dari laporan hingga jaringan</h2>
+      <p>Gunakan alur yang tersedia di AquaTrace untuk menghubungkan kontribusi warga, pemeriksaan, dan data perangkat.</p>
+    </div>
+    <div class="landing-highlights" aria-label="Fitur AquaTrace">
+    <article class="highlight-card">
+      <span class="highlight-icon"><span class="material-symbols-outlined" aria-hidden="true">groups</span></span>
+      <div><h2>Berangkat dari warga</h2><p>Laporan sumber dan permintaan sampel terhubung langsung ke proses pemantauan.</p></div>
+      <span class="highlight-index">01</span>
+    </article>
+    <article class="highlight-card">
+      <span class="highlight-icon highlight-icon-teal"><span class="material-symbols-outlined" aria-hidden="true">science</span></span>
+      <div><h2>Proses yang terlacak</h2><p>Petugas mengelola antrean dan mencatat hasil pemeriksaan dengan riwayat yang jelas.</p></div>
+      <span class="highlight-index">02</span>
+    </article>
+    <article class="highlight-card">
+      <span class="highlight-icon highlight-icon-green"><span class="material-symbols-outlined" aria-hidden="true">device_hub</span></span>
+      <div><h2>Informasi terbuka</h2><p>Jelajahi jaringan sumber dan telemetri, dengan asal data yang transparan.</p></div>
+      <span class="highlight-index">03</span>
+    </article>
+    <article class="highlight-card">
+      <span class="highlight-icon"><span class="material-symbols-outlined" aria-hidden="true">sensors</span></span>
+      <div><h2>Telemetri terpantau</h2><p>Bacaan perangkat IoT diproses melalui antrean dan ditampilkan terpisah dari hasil laboratorium.</p></div>
+      <span class="highlight-index">04</span>
+    </article>
+    </div>
+  </section>
+
+  <section class="landing-section landing-stat-section" aria-labelledby="landing-stats-title">
+    <div class="section-heading section-heading-inline">
+      <div><p class="eyebrow">DATA SAAT INI</p><h2 id="landing-stats-title">Ringkasan dari basis data</h2></div>
+      <a class="text-link" href="{{ url_for('pages.publik') }}">Jelajahi data publik <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+    </div>
+    <div class="landing-stats">
+      <article class="metric-card" data-stat="sources" data-value="{{ metrics.sources }}">
+        <p class="metric-label">Sumber terdata</p>
+        <p class="metric-value" data-count-up="{{ metrics.sources }}">{{ metrics.sources }}</p>
+        <p class="metric-caption">seluruh sumber yang tersimpan</p>
+      </article>
+      <article class="metric-card" data-stat="samples" data-value="{{ metrics.samples }}">
+        <p class="metric-label">Sampel tercatat</p>
+        <p class="metric-value" data-count-up="{{ metrics.samples }}">{{ metrics.samples }}</p>
+        <p class="metric-caption">termasuk yang menunggu dan selesai</p>
+      </article>
+      <article class="metric-card" data-stat="active-sources" data-value="{{ metrics.active_sources }}">
+        <p class="metric-label">Titik dengan perangkat responsif</p>
+        <p class="metric-value" data-count-up="{{ metrics.active_sources }}">{{ metrics.active_sources }}</p>
+        <p class="metric-caption">bacaan diterima dalam 5 menit</p>
+      </article>
+    </div>
+    <p class="data-caveat">Angka mencerminkan basis data saat ini, termasuk data demo dan simulasi sesuai label sumber.</p>
+  </section>
+
+  <section class="landing-section" id="alur" aria-labelledby="workflow-title">
+    <div class="section-heading">
+      <p class="eyebrow">CARA KERJA</p>
+      <h2 id="workflow-title">Jejak pemeriksaan yang mudah diikuti</h2>
+      <p>Setiap tahap mengikuti proses dan akses role yang telah tersedia di aplikasi.</p>
+    </div>
+    <ol class="process-grid">
+      <li class="process-step"><span class="process-number">01</span><span class="material-symbols-outlined" aria-hidden="true">location_on</span><h3>Laporkan sumber</h3><p>Warga menambahkan sumber air dan lokasi yang diketahui.</p></li>
+      <li class="process-step"><span class="process-number">02</span><span class="material-symbols-outlined" aria-hidden="true">science</span><h3>Ajukan sampel</h3><p>Sampel masuk antrean pemeriksaan dengan status yang dapat dilacak.</p></li>
+      <li class="process-step"><span class="process-number">03</span><span class="material-symbols-outlined" aria-hidden="true">fact_check</span><h3>Catat hasil</h3><p>Petugas memasukkan parameter uji; ambang demo diberi penanda.</p></li>
+      <li class="process-step"><span class="process-number">04</span><span class="material-symbols-outlined" aria-hidden="true">hub</span><h3>Telusuri data</h3><p>Jaringan dan informasi publik membantu melihat hubungan antar-sumber.</p></li>
+    </ol>
+  </section>
+
+  <section class="landing-section landing-map-section" aria-labelledby="landing-map-title">
+    <div class="section-heading section-heading-inline">
+      <div><p class="eyebrow">JARINGAN SUMBER</p><h2 id="landing-map-title">Telusuri koneksi yang tercatat</h2><p>Diagram dimuat dari API publik. Koordinat yang belum diverifikasi tidak ditampilkan sebagai lokasi pasti.</p></div>
+      <a class="button button-secondary" href="{{ url_for('pages.publik') }}">Buka peta data <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+    </div>
+    {% set visual_key = "landing-network-preview" %}{% set visual_type = "graph" %}{% set visual_title = "Pratinjau jaringan sumber air" %}{% set visual_caption = "Diagram interaktif · status dan jalur mengikuti data sumber." %}{% set visual_api_url = url_for("api.public_graph_visualization") %}{% set visual_metadata = false %}
+    {% include "partials/_visualisasi.html" %}
+  </section>
+
+  <section class="landing-cta" aria-labelledby="landing-cta-title">
+    <div><p class="eyebrow">MULAI DARI SEKITAR</p><h2 id="landing-cta-title">Bantu membuat data sumber air lebih mudah ditelusuri.</h2><p>Daftar sebagai warga untuk melaporkan sumber dan mengikuti pengajuan sampel.</p></div>
+    <div class="actions">
+      <a class="button button-core" href="{{ url_for('auth.register') }}">Daftar sebagai warga <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <a class="button button-outline" href="{{ url_for('pages.publik') }}">Lihat informasi publik</a>
+    </div>
+  </section>
 </section>
 {% endblock %}

@@ -1,7 +1,8 @@
 {% extends "layout_staf.html" %}
 {% block title %}Riwayat sumber — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard"><p class="eyebrow">PETUGAS LAB · LINKED LIST</p><h1>Riwayat sumber #{{ source_id }}</h1>
+<section class="dashboard"><p class="eyebrow">PETUGAS LAB · LINKED LIST</p><h1>Riwayat sumber · {{ source.nama }}</h1>
+  {% include "partials/_source_photo.html" %}
   {% set visual_key = "source-history-" ~ source_id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "HEAD ke TAIL mengikuti kronologi dari API." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source_id) %}
   {% include "partials/_visualisasi.html" %}
   {% for result in entries %}
@@ -13,6 +14,7 @@
     {% if result.tanggal_pengambilan %}<p>Tanggal pengambilan: {{ result.tanggal_pengambilan }}</p>{% endif %}
     <p>pH {{ result.ph }} · Kekeruhan {{ result.kekeruhan_ntu }} NTU · TDS {{ result.tds_mgl }} mg/L</p>
     <p>{{ result.jejak_keputusan }}</p>
+    <a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>
     {% if result.sumber_data != "publikasi" %}
     <form method="post" action="{{ url_for('petugas.hapus_riwayat', source_id=source_id, result_id=result.id) }}" data-confirm="Hapus hasil uji ini dan kembalikan sampel ke antrean?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger" type="submit">Hapus entri</button></form>
     <details><summary>Koreksi nilai</summary><form method="post" action="{{ url_for('petugas.koreksi_riwayat', source_id=source_id, result_id=result.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

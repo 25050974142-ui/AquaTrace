@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -60,6 +61,58 @@ def test_visual_apis_require_authentication_except_public_read_only_data(app):
     public_feed = client.get("/api/public/telemetry/latest")
     assert public_feed.status_code == 200
     assert "last_operation" in public_feed.json
+
+
+def test_public_graph_exposes_leaflet_coordinates_and_directed_river_edges(app):
+    client = app.test_client()
+    graph = client.get("/api/public/graph")
+    assert graph.status_code == 200
+    data = graph.json["data"]
+    nodes = {node["id"]: node for node in data["nodes"]}
+
+    located_nodes = [
+        node for node in data["nodes"]
+        if node["lat"] is not None and node["lng"] is not None
+    ]
+    assert located_nodes
+    assert all("region_name" in node for node in located_nodes)
+    assert all(
+        not node.get("potential_impacts")
+        or all("upstream_source_name" in item for item in node["potential_impacts"])
+        for node in data["nodes"]
+    )
+    assert data["edges"]
+    assert all(
+        {"from", "to", "warning_status", "potential_impact"} <= edge.keys()
+        and edge["from"] in nodes
+        and edge["to"] in nodes
+        for edge in data["edges"]
+    )
+    assert any(
+        nodes[edge["from"]]["lat"] is not None
+        and nodes[edge["to"]]["lat"] is not None
+        for edge in data["edges"]
+    )
+
+
+def test_sse_once_endpoints_return_one_event_without_hanging(app):
+    client = app.test_client()
+    iot_response = client.get("/api/stream/iot?once=1", buffered=True)
+    assert iot_response.status_code == 200
+    assert iot_response.mimetype == "text/event-stream"
+    iot_lines = iot_response.get_data(as_text=True).splitlines()
+    assert iot_lines[0] == "event: update"
+    iot_snapshot = json.loads(iot_lines[1].removeprefix("data: "))
+    assert {"devices", "readings", "source_status_counts"} <= iot_snapshot.keys()
+
+    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    queue_response = client.get("/api/stream/lab-queue?once=1", buffered=True)
+    assert queue_response.status_code == 200
+    assert queue_response.mimetype == "text/event-stream"
+    queue_lines = queue_response.get_data(as_text=True).splitlines()
+    assert queue_lines[0] == "event: update"
+    queue_snapshot = json.loads(queue_lines[1].removeprefix("data: "))
+    assert {"priority", "regular", "front", "rear", "size"} <= queue_snapshot.keys()
 
 
 def test_resident_api_access_and_staff_admin_boundaries(app):

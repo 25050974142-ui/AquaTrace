@@ -28,6 +28,7 @@ class User(db.Model):
 
     sources = db.relationship("WaterSource", back_populates="creator")
     samples = db.relationship("Sample", back_populates="submitter")
+    notifications = db.relationship("NotificationLog", back_populates="user")
 
 
 class Region(db.Model):
@@ -95,6 +96,7 @@ class WaterSource(db.Model):
         db.Boolean, nullable=False, default=True, server_default=text("1")
     )
     referensi = db.Column(db.Text)
+    foto_path = db.Column(db.String(255), nullable=True)
     dibuat_oleh = db.Column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -271,6 +273,30 @@ class IotDevice(db.Model):
     readings = db.relationship("SensorReading", back_populates="device")
 
 
+class IotAuditLog(db.Model):
+    __tablename__ = "iot_audit_logs"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN "
+            "('auth_failed', 'rate_limited', 'api_key_rotated', "
+            "'device_status_changed')",
+            name="ck_iot_audit_logs_event_type",
+        ),
+        Index("ix_iot_audit_logs_event_created", "event_type", "created_at"),
+        Index("ix_iot_audit_logs_created", "created_at"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    device_id = db.Column(
+        db.Integer, db.ForeignKey("iot_devices.id", ondelete="SET NULL")
+    )
+    device_identifier = db.Column(db.String(80))
+    ip_address = db.Column(db.String(45))
+    event_type = db.Column(db.String(40), nullable=False)
+    detail = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
 class SensorReading(db.Model):
     __tablename__ = "sensor_readings"
     __table_args__ = (
@@ -313,3 +339,71 @@ class SensorReading(db.Model):
 
     device = db.relationship("IotDevice", back_populates="readings")
     source = db.relationship("WaterSource", back_populates="sensor_readings")
+
+
+class DiagnosisThresholdConfig(db.Model):
+    __tablename__ = "diagnosis_threshold_configs"
+    __table_args__ = (
+        CheckConstraint(
+            "ph_min >= 0 AND ph_min <= 14 AND ph_max >= 0 AND ph_max <= 14 "
+            "AND ph_min <= ph_max",
+            name="ck_thresholds_ph_range",
+        ),
+        CheckConstraint(
+            "kekeruhan_max_ntu >= 0 AND kekeruhan_max_ntu <= 1000",
+            name="ck_thresholds_turbidity_range",
+        ),
+        CheckConstraint(
+            "tds_max_mgl >= 0 AND tds_max_mgl <= 5000",
+            name="ck_thresholds_tds_range",
+        ),
+        Index("ix_diagnosis_threshold_configs_updated", "updated_at", "id"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    ph_min = db.Column(db.Float, nullable=False)
+    ph_max = db.Column(db.Float, nullable=False)
+    kekeruhan_max_ntu = db.Column(db.Float, nullable=False)
+    tds_max_mgl = db.Column(db.Float, nullable=False)
+    updated_by = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    updated_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+    catatan = db.Column(db.String(1000), nullable=False, default="")
+
+    updater = db.relationship("User")
+
+
+class NotificationLog(db.Model):
+    __tablename__ = "notification_logs"
+    __table_args__ = (
+        CheckConstraint(
+            "channel IN ('in_app', 'email', 'webhook')",
+            name="ck_notification_logs_channel",
+        ),
+        CheckConstraint(
+            "status IN ('in_app', 'dry_run', 'sent', 'failed')",
+            name="ck_notification_logs_status",
+        ),
+        Index(
+            "ix_notification_logs_user_read_created",
+            "user_id",
+            "is_read",
+            "created_at",
+        ),
+        Index("ix_notification_logs_event_created", "event_type", "created_at"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    channel = db.Column(db.String(20), nullable=False)
+    event_type = db.Column(db.String(40), nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="in_app")
+    is_read = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    user = db.relationship("User", back_populates="notifications")

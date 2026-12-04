@@ -1,7 +1,7 @@
 from sqlalchemy import inspect, text
 
 from app import create_app, db
-from app.data_migrations import ensure_phase_d_schema
+from app.data_migrations import ensure_admin_schema, ensure_phase_d_schema
 from app.models import TestResult, WaterSource
 
 
@@ -88,8 +88,11 @@ def test_legacy_sqlite_schema_migrates_without_losing_rows_or_foreign_keys(tmp_p
 
         ensure_phase_d_schema()
         ensure_phase_d_schema()
+        ensure_admin_schema()
+        ensure_admin_schema()
 
         inspector = inspect(db.engine)
+        assert inspector.has_table("diagnosis_threshold_configs")
         region_checks = inspector.get_check_constraints("regions")
         source_columns = {
             column["name"]: column for column in inspector.get_columns("water_sources")

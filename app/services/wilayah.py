@@ -2,6 +2,21 @@ from app.ds.tree import Tree, TreeNode, hitung_tercemar
 from app.models import Region, TestResult, WaterSource
 
 
+def region_subtree_ids(region_id):
+    """Return a region and all descendants using recursive Tree traversal."""
+    regions = Region.query.order_by(Region.id).all()
+    root = TreeNode(None)
+    nodes = {region.id: TreeNode(region.id) for region in regions}
+    for region in regions:
+        parent = nodes.get(region.parent_id, root)
+        parent.children.append(nodes[region.id])
+
+    selected = Tree(root).find(region_id)
+    if selected is None:
+        raise LookupError("Wilayah tidak ditemukan.")
+    return Tree(selected).pre_order()
+
+
 def build_region_tree():
     """Build a hierarchy tree with recursive contaminated-source totals."""
     regions = Region.query.order_by(Region.id).all()

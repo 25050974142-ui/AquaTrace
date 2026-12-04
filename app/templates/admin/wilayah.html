@@ -1,0 +1,50 @@
+{% extends "layout_staf.html" %}
+{% block title %}Kelola wilayah — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">ADMIN · TREE WILAYAH</p><h1>Kelola hierarki wilayah</h1>
+  <p class="muted">Provinsi berada di akar; kabupaten/kota menjadi anak provinsi, kecamatan anak kabupaten/kota, dan desa anak kecamatan.</p>
+  <article class="empty-card">
+    <h2>Tambah wilayah</h2>
+    <form method="post" action="{{ url_for('admin.wilayah') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="new-region-name">Nama</label><input id="new-region-name" name="nama" maxlength="120" required>
+      <label for="new-region-level">Tingkat</label><select id="new-region-level" name="level" required>
+        {% for level in levels %}<option value="{{ level }}">{{ level|title }}</option>{% endfor %}
+      </select>
+      <label for="new-region-parent">Induk</label><select id="new-region-parent" name="parent_id">
+        <option value="">Tanpa induk (provinsi)</option>
+        {% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} · {{ region.level }}</option>{% endfor %}
+      </select>
+      <button class="button button-core" type="submit">Tambah wilayah</button>
+    </form>
+  </article>
+  {% for region in regions %}
+  <article class="card">
+    <form method="post" action="{{ url_for('admin.ubah_wilayah', region_id=region.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>{{ region.nama }}</h2>
+      <label for="region-name-{{ region.id }}">Nama</label>
+      <input id="region-name-{{ region.id }}" name="nama" value="{{ region.nama }}" maxlength="120" required>
+      <label for="region-level-{{ region.id }}">Tingkat</label>
+      <select id="region-level-{{ region.id }}" name="level" required>
+        {% for level in levels %}<option value="{{ level }}" {% if region.level == level %}selected{% endif %}>{{ level|title }}</option>{% endfor %}
+      </select>
+      <label for="region-parent-{{ region.id }}">Induk</label>
+      <select id="region-parent-{{ region.id }}" name="parent_id">
+        <option value="">Tanpa induk (provinsi)</option>
+        {% for candidate in regions if candidate.id != region.id %}
+        <option value="{{ candidate.id }}" {% if region.parent_id == candidate.id %}selected{% endif %}>{{ candidate.nama }} · {{ candidate.level }}</option>
+        {% endfor %}
+      </select>
+      <button class="button button-secondary" type="submit">Simpan perubahan</button>
+    </form>
+    <form method="post" action="{{ url_for('admin.hapus_wilayah', region_id=region.id) }}" data-confirm="Hapus wilayah ini?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button button-danger" type="submit">Hapus wilayah</button>
+    </form>
+    {% if region.children or region.sources %}<p class="muted">Memiliki {{ region.children|length }} wilayah anak dan {{ region.sources|length }} sumber air.</p>{% endif %}
+  </article>
+  {% else %}<p>Belum ada wilayah.</p>{% endfor %}
+</section>
+{% endblock %}

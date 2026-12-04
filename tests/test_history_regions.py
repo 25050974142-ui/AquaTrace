@@ -1,5 +1,5 @@
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 import pytest
 
@@ -12,6 +12,7 @@ from app.services.riwayat import (
     search_history,
 )
 from app.services.wilayah import build_region_tree, region_dashboard_data
+from app.services.undo import undo_latest_action
 from seed import seed_database
 
 
@@ -116,6 +117,143 @@ def test_linked_list_history_search_correct_delete_and_recalculate(app):
         delete_history_entry(source.id, first_id)
         assert source.status_terakhir == "belum_diuji"
         assert search_history(source.id, first_id) is None
+
+
+def test_correction_undo_restores_measurements_diagnosis_and_source_status(app):
+    with app.app_context():
+        source = WaterSource.query.filter_by(nama="Sumber Simulasi 07").one()
+        lab = User.query.filter_by(role="petugas_lab").one()
+        TestResult.query.filter_by(source_id=source.id).delete(
+            synchronize_session=False
+        )
+        sample = Sample(
+            source_id=source.id,
+            asal="warga",
+            status="selesai",
+        )
+        db.session.add(sample)
+        db.session.flush()
+        result = TestResult(
+            sample_id=sample.id,
+            source_id=source.id,
+            ph=7.0,
+            kekeruhan_ntu=1.0,
+            tds_mgl=100.0,
+            vonis="BERSIH",
+            jejak_keputusan="catatan diagnosis sebelumnya",
+            sumber_data="lab",
+            tanggal_pengambilan=date(2025, 1, 1),
+            diuji_oleh=lab.id,
+            created_at=datetime(2025, 1, 1),
+        )
+        db.session.add(result)
+        source.status_terakhir = "BERSIH"
+        db.session.commit()
+        source_id, result_id, lab_id = source.id, result.id, lab.id
+
+        corrected = correct_history_entry(
+            source_id,
+            result_id,
+            {"ph": 6.4, "kekeruhan_ntu": 1, "tds_mgl": 100},
+            lab_id,
+        )
+        assert corrected.vonis == "TIDAK_LAYAK"
+        assert source.status_terakhir == "TIDAK_LAYAK"
+
+    client = app.test_client()
+    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    page = client.get("/petugas/riwayat-entri")
+    assert b"Aksi yang akan di-Undo: Koreksi hasil uji" in page.data
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
+    ).group(1)
+    undone = client.post(
+        "/petugas/riwayat-entri/undo",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert b"Koreksi entri #" in undone.data
+
+    with app.app_context():
+        restored = db.session.get(TestResult, result_id)
+        source = db.session.get(WaterSource, source_id)
+        assert restored.ph == 7.0
+        assert restored.kekeruhan_ntu == 1.0
+        assert restored.tds_mgl == 100.0
+        assert restored.vonis == "BERSIH"
+        assert restored.jejak_keputusan == "catatan diagnosis sebelumnya"
+        assert restored.tanggal_pengambilan == date(2025, 1, 1)
+        assert source.status_terakhir == "BERSIH"
+
+
+def test_delete_undo_restores_result_sample_and_source_status(app):
+    with app.app_context():
+        source = WaterSource.query.filter_by(nama="Sumber Simulasi 07").one()
+        lab = User.query.filter_by(role="petugas_lab").one()
+        TestResult.query.filter_by(source_id=source.id).delete(
+            synchronize_session=False
+        )
+        samples = [
+            Sample(source_id=source.id, asal="warga", status="selesai")
+            for _ in range(2)
+        ]
+        db.session.add_all(samples)
+        db.session.flush()
+        previous = TestResult(
+            sample_id=samples[0].id,
+            source_id=source.id,
+            ph=7.0,
+            kekeruhan_ntu=1.0,
+            tds_mgl=100.0,
+            vonis="BERSIH",
+            jejak_keputusan="hasil sebelumnya",
+            sumber_data="lab",
+            diuji_oleh=lab.id,
+            created_at=datetime(2025, 1, 1),
+        )
+        deleted = TestResult(
+            sample_id=samples[1].id,
+            source_id=source.id,
+            ph=6.5,
+            kekeruhan_ntu=12.0,
+            tds_mgl=120.0,
+            vonis="WASPADA",
+            jejak_keputusan="hasil yang dihapus",
+            sumber_data="lab",
+            referensi="catatan yang ikut dipulihkan",
+            tanggal_pengambilan=date(2025, 1, 2),
+            diuji_oleh=lab.id,
+            created_at=datetime(2025, 1, 2),
+        )
+        db.session.add_all([previous, deleted])
+        source.status_terakhir = "WASPADA"
+        db.session.commit()
+        source_id, result_id, sample_id, lab_id = (
+            source.id,
+            deleted.id,
+            samples[1].id,
+            lab.id,
+        )
+
+        removed = delete_history_entry(source_id, result_id, lab_id)
+        assert removed.id == result_id
+        assert db.session.get(Sample, sample_id).status == "menunggu"
+        assert source.status_terakhir == "BERSIH"
+
+        outcome = undo_latest_action(lab_id)
+        assert outcome.action == "hapus_hasil"
+        assert outcome.result_id == result_id
+        assert db.session.get(Sample, sample_id).status == "selesai"
+        restored = db.session.get(TestResult, result_id)
+        assert restored is not None
+        assert restored.ph == 6.5
+        assert restored.kekeruhan_ntu == 12.0
+        assert restored.tds_mgl == 120.0
+        assert restored.vonis == "WASPADA"
+        assert restored.jejak_keputusan == "hasil yang dihapus"
+        assert restored.referensi == "catatan yang ikut dipulihkan"
+        assert restored.tanggal_pengambilan == date(2025, 1, 2)
+        assert source.status_terakhir == "WASPADA"
 
 
 def test_recursive_region_tree_counts_contaminated_sources_from_database(app):

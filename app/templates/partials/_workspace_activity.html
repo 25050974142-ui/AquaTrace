@@ -1,0 +1,64 @@
+<div class="workspace-activity">
+  <section class="card activity-panel" aria-labelledby="latest-samples-title">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">ANTREAN</p>
+        <h2 id="latest-samples-title">Sampel terbaru</h2>
+      </div>
+      <a class="text-link" href="{{ url_for('petugas.antrean') }}">Buka antrean <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+    </div>
+    {% if recent_samples %}
+      <ul class="activity-list">
+        {% for sample in recent_samples %}
+        <li>
+          <div class="activity-copy">
+            <strong>#{{ sample.id }} · {{ sample.source.nama }}</strong>
+            <span>{{ sample.created_at.strftime("%d %b %Y, %H:%M") }} · {% if sample.asal == "iot" %}Dari sensor{% else %}Laporan warga{% endif %}</span>
+          </div>
+          <div class="activity-status">
+            {% if sample.prioritas %}<span class="tag">Prioritas</span>{% endif %}
+            {% set status = sample.status %}{% include "partials/_status_badge.html" %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted activity-empty">Belum ada sampel yang tercatat.</p>
+    {% endif %}
+  </section>
+
+  <section class="card activity-panel" aria-labelledby="latest-results-title">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">HASIL PEMERIKSAAN</p>
+        <h2 id="latest-results-title">Hasil terbaru</h2>
+      </div>
+      <a class="text-link" href="{{ url_for('petugas.riwayat_entri') }}">Riwayat entri <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+    </div>
+    {% if recent_results %}
+      <ul class="activity-list">
+        {% for result in recent_results %}
+        <li>
+          <div class="activity-copy">
+            <strong>{{ result.source.nama }}</strong>
+            <span>{{ result.created_at.strftime("%d %b %Y, %H:%M") }} · pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L</span>
+          </div>
+          <div class="activity-status">
+            <a class="text-link" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh PDF</a>
+            {% set provenance_source = result.sumber_data|upper %}
+            {% set provenance_simulated = result.sumber_data in ("simulasi", "sensor_demo") %}
+            {% include "partials/_provenance_badge.html" %}
+            {% if result.vonis %}
+              {% set status = result.vonis %}{% include "partials/_status_badge.html" %}
+            {% else %}
+              <span class="status-badge status-neutral">Belum diklasifikasikan</span>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted activity-empty">Belum ada hasil pemeriksaan.</p>
+    {% endif %}
+  </section>
+</div>
