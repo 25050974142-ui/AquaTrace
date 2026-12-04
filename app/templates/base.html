@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  {% if request.endpoint in ("pages.publik", "warga.sumber_baru") %}
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  {% if request.endpoint in ("pages.publik", "warga.sumber_baru", "admin.jaringan") %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   {% endif %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5005">
 </head>
@@ -77,8 +77,8 @@
   {% include "partials/_modal_konfirmasi.html" %}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  {% if request.endpoint in ("pages.publik", "warga.sumber_baru") %}
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  {% if request.endpoint in ("pages.publik", "warga.sumber_baru", "admin.jaringan") %}
+  <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   {% endif %}
   <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5005" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}?v=5004" defer></script>

@@ -14,6 +14,9 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
+import sys
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 DATA_DIR = ROOT / "data" / "nyata"
 USER_AGENT = "AquaTrace/1.0 (public data import)"
 OSM_API = "https://api.openstreetmap.org/api/0.6"

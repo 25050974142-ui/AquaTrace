@@ -10,3 +10,8 @@ instance/
 *.sqlite3
 .coverage
 htmlcov/
+
+# Environment & Python artifacts
+.env.*
+!.env.example
+.DS_Store
