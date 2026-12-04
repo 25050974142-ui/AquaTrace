@@ -5,18 +5,14 @@ import pytest
 
 from app import create_app, db
 from app.models import (
-    IotDevice,
     NotificationLog,
     Region,
-    RiverEdge,
     Sample,
-    SensorReading,
     User,
     WaterSource,
 )
 from app.services.diagnosis import save_result
-from app.services.telemetri import process_reading
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -48,14 +44,14 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
 
 def test_source_report_accepts_safe_photo_and_rejects_unsupported_extension(app):
     client = app.test_client()
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     with app.app_context():
         region_id = Region.query.order_by(Region.id).first().id
         initial_source_count = WaterSource.query.count()
@@ -82,6 +78,7 @@ def test_source_report_accepts_safe_photo_and_rejects_unsupported_extension(app)
     with app.app_context():
         source = WaterSource.query.filter_by(nama="Sumber Foto Uji").one()
         assert source.foto_path.startswith("uploads/")
+        assert Sample.query.filter_by(source_id=source.id, asal="warga").count() == 1
         stored_file = app.config["UPLOAD_FOLDER"] + "\\" + source.foto_path.rsplit("/", 1)[1]
         with open(stored_file, "rb") as image_file:
             assert image_file.read() == png
@@ -124,6 +121,48 @@ def test_source_report_accepts_safe_photo_and_rejects_unsupported_extension(app)
         assert WaterSource.query.filter_by(nama="Sumber Gambar Palsu").first() is None
 
 
+def test_resident_source_report_automatically_enters_lab_queue(app):
+    client = app.test_client()
+    assert _login(client, "warga@example.test").status_code == 302
+    with app.app_context():
+        region_id = Region.query.order_by(Region.id).first().id
+    form = client.get("/warga/sumber/baru").get_data(as_text=True)
+    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
+    response = client.post(
+        "/warga/sumber/baru",
+        data={
+            "csrf_token": token,
+            "nama": "Sumber Antrean Warga",
+            "tipe": "sumur",
+            "region_id": str(region_id),
+            "lat": "-7.25",
+            "lng": "112.75",
+        },
+        follow_redirects=True,
+    )
+    assert "masuk antrean" in response.get_data(as_text=True)
+    with app.app_context():
+        source = WaterSource.query.filter_by(nama="Sumber Antrean Warga").one()
+        sample = Sample.query.filter_by(source_id=source.id, asal="warga").one()
+        assert sample.status == "menunggu"
+        assert sample.diajukan_oleh == User.query.filter_by(
+            email="warga@example.test"
+        ).one().id
+        assert sample.source_id == source.id
+
+    staff = app.test_client()
+    assert _login(staff, "petugas@example.test").status_code == 302
+    queue = staff.get("/petugas/antrean")
+    assert queue.status_code == 200
+    queue_data = staff.get("/api/queue").json["data"]
+    queued_sources = [
+        item["source_name"]
+        for lane in ("priority", "regular")
+        for item in queue_data[lane]
+    ]
+    assert "Sumber Antrean Warga" in queued_sources
+
+
 def test_lab_result_creates_resident_in_app_and_dry_run_delivery_logs(app):
     with app.app_context():
         resident = User.query.filter_by(role="warga").first()
@@ -150,7 +189,12 @@ def test_lab_result_creates_resident_in_app_and_dry_run_delivery_logs(app):
         result = save_result(
             sample_id,
             tester.id,
-            {"ph": 7.0, "kekeruhan_ntu": 1.0, "tds_mgl": 100.0},
+            {
+                "ph": 7.0,
+                "kekeruhan_ntu": 1.0,
+                "tds_mgl": 100.0,
+                "sisa_klorin_mgl": 0.3,
+            },
         )
         assert result.vonis == "BERSIH"
         entries = NotificationLog.query.filter_by(
@@ -169,70 +213,43 @@ def test_lab_result_creates_resident_in_app_and_dry_run_delivery_logs(app):
         }
 
 
-def test_iot_unsafe_reading_notifies_admin_and_lab(app):
+def test_lab_chlorine_outside_threshold_updates_source_and_logs_alert(app):
     with app.app_context():
-        region = Region.query.first()
-        upstream = WaterSource(
-            nama="Sumber Hulu IoT Uji",
-            tipe="sungai",
-            region_id=region.id,
+        resident = User.query.filter_by(role="warga").first()
+        tester = User.query.filter_by(role="petugas_lab").first()
+        source = WaterSource(
+            nama="Sumber Uji Klorin",
+            tipe="sumur",
+            dibuat_oleh=resident.id,
         )
-        downstream = WaterSource(
-            nama="Sumber Hilir IoT Uji",
-            tipe="sungai",
-            region_id=region.id,
-        )
-        db.session.add_all([upstream, downstream])
+        db.session.add(source)
         db.session.flush()
-        db.session.add(
-            RiverEdge(
-                dari_source_id=upstream.id,
-                ke_source_id=downstream.id,
-                jarak_km=1.5,
-                sumber_jarak="simulasi",
-                terverifikasi=False,
-            )
+        sample = Sample(
+            source_id=source.id,
+            diajukan_oleh=resident.id,
+            status="diproses",
         )
-        device = IotDevice(
-            source_id=upstream.id,
-            kode="PHASE3-ALERT-SENSOR",
-            nama="Sensor Uji Peringatan",
-            api_key_hash="0" * 64,
-            aktif=True,
-        )
-        db.session.add(device)
-        db.session.flush()
-        reading = SensorReading(
-            device_id=device.id,
-            source_id=device.source_id,
-            ph=5.0,
-            kekeruhan_ntu=1.0,
-            tds_mgl=100.0,
-            status="antri",
-        )
-        db.session.add(reading)
+        db.session.add(sample)
         db.session.commit()
 
-        outcome = process_reading(reading.id)
-        assert outcome["vonis"] == "TIDAK_LAYAK"
-        notifications = NotificationLog.query.filter_by(
-            event_type="iot_anomaly", channel="in_app"
-        ).all()
-        assert {entry.user.role for entry in notifications} == {"admin", "petugas_lab"}
-        assert all(not entry.is_read for entry in notifications)
-        upstream_alerts = NotificationLog.query.filter_by(
-            event_type="upstream_pollution", channel="in_app"
-        ).all()
-        assert {entry.user.role for entry in upstream_alerts} == {
-            "admin",
-            "petugas_lab",
-        }
+        result = save_result(
+            sample.id,
+            tester.id,
+            {
+                "ph": 7.0,
+                "kekeruhan_ntu": 1.0,
+                "tds_mgl": 100.0,
+                "sisa_klorin_mgl": 0.1,
+            },
+        )
 
-    client = app.test_client()
-    assert _login(client, "admin@aquatrace.test").status_code == 302
-    log_page = client.get("/admin/notifikasi")
-    assert log_page.status_code == 200
-    assert "iot_anomaly" in log_page.get_data(as_text=True)
+        assert result.vonis == "WASPADA"
+        assert result.sisa_klorin_mgl == 0.1
+        assert source.status_terakhir == "WASPADA"
+        alerts = NotificationLog.query.filter_by(
+            event_type="lab_anomaly", channel="in_app"
+        ).all()
+        assert {entry.user.role for entry in alerts} == {"admin", "petugas_lab"}
 
 
 def test_notification_can_be_marked_read_only_by_its_recipient(app):
@@ -251,7 +268,7 @@ def test_notification_can_be_marked_read_only_by_its_recipient(app):
         entry_id = entry.id
 
     client = app.test_client()
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     dashboard = client.get("/warga/dashboard").get_data(as_text=True)
     assert "notification-preview" in dashboard
     assert "notification-count" in dashboard

@@ -58,6 +58,7 @@ def snapshot_test_result(result):
         "ph": result.ph,
         "kekeruhan_ntu": result.kekeruhan_ntu,
         "tds_mgl": result.tds_mgl,
+        "sisa_klorin_mgl": result.sisa_klorin_mgl,
         "vonis": result.vonis,
         "jejak_keputusan": result.jejak_keputusan,
         "sumber_data": result.sumber_data,
@@ -142,6 +143,7 @@ def _undo_action(action):
                 "ph",
                 "kekeruhan_ntu",
                 "tds_mgl",
+                "sisa_klorin_mgl",
                 "vonis",
                 "jejak_keputusan",
             ):

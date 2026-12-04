@@ -1,0 +1,35 @@
+{% extends "layout_warga.html" if current_user.role == "warga" else "layout_staf.html" %}
+{% block title %}Pengaturan profil — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard" aria-labelledby="profile-title">
+  <p class="eyebrow">PENGATURAN AKUN</p>
+  <h1 id="profile-title">Pengaturan profil</h1>
+  <p class="lead">Perbarui nama akun atau ganti kata sandi Anda.</p>
+  <div class="card-grid">
+    <article class="form-card">
+      <h2>Nama profil</h2>
+      <form method="post" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="update_name">
+        <label for="profile-name">Nama</label>
+        <input id="profile-name" name="nama" maxlength="120" value="{{ current_user.nama }}" required>
+        <button class="button button-core" type="submit">Simpan nama</button>
+      </form>
+    </article>
+    <article class="form-card">
+      <h2>Ubah kata sandi</h2>
+      <form method="post" action="{{ url_for('auth.profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="change_password">
+        <label for="old-password">Kata sandi lama</label>
+        <input id="old-password" name="old_password" type="password" autocomplete="current-password" required>
+        <label for="new-password">Kata sandi baru</label>
+        <input id="new-password" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="confirm-password">Konfirmasi kata sandi baru</label>
+        <input id="confirm-password" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+        <button class="button button-core" type="submit">Perbarui kata sandi</button>
+      </form>
+    </article>
+  </div>
+</section>
+{% endblock %}

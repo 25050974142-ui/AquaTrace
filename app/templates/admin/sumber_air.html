@@ -3,7 +3,7 @@
 {% block content %}
 <section class="dashboard">
   <p class="eyebrow">ADMIN · SUMBER AIR</p><h1>Kelola sumber air</h1>
-  <p class="muted">Koordinat boleh dikosongkan bila belum diverifikasi. Sumber dengan riwayat, sampel, jaringan, atau perangkat tidak dapat dihapus.</p>
+  <p class="muted">Koordinat boleh dikosongkan bila belum diverifikasi. Sumber dengan riwayat, sampel, jaringan, atau data historis terkait tidak dapat dihapus.</p>
   <div class="actions">
     <a class="button button-secondary" href="{{ url_for('admin.ekspor_sumber_csv', **export_args) }}">Unduh CSV</a>
     <a class="button button-secondary" href="{{ url_for('admin.ekspor_sumber_xlsx', **export_args) }}">Unduh Excel</a>

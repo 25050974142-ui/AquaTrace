@@ -197,6 +197,7 @@ def koreksi_riwayat(source_id, result_id):
         "ph": request.form.get("ph"),
         "kekeruhan_ntu": request.form.get("kekeruhan_ntu"),
         "tds_mgl": request.form.get("tds_mgl"),
+        "sisa_klorin_mgl": request.form.get("sisa_klorin_mgl"),
     }
     try:
         result = correct_history_entry(source_id, result_id, measurements, g.user.id)

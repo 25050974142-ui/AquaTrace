@@ -19,7 +19,8 @@
   const fieldLabels = {
     ph: "pH",
     kekeruhan_ntu: "Kekeruhan",
-    tds_mgl: "TDS"
+    tds_mgl: "TDS",
+    sisa_klorin_mgl: "Sisa klorin"
   };
 
   function element(tag, className, text) {
@@ -125,24 +126,6 @@
     content.replaceChildren(lanes);
   }
 
-  function renderTelemetryQueue(root, data) {
-    const content = root.querySelector(".visual-content");
-    const items = data.items || [];
-    if (!items.length) {
-      content.replaceChildren(message("visual-empty", "Antrean telemetri kosong."));
-      return;
-    }
-    const list = element("div", "queue-items");
-    items.forEach((item, index) => {
-      const card = element("article", `queue-item${index === 0 ? " is-front" : ""}`);
-      card.append(element("strong", "", `#${item.id} · ${item.device_code} · ${item.source_name}`));
-      if (index === 0) card.append(element("span", "visual-top-chip", "FRONT"));
-      if (item.received_at) card.append(element("p", "muted", item.received_at));
-      list.append(card);
-    });
-    content.replaceChildren(list);
-  }
-
   function renderStack(root, data) {
     const content = root.querySelector(".visual-content");
     const items = data.items || [];
@@ -182,7 +165,7 @@
       if (index === entries.length - 1) endpoints.append(element("span", "list-end", "TAIL"));
       if (endpoints.childNodes.length) card.append(endpoints);
       card.append(element("strong", "", `#${entry.id}`));
-      const metrics = element("p", "mono", `pH ${entry.ph ?? "—"} · ${entry.kekeruhan_ntu ?? "—"} NTU · ${entry.tds_mgl ?? "—"} mg/L`);
+      const metrics = element("p", "mono", `pH ${entry.ph ?? "—"} · ${entry.kekeruhan_ntu ?? "—"} NTU · ${entry.tds_mgl ?? "—"} mg/L · Sisa klorin ${entry.sisa_klorin_mgl ?? "—"} mg/L`);
       const provenance = element(
         "span",
         `tag provenance-badge ${entry.is_simulated ? "provenance-simulated" : "provenance-real"}`,
@@ -251,7 +234,7 @@
     };
     tree.append(build(rootNode));
     if (data.thresholds && data.thresholds.is_example) {
-      tree.append(message("tree-caveat", "Ambang adalah nilai contoh untuk simulasi, bukan baku mutu resmi."));
+      tree.append(message("tree-caveat", "Ambang diagnosis adalah nilai screening, bukan baku mutu resmi."));
     }
     if (data.evaluation) {
       const result = element("section", "panel");
@@ -932,7 +915,7 @@
         element("h3", "", node.name || "Sumber tanpa nama"),
         element("span", `status-badge ${node.status === "BERSIH" ? "status-clean" : node.status === "WASPADA" ? "status-warning" : node.status === "TIDAK_LAYAK" ? "status-critical" : "status-neutral"}`, nodeStatusLabel(node)),
         element("p", "muted", `Wilayah: ${node.region_name || "Belum diketahui"}`),
-        element("p", "graph-detail-readings", `pH ${formatReading(node.ph)} · Kekeruhan ${formatReading(node.kekeruhan_ntu, " NTU")} · TDS ${formatReading(node.tds_mgl, " mg/L")}`),
+        element("p", "graph-detail-readings", `pH ${formatReading(node.ph)} · Kekeruhan ${formatReading(node.kekeruhan_ntu, " NTU")} · TDS ${formatReading(node.tds_mgl, " mg/L")} · Sisa klorin ${formatReading(node.sisa_klorin_mgl, " mg/L")}`),
         element("p", "muted", node.measured_at ? `Pembaruan ${node.measured_at}` : "Belum ada waktu pengukuran terbaru.")
       ];
       const relationList = (label, adjacency) => {
@@ -999,7 +982,7 @@
         element(
           "p",
           "graph-detail-readings",
-          `pH ${formatReading(node.ph)} · Kekeruhan ${formatReading(node.kekeruhan_ntu, " NTU")} · TDS ${formatReading(node.tds_mgl, " mg/L")}`
+          `pH ${formatReading(node.ph)} · Kekeruhan ${formatReading(node.kekeruhan_ntu, " NTU")} · TDS ${formatReading(node.tds_mgl, " mg/L")} · Sisa klorin ${formatReading(node.sisa_klorin_mgl, " mg/L")}`
         )
       );
       if (node.potential_impacts && node.potential_impacts.length) {
@@ -1129,7 +1112,7 @@
       applyGraphFilter(graphFilter);
     };
     const showNodeTooltip = (node, event, pane) => {
-      tooltip.textContent = `${node.name || "Sumber"} · pH ${formatReading(node.ph)} · TDS ${formatReading(node.tds_mgl, " mg/L")} · ${nodeStatusLabel(node)}`;
+      tooltip.textContent = `${node.name || "Sumber"} · pH ${formatReading(node.ph)} · TDS ${formatReading(node.tds_mgl, " mg/L")} · Sisa klorin ${formatReading(node.sisa_klorin_mgl, " mg/L")} · ${nodeStatusLabel(node)}`;
       const bounds = pane.getBoundingClientRect();
       const x = event && Number.isFinite(event.clientX) ? event.clientX - bounds.left : bounds.width / 2;
       const y = event && Number.isFinite(event.clientY) ? event.clientY - bounds.top : 24;
@@ -1366,83 +1349,6 @@
     if (result && (result.impacted || result.name)) content.append(resultPanel);
   }
 
-  function renderTelemetryFeed(root, data) {
-    const content = root.querySelector(".visual-content");
-    const items = data.items || [];
-    if (!items.length) {
-      content.replaceChildren(message("visual-empty", "Belum ada bacaan telemetri."));
-      return;
-    }
-    const list = element("div", "feed-items");
-    items.forEach((item) => {
-      const card = element("article", "feed-item");
-      const title = element("strong", "", `${item.device_code} · ${item.source_name}`);
-      card.append(title, statusBadge(item.status));
-      const metrics = element("div", "feed-metrics");
-      [
-        [`pH ${item.ph ?? "—"}`, "pH"],
-        [`${item.kekeruhan_ntu ?? "—"} NTU`, "Kekeruhan"],
-        [`${item.tds_mgl ?? "—"} mg/L`, "TDS"]
-      ].forEach(([value, label]) => {
-        const metric = element("span", "feed-metric", value);
-        metric.setAttribute("aria-label", `${label}: ${value}`);
-        metrics.append(metric);
-      });
-      card.append(metrics);
-      if (item.received_at) card.append(element("p", "muted", item.received_at));
-      if (item.priority_sample) card.append(element("p", "telemetry-accent", `Prioritas otomatis · Sampel #${item.priority_sample_id}`));
-      list.append(card);
-    });
-    content.replaceChildren(list);
-  }
-
-  function renderSparkline(root, data) {
-    const content = root.querySelector(".visual-content");
-    const readings = data.series || data.items || [];
-    if (!readings.length) {
-      content.replaceChildren(message("visual-empty", "Belum cukup bacaan untuk membentuk grafik sensor."));
-      return;
-    }
-    const grid = element("div", "sparkline-grid");
-    const series = [
-      ["ph", "pH", ""],
-      ["kekeruhan_ntu", "Kekeruhan", " NTU"],
-      ["tds_mgl", "TDS", " mg/L"]
-    ];
-    series.forEach(([key, label, unit]) => {
-      const values = readings.map((reading) => Number(reading[key])).filter(Number.isFinite);
-      const panel = element("section", "sparkline-panel");
-      panel.append(element("h3", "telemetry-accent", label));
-      if (!values.length) {
-        panel.append(element("p", "muted", "Belum ada nilai."));
-        grid.append(panel);
-        return;
-      }
-      const min = Math.min(...values);
-      const max = Math.max(...values);
-      const span = max - min || 1;
-      const svg = svgElement("svg", {
-        class: "sparkline",
-        viewBox: "0 0 320 74",
-        role: "img",
-        "aria-label": `${label}, rentang nilai ${min}${unit} hingga ${max}${unit}`
-      });
-      [15, 37, 59].forEach((y) => svg.append(svgElement("line", {
-        x1: "2", y1: String(y), x2: "318", y2: String(y), class: "sparkline-gridline"
-      })));
-      const points = values.map((value, index) => {
-        const x = values.length === 1 ? 160 : 4 + index * 312 / (values.length - 1);
-        const y = 62 - ((value - min) / span) * 50;
-        return `${x},${y}`;
-      }).join(" ");
-      svg.append(svgElement("polyline", { points, class: "sparkline-line" }));
-      panel.append(svg);
-      panel.append(element("p", "sparkline-foot", `${min}${unit} — ${max}${unit} · ${values.length} bacaan`));
-      grid.append(panel);
-    });
-    content.replaceChildren(grid);
-  }
-
   function renderIkaAnalytics(root, data) {
     const content = root.querySelector(".visual-content");
     const trend = data.trend || [];
@@ -1545,14 +1451,11 @@
 
   const renderers = {
     queue: renderQueue,
-    "telemetry-queue": renderTelemetryQueue,
     stack: renderStack,
     "linked-list": renderLinkedList,
     "decision-tree": renderDecisionTree,
     "region-tree": renderRegionTree,
     graph: renderGraph,
-    "telemetry-feed": renderTelemetryFeed,
-    sparkline: renderSparkline,
     "ika-analytics": renderIkaAnalytics
   };
 
@@ -1603,36 +1506,9 @@
     });
     document.addEventListener("aquatrace:live-update", (event) => {
       const { kind, data } = event.detail || {};
-      if (kind === "lab-queue") {
-        const queue = document.querySelector('[data-visual="queue"]');
-        if (queue && data) renderQueue(queue, data);
-        return;
-      }
-      if (kind !== "iot" || !data) return;
-
-      Object.entries(data.source_status_counts || {}).forEach(([status, count]) => {
-        const target = document.querySelector(`[data-live-status-count="${CSS.escape(status)}"]`);
-        if (target) target.textContent = String(count);
-      });
-      const onlineCount = (data.devices || []).filter((device) => device.online).length;
-      document.querySelectorAll("[data-live-online-device-count]").forEach((target) => {
-        target.textContent = String(onlineCount);
-      });
-      (data.devices || []).forEach((device) => {
-        const card = document.querySelector(`[data-live-device-id="${CSS.escape(String(device.id))}"]`);
-        if (!card) return;
-        const onlineStatus = card.querySelector("[data-device-online-status]");
-        const activeStatus = card.querySelector("[data-device-active-status]");
-        const lastSeen = card.querySelector("[data-device-last-seen]");
-        const sensorStatus = card.querySelector("[data-device-sensor-status]");
-        const toggleButton = card.querySelector("[data-device-toggle-button]");
-        if (onlineStatus) onlineStatus.replaceChildren(statusBadge(device.online ? "online" : "offline"));
-        if (activeStatus) activeStatus.replaceChildren(statusBadge(device.active ? "aktif" : "nonaktif"));
-        if (lastSeen) lastSeen.textContent = device.last_seen || "Belum ada data";
-        if (sensorStatus) sensorStatus.textContent = statusStyles[device.sensor_status]?.[0] || device.sensor_status || "Belum ada data";
-        if (toggleButton) toggleButton.textContent = device.active ? "Nonaktifkan" : "Aktifkan";
-      });
-      document.querySelectorAll('[data-visual="graph"], [data-visual="telemetry-feed"], [data-visual="telemetry-queue"], [data-visual="sparkline"]').forEach(loadVisual);
+      if (kind !== "lab-queue" || !data) return;
+      const queue = document.querySelector('[data-visual="queue"]');
+      if (queue) renderQueue(queue, data);
     });
   });
 })();

@@ -8,7 +8,7 @@ import pytest
 from app import create_app, db
 from app.models import DiagnosisThresholdConfig, Region, Sample, TestResult, User, WaterSource
 from app.services.ika import calculate_ika
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -49,7 +49,7 @@ def _csrf(client, path):
 
 def test_admin_can_save_adjusted_threshold_preset_as_a_version(app):
     client = app.test_client()
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     page = client.get("/admin/diagnosis").get_data(as_text=True)
     assert 'data-threshold-preset' in page
     assert 'value="air_minum_permenkes"' in page
@@ -64,6 +64,8 @@ def test_admin_can_save_adjusted_threshold_preset_as_a_version(app):
             "ph_max": "8.3",
             "kekeruhan_max_ntu": "2.5",
             "tds_max_mgl": "250",
+            "sisa_klorin_min_mgl": "0.2",
+            "sisa_klorin_max_mgl": "0.5",
             "catatan": "Disesuaikan untuk unit uji.",
         },
         follow_redirects=True,
@@ -140,8 +142,8 @@ def test_ika_formula_and_trends_api_filter_descendant_regions(app):
 
 def test_pdf_and_filtered_csv_xlsx_exports_return_nonempty_documents(app):
     with app.app_context():
-        admin = User.query.filter_by(email="admin@aquatrace.test").one()
-        warga = User.query.filter_by(email="warga@aquatrace.test").one()
+        admin = User.query.filter_by(email="admin@example.test").one()
+        warga = User.query.filter_by(email="warga@example.test").one()
         source = WaterSource.query.filter_by(dibuat_oleh=warga.id).first()
         if source is None:
             source = WaterSource.query.order_by(WaterSource.id).first()
@@ -170,7 +172,7 @@ def test_pdf_and_filtered_csv_xlsx_exports_return_nonempty_documents(app):
         source_name = source.nama
 
     citizen = app.test_client()
-    assert _login(citizen, "warga@aquatrace.test").status_code == 302
+    assert _login(citizen, "warga@example.test").status_code == 302
     detail = citizen.get(f"/warga/sampel/{sample_id}")
     assert detail.status_code == 200
     assert b"Unduh Laporan PDF" in detail.data
@@ -180,7 +182,7 @@ def test_pdf_and_filtered_csv_xlsx_exports_return_nonempty_documents(app):
     assert pdf.data.startswith(b"%PDF") and len(pdf.data) > 500
 
     admin_client = app.test_client()
-    assert _login(admin_client, "admin@aquatrace.test").status_code == 302
+    assert _login(admin_client, "admin@example.test").status_code == 302
     admin_pdf = admin_client.get(f"/reports/results/{result_id}.pdf")
     assert admin_pdf.status_code == 200
     assert admin_pdf.mimetype == "application/pdf"
@@ -213,5 +215,5 @@ def test_pdf_and_filtered_csv_xlsx_exports_return_nonempty_documents(app):
     workbook.close()
 
     staff = app.test_client()
-    assert _login(staff, "petugas@aquatrace.test").status_code == 302
+    assert _login(staff, "petugas@example.test").status_code == 302
     assert staff.get(f"/reports/results/{result_id}.pdf").mimetype == "application/pdf"

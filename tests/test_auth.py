@@ -5,7 +5,7 @@ from werkzeug.security import check_password_hash
 
 from app import create_app, db
 from app.models import User
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def _csrf_token(client, path):
     return match.group(1)
 
 
-def _login(client, email, password="AquaTraceDemo123!"):
+def _login(client, email, password="test-only-password"):
     token = _csrf_token(client, "/login")
     return client.post(
         "/login",
@@ -74,45 +74,107 @@ def test_registration_creates_hashed_warga_account(client, app):
 
 def test_post_without_csrf_token_is_rejected(client):
     response = client.post(
-        "/login", data={"email": "warga@aquatrace.test", "password": "wrong"}
+        "/login", data={"email": "warga@example.test", "password": "wrong"}
     )
     assert response.status_code == 400
 
 
 def test_role_access_is_enforced_on_server(client):
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     assert client.get("/petugas/dashboard").status_code == 403
     assert client.get("/admin/dashboard").status_code == 403
 
 
 def test_staff_role_access_and_admin_staff_dashboard(client):
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     assert client.get("/petugas/dashboard").status_code == 200
     assert client.get("/admin/dashboard").status_code == 403
 
     client.post("/logout", data={"csrf_token": _csrf_token(client, "/")})
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     assert client.get("/admin/dashboard").status_code == 200
     assert client.get("/petugas/dashboard").status_code == 200
 
 
 def test_inactive_account_cannot_login(client, app):
     with app.app_context():
-        user = User.query.filter_by(email="warga@aquatrace.test").one()
+        user = User.query.filter_by(email="warga@example.test").one()
         user.aktif = False
         db.session.commit()
 
-    response = _login(client, "warga@aquatrace.test")
+    response = _login(client, "warga@example.test")
     assert response.status_code == 401
     assert "tidak aktif" in response.get_data(as_text=True)
 
 
 def test_logout_clears_session(client):
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     token = _csrf_token(client, "/")
     response = client.post("/logout", data={"csrf_token": token})
     assert response.status_code == 302
     assert client.get("/warga/dashboard").status_code == 302
+
+
+@pytest.mark.parametrize(
+    "email",
+    (
+        "warga@example.test",
+        "petugas@example.test",
+        "admin@example.test",
+    ),
+)
+def test_each_role_can_update_name_and_change_password_with_old_password(
+    client, app, email
+):
+    assert _login(client, email).status_code == 302
+    profile = client.get("/profil")
+    assert profile.status_code == 200
+    assert "Ubah kata sandi" in profile.get_data(as_text=True)
+    token = _csrf_token(client, "/profil")
+
+    updated_name = client.post(
+        "/profil",
+        data={
+            "csrf_token": token,
+            "action": "update_name",
+            "nama": "Nama Diperbarui",
+        },
+    )
+    assert updated_name.status_code == 302
+    with app.app_context():
+        user = User.query.filter_by(email=email).one()
+        assert user.nama == "Nama Diperbarui"
+
+    wrong_password = client.post(
+        "/profil",
+        data={
+            "csrf_token": token,
+            "action": "change_password",
+            "old_password": "wrong-old-password",
+            "new_password": "new-strong-password",
+            "confirm_password": "new-strong-password",
+        },
+        follow_redirects=True,
+    )
+    assert "Kata sandi lama tidak sesuai" in wrong_password.get_data(as_text=True)
+
+    changed = client.post(
+        "/profil",
+        data={
+            "csrf_token": token,
+            "action": "change_password",
+            "old_password": "test-only-password",
+            "new_password": "new-strong-password",
+            "confirm_password": "new-strong-password",
+        },
+        follow_redirects=True,
+    )
+    assert "Kata sandi berhasil diperbarui" in changed.get_data(as_text=True)
+    with app.app_context():
+        user = User.query.filter_by(email=email).one()
+        assert check_password_hash(user.password_hash, "new-strong-password")
+    client.post("/logout", data={"csrf_token": _csrf_token(client, "/profil")})
+    assert _login(client, email, "new-strong-password").status_code == 302
 
 
 def test_unknown_route_has_friendly_404(client):

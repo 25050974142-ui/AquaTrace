@@ -3,11 +3,14 @@
 {% block content %}
 <section class="form-card">
   <p class="eyebrow">WARGA · SUMBER AIR</p><h1>Laporkan sumber</h1>
-  <form method="post" enctype="multipart/form-data">
+  <form method="post" enctype="multipart/form-data" data-photo-compression>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="nama">Nama sumber</label><input id="nama" name="nama" required maxlength="160">
     <label for="tipe">Jenis</label><select id="tipe" name="tipe" required><option value="sumur">Sumur</option><option value="sungai">Sungai</option><option value="pdam">PDAM</option><option value="mata_air">Mata air</option></select>
     <label for="region_id">Wilayah</label><select id="region_id" name="region_id" required>{% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} ({{ region.level }})</option>{% endfor %}</select>
+    <label>Lokasi sumber pada peta</label>
+    <div id="source-location-map" class="source-location-map" data-source-location-map role="application" aria-label="Pilih lokasi sumber air pada peta"></div>
+    <p class="muted">Klik peta, geser pin, gunakan GPS, atau isi koordinat secara manual.</p>
     <label for="lat">Lintang</label><input id="lat" name="lat" type="number" step="any" min="-90" max="90" required>
     <label for="lng">Bujur</label><input id="lng" name="lng" type="number" step="any" min="-180" max="180" required>
     <div class="geolocation-actions">
@@ -16,8 +19,9 @@
     </div>
     <label for="foto">Foto kondisi air (opsional)</label>
     <input id="foto" name="foto" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
-    <p class="muted">Format JPG, JPEG, PNG, atau WebP. Maksimal 5 MB.</p>
-    <button class="button button-dark" type="submit">Simpan sumber</button>
+    <p class="muted">Foto akan dikompresi di browser menjadi JPEG (lebar maksimal 1280 px, kualitas 0,75); ukuran akhir maksimal 5 MB.</p>
+    <p class="geolocation-status" data-photo-compression-status role="status" aria-live="polite"></p>
+    <button class="button button-dark" type="submit" data-source-submit>Simpan sumber dan ajukan sampel</button>
   </form>
 </section>
 {% endblock %}

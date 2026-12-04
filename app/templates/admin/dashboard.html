@@ -3,16 +3,15 @@
 {% block content %}
 <section class="dashboard" aria-labelledby="page-title">
   <header class="dashboard-intro">
-    <div><p class="eyebrow">ADMINISTRATOR · RINGKASAN</p><h1 id="page-title">Dashboard wilayah</h1><p class="lead">Ikhtisar sumber, pemeriksaan, dan respons perangkat; struktur wilayah di bawah mengikuti data yang tersedia.</p></div>
+    <div><p class="eyebrow">ADMINISTRATOR · RINGKASAN</p><h1 id="page-title">Dashboard wilayah</h1><p class="lead">Ikhtisar sumber, pemeriksaan, dan tindak lanjut; struktur wilayah di bawah mengikuti data yang tersedia.</p></div>
     <div class="actions dashboard-actions">
       <a class="button button-secondary" href="{{ url_for('admin.jaringan') }}">Kelola jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
-      <a class="button button-core" href="{{ url_for('iot.devices') }}">Perangkat IoT <span class="material-symbols-outlined" aria-hidden="true">sensors</span></a>
     </div>
   </header>
   {% include "partials/_workspace_metrics.html" %}
   <div class="dashboard-note">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
-    <p>Hitungan mencakup data simulasi/seed sesuai label sumber. {{ contaminated_count }} sumber tercatat berstatus tidak layak; status ini bukan sertifikasi kualitas air.</p>
+    <p>{{ contaminated_count }} sumber tercatat berstatus tidak layak; status screening ini bukan sertifikasi kualitas air.</p>
   </div>
   <section class="visual-card" data-visual="ika-analytics" data-api-url="{{ url_for('api.ika_analytics') }}" aria-labelledby="ika-analytics-title">
     <div class="visual-heading">

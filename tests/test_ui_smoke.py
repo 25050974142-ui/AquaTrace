@@ -5,7 +5,7 @@ import pytest
 from app import create_app, db
 from app.models import Sample, User, WaterSource
 from app.services.antrean import process_next_sample, submit_sample
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -36,7 +36,7 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -52,8 +52,16 @@ def _get_all(client, paths):
 
 def test_public_routes_render_without_login(app):
     client = app.test_client()
-    _get_all(client, ["/", "/publik", "/publik/telemetri", "/login", "/register"])
+    _get_all(client, ["/", "/publik", "/login", "/register"])
+    for path in (
+        "/publik/telemetri",
+        "/api/public/telemetry/latest",
+        "/api/stream/iot",
+    ):
+        assert client.get(path).status_code == 404
     public_page = client.get("/publik").get_data(as_text=True)
+    assert "Perangkat IoT" not in public_page
+    assert "Telemetri" not in public_page
     assert 'data-graph-view-switch-host' in public_page
     assert 'id="public-network-title">Jaringan sumber air</h2>' in public_page
     assert 'class="public-filter-actions"' in public_page
@@ -64,10 +72,10 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5004" in landing.data
-    assert b"visualisasi.js?v=5004" in landing.data
-    assert b"app.js?v=5003" in landing.data
-    assert b"live.js?v=5003" in landing.data
+    assert b"aquatrace.css?v=5005" in landing.data
+    assert b"visualisasi.js?v=5005" in landing.data
+    assert b"app.js?v=5004" in landing.data
+    assert b"live.js?v=5004" in landing.data
     assert b"gsap/3.12.5/gsap.min.js" in landing.data
     assert b"gsap/3.12.5/ScrollTrigger.min.js" in landing.data
     assert b"Plus+Jakarta+Sans" in landing.data
@@ -89,7 +97,6 @@ def test_public_routes_render_without_login(app):
         {"filter_status", "ph", "tds_mgl", "measured_at"} <= node.keys()
         for node in graph_response.json["data"]["nodes"]
     )
-    assert client.get("/api/public/telemetry/latest").status_code == 200
     real_node = next(
         node
         for node in client.get("/api/public/graph").json["data"]["nodes"]
@@ -101,8 +108,8 @@ def test_public_routes_render_without_login(app):
     public_page = client.get("/publik").get_data(as_text=True)
     assert "leaflet@1.9.4/dist/leaflet.css" in public_page
     assert "leaflet@1.9.4/dist/leaflet.js" in public_page
-    assert 'data-live-kind="iot"' in public_page
-    assert "data-live-online-device-count" in public_page
+    assert "Perangkat sensor" not in public_page
+    assert "Telemetri" not in public_page
     assert "Data nyata (sumber: OSM)" in public_page
     assert "Belum ada data" in public_page
     assert "data-count-up=" in public_page
@@ -113,27 +120,15 @@ def test_public_routes_render_without_login(app):
     assert 'id="public-network"' in public_page
     assert 'data-source-filter' in public_page
     assert 'data-filter-toggle' in public_page and 'data-filter-advanced' in public_page
-    assert 'class="public-telemetry-details"' in public_page
+    assert "public-telemetry-details" not in public_page
     assert 'data-graph-view-switch-host' in public_page
-
-
-def test_admin_iot_page_exposes_live_device_feed_and_sensor_charts(app):
-    client = app.test_client()
-    assert _login(client, "admin@aquatrace.test").status_code == 302
-    response = client.get("/admin/telemetri/perangkat")
-    assert response.status_code == 200
-    page = response.get_data(as_text=True)
-    assert 'data-live-kind="iot"' in page
-    assert 'data-live-device-id="' in page
-    assert 'data-visual="telemetry-feed"' in page
-    assert 'data-visual="sparkline"' in page
 
 
 def test_warga_routes_render_and_visual_apis_are_present(app):
     client = app.test_client()
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     with app.app_context():
-        warga = User.query.filter_by(email="warga@aquatrace.test").one()
+        warga = User.query.filter_by(email="warga@example.test").one()
         source = WaterSource.query.filter_by(dibuat_oleh=warga.id).first()
         if source is None:
             source = WaterSource.query.order_by(WaterSource.id).first()
@@ -152,12 +147,16 @@ def test_warga_routes_render_and_visual_apis_are_present(app):
     ]
     _get_all(client, paths)
     warga_dashboard = client.get("/warga/dashboard").get_data(as_text=True)
-    assert "Halo, Warga Demo" in warga_dashboard
+    assert "Halo, Test Citizen" in warga_dashboard
     assert 'data-stat="my-sources"' in warga_dashboard
     assert "Sampel saya" in warga_dashboard
     report_form = client.get("/warga/sumber/baru").get_data(as_text=True)
     assert 'enctype="multipart/form-data"' in report_form
     assert 'data-geolocation-button' in report_form
+    assert 'data-source-location-map' in report_form
+    assert 'data-photo-compression' in report_form
+    assert 'data-photo-compression-status' in report_form
+    assert 'Simpan sumber dan ajukan sampel' in report_form
     assert 'name="foto"' in report_form
     detail = client.get(f"/warga/sampel/{sample_id}").get_data(as_text=True)
     assert 'data-visual="queue"' in detail
@@ -166,7 +165,7 @@ def test_warga_routes_render_and_visual_apis_are_present(app):
 
 def test_staff_routes_render_with_api_backed_visualizations(app):
     client = app.test_client()
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     with app.app_context():
         sample = Sample.query.filter_by(status="diproses").first()
         if sample is None:
@@ -181,7 +180,6 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
         "/petugas/riwayat-entri",
         f"/petugas/sumber/{source_id}/riwayat",
         "/petugas/lacak-dampak",
-        "/petugas/telemetri",
     ]
     _get_all(client, paths)
     dashboard = client.get("/petugas/dashboard").get_data(as_text=True)
@@ -189,6 +187,7 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     assert "Ruang kerja siap digunakan" not in dashboard
     assert 'data-stat="waiting"' in dashboard
     assert "Sampel terbaru" in dashboard and "Hasil terbaru" in dashboard
+    assert "Telemetri" not in dashboard
     page = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)
     token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
     response = client.post(
@@ -202,29 +201,25 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     assert stack.status_code == 200
     assert stack.json["data"]["items"] == [{"field": "ph", "value": 7.0}]
     assert 'data-visual="decision-tree"' not in diagnosis
-    telemetry = client.get("/petugas/telemetri").get_data(as_text=True)
-    assert 'data-visual="telemetry-queue"' in telemetry
-    assert 'data-visual="telemetry-feed"' in telemetry
-
-
 def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
     client = app.test_client()
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     _get_all(
         client,
         [
             "/admin/dashboard",
             "/admin/jaringan",
-            "/admin/telemetri/perangkat",
             "/styleguide",
             "/petugas/dashboard",
             "/petugas/antrean",
             "/petugas/riwayat-entri",
             "/petugas/lacak-dampak",
-            "/petugas/telemetri",
+            "/profil",
         ],
     )
     admin_dashboard = client.get("/admin/dashboard").get_data(as_text=True)
+    assert "Perangkat IoT" not in admin_dashboard
+    assert "Telemetri" not in admin_dashboard
     assert 'data-stat="sources"' in admin_dashboard
     assert "Sumber per wilayah" in admin_dashboard
     assert "Sampel terbaru" in admin_dashboard
@@ -238,8 +233,6 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
         "decision-tree",
         "region-tree",
         "graph",
-        "telemetry-feed",
-        "sparkline",
     ):
         assert f'data-visual="{visual}"' in styleguide
 
@@ -247,8 +240,8 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
 def test_styleguide_is_role_protected(app):
     client = app.test_client()
     assert client.get("/styleguide").status_code == 302
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     assert client.get("/styleguide").status_code == 403
     client = app.test_client()
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     assert client.get("/styleguide").status_code == 403

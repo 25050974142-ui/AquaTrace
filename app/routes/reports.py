@@ -84,6 +84,11 @@ def result_pdf(result_id):
         ["pH", f"{result.ph:g}", "—"],
         ["TDS", f"{result.tds_mgl:g}", "mg/L"],
         ["Kekeruhan", f"{result.kekeruhan_ntu:g}", "NTU"],
+        [
+            "Sisa klorin",
+            f"{result.sisa_klorin_mgl:g}" if result.sisa_klorin_mgl is not None else "—",
+            "mg/L",
+        ],
     ]
     table = Table(values, colWidths=[60 * mm, 55 * mm, 45 * mm], repeatRows=1)
     table.setStyle(

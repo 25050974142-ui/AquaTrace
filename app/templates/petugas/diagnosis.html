@@ -6,17 +6,18 @@
   {% set source = sample.source %}
   {% include "partials/_source_photo.html" %}
   <p>Screening awal saja; hasil bukan pengganti uji laboratorium lengkap.</p>
+  <p class="message message-info">Sisa klorin di luar rentang Parameter Diagnosis akan menandai hasil sebagai Waspada.</p>
   {% if thresholds_example %}<p class="message message-info">Ambang pohon keputusan adalah nilai contoh, bukan baku mutu resmi.</p>{% endif %}
-  {% set steps = ["pH", "Kekeruhan", "TDS", "Tinjau"] %}
+  {% set steps = ["pH", "Kekeruhan", "TDS", "Sisa klorin", "Tinjau"] %}
   {% set current_step = 0 %}
-  {% if step == "kekeruhan_ntu" %}{% set current_step = 1 %}{% elif step == "tds_mgl" %}{% set current_step = 2 %}{% elif step == "review" %}{% set current_step = 3 %}{% endif %}
+  {% if step == "kekeruhan_ntu" %}{% set current_step = 1 %}{% elif step == "tds_mgl" %}{% set current_step = 2 %}{% elif step == "sisa_klorin_mgl" %}{% set current_step = 3 %}{% elif step == "review" %}{% set current_step = 4 %}{% endif %}
   {% include "partials/_stepper.html" %}
   {% set visual_key = "diagnosis-stack-" ~ sample.id %}{% set visual_type = "stack" %}{% set visual_title = "Jejak pengukuran · Stack TOP" %}{% set visual_caption = "Nilai tersimpan sementara di sesi diagnosis." %}{% set visual_api_url = url_for("api.diagnosis_stack_visualization", sample_id=sample.id) %}
   {% include "partials/_visualisasi.html" %}
   {% if step == "review" %}
     <h2>Hasil screening: {{ verdict }}</h2>{% set status = verdict %}{% include "partials/_status_badge.html" %}
     {% set visual_key = "diagnosis-tree-" ~ sample.id %}{% set visual_type = "decision-tree" %}{% set visual_title = "Pohon keputusan" %}{% set visual_caption = "Cabang evaluasi dan hasil dihitung dari API." %}
-    {% set visual_api_url = url_for("api.decision_tree_visualization") ~ "?ph=" ~ measurements.ph ~ "&kekeruhan_ntu=" ~ measurements.kekeruhan_ntu ~ "&tds_mgl=" ~ measurements.tds_mgl %}
+    {% set visual_api_url = url_for("api.decision_tree_visualization") ~ "?ph=" ~ measurements.ph ~ "&kekeruhan_ntu=" ~ measurements.kekeruhan_ntu ~ "&tds_mgl=" ~ measurements.tds_mgl ~ "&sisa_klorin_mgl=" ~ measurements.sisa_klorin_mgl %}
     {% include "partials/_visualisasi.html" %}
     <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-core" name="action" value="save" type="submit">Simpan hasil diagnosis</button></form>
     {% if trail %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" name="action" value="back" type="submit">Kembali</button></form>{% endif %}

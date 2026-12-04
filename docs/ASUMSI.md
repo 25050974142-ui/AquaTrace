@@ -3,6 +3,18 @@
 Dokumen ini mencatat keputusan yang diperlukan karena workspace awal tidak
 menyediakan implementasi atau data proyek.
 
+## Status produksi (Tahap 1)
+
+- Bootstrap produksi menggunakan `init_prod.py` dan nilai `ADMIN_EMAIL`,
+  `ADMIN_NAME`, `ADMIN_PASSWORD` dari `.env`; skrip ini hanya membuat akun admin
+  dan parameter master, tanpa membuat laporan, sampel, hasil uji, atau bacaan.
+- Akun serta data sintetis yang masih diperlukan untuk tes berada di
+  `tests/factories.py`; tidak digunakan oleh jalur startup atau deployment.
+- Fitur perangkat dan telemetri IoT tidak aktif pada aplikasi web produksi.
+  Tabel legacy dipertahankan agar riwayat database lama tidak terhapus; endpoint,
+  service, halaman, dan navigasinya tidak tersedia.
+- Jalankan migrasi Alembic sebelum bootstrap atau impor data produksi.
+
 ## Fase 0
 
 - Workspace `D:\web\AquaTrace` kosong dan belum memiliki repositori Git. Repositori
@@ -24,9 +36,8 @@ menyediakan implementasi atau data proyek.
   tipe boolean dan timestamp dimodelkan secara portabel melalui SQLAlchemy.
 - SQLite in-memory/file digunakan untuk tes; SQLite foreign key diaktifkan per
   koneksi. MySQL memakai driver PyMySQL dan mendukung transaksi SQLAlchemy.
-- Pembuatan API key demo memperlihatkan key mentah hanya saat seed berjalan;
-  basis data hanya menyimpan hash SHA-256. Kredensial seed bersifat lokal/demo,
-  bukan untuk lingkungan publik.
+- Tes autentikasi dan API memakai kredensial fixture di bawah `tests/`; tidak
+  ada akun atau API key uji yang digunakan pada produksi.
 - `Stack.pop()` dan `Stack.peek()` melempar `IndexError` saat kosong; operasi
   baca/hapus Queue dan Linked List mengembalikan `None` jika tidak ada elemen.
 - `PriorityAwareQueue` menjaga FIFO pada tiap lajur dan selalu mengeluarkan
@@ -81,7 +92,7 @@ menyediakan implementasi atau data proyek.
   pada PRD. Halaman tidak menampilkan email atau identitas pengaju/penguji.
 - Dashboard wilayah menyimpan hitungan sumber tercemar langsung pada simpul
   pohon; hitungan dikalkulasi rekursif dari `water_sources.status_terakhir`,
-  bukan dari indikator sensor.
+  berdasarkan hasil diagnosis laboratorium.
 
 ## Fase 7
 
@@ -91,66 +102,47 @@ menyediakan implementasi atau data proyek.
   diurutkan menurut jarak km terpendek hasil Dijkstra; rute terpilih ditampilkan
   bersama jarak.
 - Pencarian sumber terdekat hanya mempertimbangkan sumber yang status hasil
-  lab-nya `BERSIH`, bukan status sensor, dan harus memiliki jalur berarah dari
+  lab-nya `BERSIH` dan harus memiliki jalur berarah dari
   sumber asal. Jika tidak ada jalur, hasilnya kosong dengan pesan.
 - Edge adalah berarah hulu-ke-hilir, jarak finite dan positif, tidak boleh
   menuju diri sendiri atau mengulang pasangan terarah yang sama. Validasi ada
   di service dan constraint database.
 
-## Fase 7B
+## Fase 7B — IoT legacy dinonaktifkan
 
-- `sensor_readings.ts_sensor` menyimpan timestamp perangkat opsional untuk
-  idempotensi; unique index pada `(device_id, ts_sensor)` menolak timestamp
-  ganda, sedangkan `NULL` menandakan perangkat tidak mengirim timestamp.
-  `seed.py` menambahkan kedua kolom IoT dan index secara aditif ketika seed
-  dijalankan pada database SQLite/MySQL lama.
-- Rate limit dihitung dari waktu penerimaan server, satu bacaan per 2 detik.
-  `iot_devices.last_ingested_at` adalah kolom tambahan agar pemeriksaan dan
-  reservasi rate limit atomik. SQLite memakai conditional `UPDATE ... RETURNING`
-  dan timeout penulis; MySQL mengunci baris perangkat dengan `SELECT FOR UPDATE`.
-- Status pembacaan `diproses` berarti telah dievaluasi; `diproses_at` dan vonis
-  terisi. Proses memakai Queue manual yang dibangun dari bacaan `antri` berurutan
-  waktu/id. Klaim bersyarat mencegah worker ganda memproses bacaan yang sama.
-- Perubahan status sensor dan pembuatan sampel prioritas IoT berada dalam satu
-  transaksi. Sebelum pengecekan sampel terbuka pada SQLite, penulisan sumber
-  dalam transaksi mengambil lock writer SQLite; MySQL memakai lock baris sumber.
-- API key perangkat dibuat acak, hanya hash SHA-256 disimpan, dan key plaintext
-  dikirim sekali pada response HTML pendaftaran (tidak ditaruh di cookie sesi).
-- `IOT_AUTO_PROSES` memproses antrean setelah ingest secara default; untuk demo
-  manual set `false`. Sensor dianggap offline bila bacaan terakhir lebih lama
-  dari lima menit. Nilai ini adalah batas operasional aplikasi, bukan regulasi.
-- Pembacaan sensor memakai pohon screening fase 5 dan ambang yang sama, tetap
-  bernilai contoh. Modul simulator dan contoh ESP32 mengirim data simulasi atau
-  placeholder; contoh perangkat keras secara eksplisit belum diuji.
+- Jalur perangkat dan telemetri tidak menjadi fitur aplikasi web produksi.
+  Blueprint, endpoint ingest/stream, service pemrosesan, halaman, dan tautan
+  navigasinya dihapus atau tidak didaftarkan.
+- Tabel legacy dan revisi migrasi terdahulu dipertahankan untuk menghindari
+  penghapusan riwayat deployment. Data `iot` lama tidak masuk ke antrean sampel
+  atau alur diagnosis yang aktif.
 
 ## Fase 8
 
 - API visualisasi menggunakan envelope `{data, last_operation, complexity}` dan
   menyusun payload dari struktur data manual serta database, bukan array contoh.
 - Endpoint staf dibatasi `@role_required` sesuai data dan fungsi; endpoint data
-  publik terpisah hanya mengembalikan informasi sensor/jaringan yang memang
+  publik terpisah hanya mengembalikan informasi sumber/jaringan yang memang
   tampil di halaman publik, tanpa data pengaju/penguji.
 - Warga hanya menerima item antrean sampel miliknya; posisi berasal dari Queue
   penuh di server. Endpoint stack/decision tree dibatasi ke petugas/admin dan
   tree wilayah hanya admin.
-- Feed menautkan sampel IoT berdasarkan sumber dan waktu pembuatan setelah
-  bacaan diterima; skema yang tersedia tidak memiliki foreign key langsung dari
-  bacaan ke sampel pemicu.
+- Laporan warga membuat sumber dan sampel antrean dalam satu transaksi. Sampel
+  legacy ber-asal `iot` dikecualikan dari antrean dan statistik operasional.
 
 ## Fase 9
 
-- Halaman `/publik` dan endpoint `/api/public/...` hanya menampilkan ringkasan,
-  jaringan, kode perangkat, bacaan, status, dan waktu; identitas pengguna tidak
-  ikut ditampilkan. Statistik halaman dihitung dari baris sumber yang ada.
+- Halaman `/publik` dan endpoint `/api/public/...` hanya menampilkan ringkasan
+  sumber dan jaringan yang tersedia; identitas pengguna tidak ikut ditampilkan.
+  Statistik halaman dihitung dari baris sumber yang ada.
 - `/styleguide` hanya dapat diakses role `admin`, agar seluruh contoh visual
   memakai endpoint API yang memang mensyaratkan role staf/admin.
 - Visualisasi utama dirender dari envelope API. Nilai status/hasil yang sudah
   menjadi bagian alur kerja tetap dapat ditampilkan server-side sebagai teks;
   mode tanpa JavaScript pada dashboard wilayah juga memiliki fallback berbasis
   data database.
-- Grafik sensor memakai urutan sampel dari API dan skala otomatis berdasarkan
-  rentang nilai yang diterima; tidak ada nilai ambang resmi atau garis baku
-  mutu yang ditambahkan.
+- Visualisasi operasional hanya menampilkan struktur dan data web yang aktif;
+  tidak ada feed atau grafik telemetri.
 - Versi awal memakai font/icon/CDN eksternal; detail itu sudah digantikan oleh
   keputusan re-skin Fase 9 di bawah.
 
@@ -204,11 +196,10 @@ menyediakan implementasi atau data proyek.
   Kota Surabaya beserta kecamatan; nama dan kode diambil dari endpoint resmi.
   Batas poligon kecamatan tidak diunduh/di-overlay dengan titik OSM, sehingga
   `region_code`/`region_id` untuk simpul OSM tetap `NULL` dan tidak ditebak.
-- Sampel, hasil uji seed, dan perangkat/bacaan IoT tetap simulasi pada sumber
-  berlabel DEMO/SIMULASI tanpa koordinat atau kecamatan rekaan. Hierarki
-  administratif yang disediakan seed hanya memakai snapshot BPS; sumber demo
-  yang wilayah tepatnya tidak diketahui tidak dipaksakan ke wilayah nyata.
-  Titik OSM tidak menerima sampel/IoT seed.
+- Fixture sampel dan hasil uji sintetis hanya digunakan pada tes. Bootstrap
+  produksi tidak membuat data tersebut. Snapshot wilayah
+  nyata dan titik OSM tetap melalui atribusi dan tidak menerima pengukuran
+  buatan.
   Tidak ada hasil publikasi yang dibuat. `hasil_uji.csv` hanya berisi header;
   impor publikasi menyimpan vonis `NULL` dan tidak menjalankan ambang contoh.
 - Migrasi menambah kolom provenance secara aditif. SQLite mematikan pemeriksaan

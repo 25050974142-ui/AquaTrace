@@ -71,7 +71,7 @@ class WaterSource(db.Model):
             name="ck_water_sources_status_sensor",
         ),
         CheckConstraint(
-            "sumber_data IN ('osm', 'publikasi', 'resmi', 'simulasi')",
+            "sumber_data IN ('osm', 'publikasi', 'resmi', 'laporan', 'simulasi')",
             name="ck_water_sources_sumber_data",
         ),
         CheckConstraint("lat >= -90 AND lat <= 90", name="ck_sources_lat"),
@@ -90,10 +90,10 @@ class WaterSource(db.Model):
     status_terakhir = db.Column(db.String(20), nullable=False, default="belum_diuji")
     status_sensor = db.Column(db.String(20), nullable=False, default="belum_ada")
     sumber_data = db.Column(
-        db.String(20), nullable=False, default="simulasi", server_default="simulasi"
+        db.String(20), nullable=False, default="laporan", server_default="laporan"
     )
     is_simulated = db.Column(
-        db.Boolean, nullable=False, default=True, server_default=text("1")
+        db.Boolean, nullable=False, default=False, server_default=text("false")
     )
     referensi = db.Column(db.Text)
     foto_path = db.Column(db.String(255), nullable=True)
@@ -156,6 +156,11 @@ class TestResult(db.Model):
         ),
         CheckConstraint("tds_mgl >= 0 AND tds_mgl <= 5000", name="ck_results_tds"),
         CheckConstraint(
+            "sisa_klorin_mgl IS NULL OR "
+            "(sisa_klorin_mgl >= 0 AND sisa_klorin_mgl <= 5)",
+            name="ck_results_residual_chlorine",
+        ),
+        CheckConstraint(
             "vonis IS NULL OR vonis IN ('BERSIH', 'WASPADA', 'TIDAK_LAYAK')",
             name="ck_results_vonis",
         ),
@@ -178,10 +183,11 @@ class TestResult(db.Model):
     ph = db.Column(db.Float, nullable=False)
     kekeruhan_ntu = db.Column(db.Float, nullable=False)
     tds_mgl = db.Column(db.Float, nullable=False)
+    sisa_klorin_mgl = db.Column(db.Float, nullable=True)
     vonis = db.Column(db.String(20), nullable=True)
     jejak_keputusan = db.Column(db.Text, nullable=False)
     sumber_data = db.Column(
-        db.String(20), nullable=False, default="simulasi", server_default="simulasi"
+        db.String(20), nullable=False, default="lab", server_default="lab"
     )
     referensi = db.Column(db.Text)
     tanggal_pengambilan = db.Column(db.Date)
@@ -203,7 +209,7 @@ class RiverEdge(db.Model):
         ),
         CheckConstraint("jarak_km > 0", name="ck_river_edges_distance"),
         CheckConstraint(
-            "sumber_jarak IN ('geometri_osm', 'literatur', 'simulasi')",
+            "sumber_jarak IN ('geometri_osm', 'literatur', 'manual', 'simulasi')",
             name="ck_river_edges_sumber_jarak",
         ),
         CheckConstraint(
@@ -222,10 +228,10 @@ class RiverEdge(db.Model):
     )
     jarak_km = db.Column(db.Float, nullable=False)
     sumber_jarak = db.Column(
-        db.String(40), nullable=False, default="simulasi", server_default="simulasi"
+        db.String(40), nullable=False, default="manual", server_default="manual"
     )
     terverifikasi = db.Column(
-        db.Boolean, nullable=False, default=False, server_default=text("0")
+        db.Boolean, nullable=False, default=False, server_default=text("false")
     )
 
     source_from = db.relationship(
@@ -357,6 +363,11 @@ class DiagnosisThresholdConfig(db.Model):
             "tds_max_mgl >= 0 AND tds_max_mgl <= 5000",
             name="ck_thresholds_tds_range",
         ),
+        CheckConstraint(
+            "sisa_klorin_min_mgl >= 0 AND sisa_klorin_max_mgl <= 5 "
+            "AND sisa_klorin_min_mgl <= sisa_klorin_max_mgl",
+            name="ck_thresholds_residual_chlorine_range",
+        ),
         Index("ix_diagnosis_threshold_configs_updated", "updated_at", "id"),
     )
 
@@ -365,6 +376,12 @@ class DiagnosisThresholdConfig(db.Model):
     ph_max = db.Column(db.Float, nullable=False)
     kekeruhan_max_ntu = db.Column(db.Float, nullable=False)
     tds_max_mgl = db.Column(db.Float, nullable=False)
+    sisa_klorin_min_mgl = db.Column(
+        db.Float, nullable=False, default=0.2, server_default=text("0.2")
+    )
+    sisa_klorin_max_mgl = db.Column(
+        db.Float, nullable=False, default=0.5, server_default=text("0.5")
+    )
     updated_by = db.Column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -372,6 +389,32 @@ class DiagnosisThresholdConfig(db.Model):
     catatan = db.Column(db.String(1000), nullable=False, default="")
 
     updater = db.relationship("User")
+
+
+class WaterQualityParameter(db.Model):
+    __tablename__ = "water_quality_parameters"
+    __table_args__ = (
+        CheckConstraint(
+            "minimum IS NULL OR minimum >= 0",
+            name="ck_water_quality_parameters_minimum",
+        ),
+        CheckConstraint(
+            "maximum IS NULL OR maximum >= 0",
+            name="ck_water_quality_parameters_maximum",
+        ),
+        CheckConstraint(
+            "minimum IS NULL OR maximum IS NULL OR minimum <= maximum",
+            name="ck_water_quality_parameters_range",
+        ),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(40), nullable=False, unique=True)
+    name = db.Column(db.String(120), nullable=False)
+    unit = db.Column(db.String(40), nullable=False, default="")
+    minimum = db.Column(db.Float)
+    maximum = db.Column(db.Float)
+    reference = db.Column(db.String(255), nullable=False)
 
 
 class NotificationLog(db.Model):

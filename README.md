@@ -1,16 +1,16 @@
 # AquaTrace
 
-AquaTrace adalah aplikasi untuk pelaporan sumber, antrean dan diagnosis sampel,
-riwayat uji, pelacakan jaringan air, dan pemantauan sensor IoT. Pengukuran,
-sampel, dan telemetri demo adalah simulasi; geometri sungai dan hierarki wilayah
-memakai snapshot data nyata yang mencantumkan sumbernya.
+AquaTrace adalah aplikasi web untuk pelaporan sumber, antrean dan diagnosis
+sampel laboratorium, riwayat uji, serta pelacakan jaringan air. Bootstrap
+produksi hanya membuat akun admin dari environment dan master parameter; tidak
+membuat laporan, sampel, atau hasil uji.
 
 ## Persyaratan
 
-- Python 3.12 atau lebih baru
-- SQLite untuk pengembangan dan pengujian lokal
-- PostgreSQL atau MySQL opsional untuk penggunaan multi-user; koneksi
-  dikonfigurasi melalui `DATABASE_URL`
+- Python 3.11 atau lebih baru
+- Neon PostgreSQL melalui connection pooler untuk produksi
+- SQLite untuk pengembangan dan pengujian lokal; koneksi dikonfigurasi melalui
+  `DATABASE_URL`
 
 ## Instalasi awal
 
@@ -18,9 +18,10 @@ memakai snapshot data nyata yang mencantumkan sumbernya.
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Isi ADMIN_EMAIL, ADMIN_NAME, dan ADMIN_PASSWORD di .env sebelum bootstrap.
 python -m flask --app run.py db upgrade
-python seed.py
+python init_prod.py
 python run.py
 pytest
 ```
@@ -33,8 +34,7 @@ Untuk database lama yang sebelumnya dikelola melalui `db.create_all()` atau
 menandainya dengan `flask --app run.py db stamp a9b1174ddd8f`; setelah itu
 jalankan `flask --app run.py db upgrade` untuk menerapkan revisi berikutnya.
 Jangan menjalankan baseline `upgrade` langsung terhadap database lama yang belum
-di-stamp. `db.create_all()` tetap digunakan oleh tes terisolasi dan jalur seed
-legacy.
+di-stamp. `db.create_all()` hanya digunakan oleh tes terisolasi.
 
 ## Deployment produksi
 
@@ -50,7 +50,8 @@ Linux/Unix:
 ```sh
 python -m pip install -r requirements.txt
 flask --app wsgi:app db upgrade
-gunicorn --workers 1 --worker-class gthread --threads 8 --bind 0.0.0.0:8000 wsgi:app
+python init_prod.py
+gunicorn --config gunicorn.conf.py --workers 1 --worker-class gevent --worker-connections 150 --bind 0.0.0.0:8000 wsgi:app
 ```
 
 Letakkan Nginx atau reverse proxy tepercaya di depan Gunicorn untuk TLS. `ProxyFix`
@@ -58,33 +59,33 @@ aktif secara default pada mode produksi untuk meneruskan skema HTTPS dan alamat
 klien ke Flask; atur `PROXY_FIX_X_FOR`, `PROXY_FIX_X_PROTO`, `PROXY_FIX_X_HOST`,
 dan `PROXY_FIX_X_PORT` agar sesuai jumlah proxy yang benar-benar dipercaya.
 Jangan aktifkan kepercayaan proxy untuk header yang dapat dikirim langsung oleh
-klien publik. Contoh ini memakai worker ber-thread agar koneksi SSE tidak
-menghabiskan worker sinkron. Limiter IoT saat ini menyimpan hitungan di memori
-proses, jadi gunakan satu worker; deployment multi-worker/replica memerlukan
-backend limiter bersama agar batas berlaku konsisten.
+klien publik. Gunicorn memakai satu worker gevent dengan psycogreen yang dikonfigurasi di
+`gunicorn.conf.py`.
 
 **Peringatan keamanan:** `SECRET_KEY` bawaan pada `config.py` hanya untuk
 pengembangan. Sebelum deploy atau penggunaan di luar lingkungan lokal, wajib
 tetapkan `SECRET_KEY` acak dan rahasia di `.env`/secret manager; jangan gunakan
-nilai bawaan atau commit rahasia ke Git. Seed dapat dijalankan berulang kali
-tanpa menggandakan data.
-
-Untuk mensimulasikan sensor, gunakan contoh perintah pada
-[docs/iot/README.md](./docs/iot/README.md). Nilai ambang saat ini hanya contoh.
+nilai bawaan atau commit rahasia ke Git. `python init_prod.py` dapat dijalankan
+berulang kali; admin yang sudah ada tidak diubah, sementara master parameter
+diselaraskan ke nilai bootstrap.
 
 ## Fitur saat ini
 
-- Akun demo tiga role, akses role di server, dan CSRF pada form.
+- Akses role di server dan CSRF pada form.
 - Warga dapat melaporkan sumber, mengajukan sampel, dan melihat antrean/status.
-- Form laporan sumber menerima foto JPG/JPEG/PNG/WebP hingga 5 MB dan dapat
-  mengisi koordinat melalui Geolocation API; lokasi tetap dapat dimasukkan manual.
+- Form laporan sumber menerima foto JPG/JPEG/PNG/WebP hingga 5 MB, mengompres
+  foto di browser, dan dapat mengisi koordinat melalui Geolocation API; lokasi
+  tetap dapat dimasukkan manual.
+- Pengguna semua role dapat memperbarui nama dan mengganti kata sandi sendiri
+  melalui pengaturan profil dengan verifikasi kata sandi lama.
 - Pencarian sumber di halaman warga, admin, dan publik mendukung filter gabungan
   nama, sub-wilayah, jenis, status, rentang parameter uji terakhir, serta tanggal.
 - Detail sumber warga dan daftar publik menandai potensi dampak dari hulu melalui
   jaringan sungai jika status uji terakhir di hulu `WASPADA` atau `TIDAK_LAYAK`;
   peringatan ini adalah indikasi jaringan, bukan konfirmasi pencemaran.
-- Petugas dapat mengambil sampel FIFO prioritas, menjalankan wizard diagnosis,
-  serta mengurungkan simpan, koreksi, dan penghapusan riwayat uji.
+- Laporan warga masuk ke antrean sampel. Petugas dapat mengambil sampel FIFO,
+  menginput pH, kekeruhan, TDS, dan sisa klorin, serta mengurungkan simpan,
+  koreksi, dan penghapusan riwayat uji.
 - Admin dapat melihat hitungan tercemar per wilayah dan mengelola edge jaringan.
 - Admin dapat memilih preset screening yang merujuk Permenkes No. 2 Tahun 2023
   atau PP No. 22 Tahun 2021; nilai yang disimpan menjadi versi parameter baru
@@ -100,18 +101,12 @@ Untuk mensimulasikan sensor, gunakan contoh perintah pada
 - Petugas, admin, dan pemilik sampel warga dapat mengunduh sertifikat hasil uji
   PDF. Admin dapat mengekspor rekap sumber dan hasil uji terakhir ke CSV atau
   Excel, mengikuti filter pencarian yang sedang dipakai.
-- IoT menerima telemetri ber-API-key, memproses antrean, membentuk sampel
-  prioritas untuk hasil sensor `TIDAK_LAYAK`, dan menyediakan simulator.
-- Endpoint ingest IoT membatasi 60 permintaan per IP per 60 detik secara default;
-  konfigurasi `IOT_INGEST_RATE_LIMIT` dan `IOT_INGEST_RATE_WINDOW_SECONDS`.
-  Limiter berbasis memori per proses; deployment multi-worker sebaiknya memakai
-  pembatas bersama di reverse proxy.
-- Admin dapat merotasi API key perangkat (key baru hanya ditampilkan sekali);
-  kegagalan autentikasi, rate limit, rotasi key, dan perubahan status dicatat
-  pada log audit IoT.
-- Notifikasi hasil lab dikirim ke warga pemilik sampel; anomali IoT dan potensi
-  dampak hulu-hilir memberi peringatan kepada Admin dan Petugas. In-app selalu
-  aktif; SMTP memakai `NOTIFICATION_SMTP_HOST`, `NOTIFICATION_SMTP_PORT`,
+- Hasil laboratorium yang melewati ambang membuat log notifikasi dan memperbarui
+  status sumber air. Rentang diagnosis dikelola Admin dan harus diverifikasi
+  terhadap regulasi serta peruntukan yang berlaku.
+- Notifikasi hasil lab dikirim ke warga pemilik sampel; potensi dampak
+  hulu-hilir memberi peringatan kepada Admin dan Petugas. In-app selalu aktif;
+  SMTP memakai `NOTIFICATION_SMTP_HOST`, `NOTIFICATION_SMTP_PORT`,
   `NOTIFICATION_SMTP_USERNAME`, `NOTIFICATION_SMTP_PASSWORD`, dan
   `NOTIFICATION_SMTP_FROM`. Set `NOTIFICATION_WEBHOOK_URL` untuk webhook umum,
   atau `NOTIFICATION_TELEGRAM_BOT_TOKEN` bersama `NOTIFICATION_TELEGRAM_CHAT_ID`
@@ -119,15 +114,13 @@ Untuk mensimulasikan sensor, gunakan contoh perintah pada
   `dry_run` tanpa koneksi jaringan.
 - Peta publik memakai Leaflet/OpenStreetMap dengan marker kualitas air dan
   aliran jaringan sungai berarah; diagram topologi SVG tetap tersedia.
-- Halaman publik dan Admin memperbarui status, feed, dan grafik IoT melalui
-  SSE; antrean Petugas Lab juga live. Polling menjadi fallback saat stream
-  terputus. Endpoint stream mendukung `?once=1` untuk pemeriksaan otomatis.
+- Halaman publik dan Admin memperbarui status dan feed melalui SSE; antrean
+  Petugas Lab juga live. Polling ringan menjadi fallback saat stream terputus.
 - UI responsif tersedia untuk warga, petugas, admin, dan publik; visualisasi
   struktur data mengambil payload dari API role-aware.
 - `/publik` menampilkan ringkasan terbatas data publik; `/styleguide` hanya
   tersedia bagi admin.
 
-Lihat [docs/iot/README.md](./docs/iot/README.md) untuk protokol IoT dan simulator.
 Lihat [docs/desain/design-system.md](./docs/desain/design-system.md) untuk
 token visual, komponen, dan pedoman aksesibilitas.
 
@@ -150,8 +143,8 @@ token visual, komponen, dan pedoman aksesibilitas.
   hanya dari publikasi terverifikasi, lalu jalankan
   `python scripts/import_data_nyata.py --import-results`. Hasil publikasi
   disimpan tanpa vonis dari ambang contoh AquaTrace.
-- Hasil laboratorium seed, sampel warga, pembacaan sensor, dan wilayah berlabel
-  simulasi tetap merupakan data demo; tidak ditempatkan pada titik intake PDAM.
+- Bootstrap produksi tidak mengisi sampel atau hasil uji. Data sintetis yang
+  digunakan pengujian disimpan hanya di `tests/`.
 
 ## Kredit desain visual
 
@@ -168,16 +161,16 @@ Tanpa internet, font/icon/font stack cadangan lokal/system tetap tersedia.
 
 ## Konfigurasi database
 
-Contoh URL PostgreSQL:
+Contoh bentuk URL PostgreSQL (ganti placeholder dengan secret deployment):
 
 ```dotenv
-DATABASE_URL=postgresql://aquatrace:password@localhost:5432/aquatrace
+DATABASE_URL=postgresql://USER:PASSWORD@NEON_POOLER_HOST:5432/DATABASE?sslmode=require
 ```
 
 Contoh URL MySQL:
 
 ```dotenv
-DATABASE_URL=mysql+pymysql://aquatrace:password@localhost:3306/aquatrace?charset=utf8mb4
+DATABASE_URL=mysql+pymysql://USER:PASSWORD@HOST:3306/DATABASE?charset=utf8mb4
 ```
 
 `psycopg2-binary` dan `PyMySQL` disertakan sebagai driver. Buat database dan
@@ -185,41 +178,42 @@ akun secara manual; jangan gunakan kredensial contoh di lingkungan publik.
 
 ## Autentikasi dan multi-user
 
-Pendaftaran publik membuat akun dengan role `warga`; akun staf dibuat melalui
-seed atau nantinya dikelola admin. Kata sandi disimpan sebagai hash Werkzeug,
-formulir POST dilindungi CSRF, dan akses role diperiksa di server. Request
-mengambil data akun dari sesi dan database, bukan state antrean global dalam
-memori. Operasi antrean lintas petugas harus dilakukan dalam transaksi database
-dengan penguncian baris (`SELECT ... FOR UPDATE`) agar satu sampel tidak diambil
-dua kali; SQLite menserialisasi penulisan, sedangkan locking baris berlaku pada
-MySQL.
+Pendaftaran publik membuat akun dengan role `warga`; akun admin bootstrap dibuat
+dari environment dan akun staf dikelola admin. Kata sandi disimpan sebagai hash
+Werkzeug, formulir POST dilindungi CSRF, dan akses role diperiksa di server.
+Request mengambil data akun dari sesi dan database, bukan state antrean global
+dalam memori. Operasi antrean lintas petugas harus dilakukan dalam transaksi
+database dengan penguncian baris (`SELECT ... FOR UPDATE`) agar satu sampel
+tidak diambil dua kali; SQLite menserialisasi penulisan dan PostgreSQL memakai
+locking baris.
 
-## Akun demo
+## Bootstrap akun admin dan parameter
 
-Semua akun demo memakai kata sandi `AquaTraceDemo123!`:
+`init_prod.py` membuat satu akun dengan role `admin` dari `ADMIN_EMAIL`,
+`ADMIN_NAME`, dan `ADMIN_PASSWORD` di `.env`, lalu memastikan parameter master
+untuk empat pengukuran laboratorium tersedia:
 
-- `admin@aquatrace.test`
-- `petugas@aquatrace.test`
-- `warga@aquatrace.test`
+| Parameter | Batas minimum | Batas maksimum | Satuan |
+|---|---:|---:|---|
+| pH | 6.5 | 8.5 | — |
+| Kekeruhan | — | 3.0 | NTU |
+| TDS | — | 300 | mg/L |
+| Sisa Klorin | 0.2 | 0.5 | mg/L |
 
-API key demo (khusus data simulasi lokal; seed hanya menyimpan hash):
-
-| Perangkat | API key |
-|---|---|
-| SENSOR-01 | `demo-sensor-01-key` |
-| SENSOR-02 | `demo-sensor-02-key` |
-| SENSOR-03 | `demo-sensor-03-key` |
-| SENSOR-04 | `demo-sensor-04-key` |
+Nilai ambang pH, kekeruhan, TDS, dan sisa klorin harus diverifikasi terhadap
+regulasi dan peruntukan terbaru sebelum penggunaan operasional. Bootstrap tidak
+membuat data laporan, sampel, atau hasil uji.
 
 ## Data dan batasan
 
 Hanya geometri sungai dan hierarki administratif yang bersumber dari data nyata.
-Sampel, hasil uji seed, dan telemetri adalah data simulasi tanpa identitas warga
-atau klaim alamat sampling nyata. Angka pengukuran seed bukan klaim baku mutu.
-Preset referensi baku mutu dan parameter screening tersedia di pengaturan Admin,
-tetapi harus diverifikasi manusia terhadap regulasi dan peruntukan yang berlaku
-sebelum dipakai untuk keputusan. Nilai contoh `app/config/thresholds.py` tetap
-menjadi fallback apabila belum ada konfigurasi tersimpan.
+Bootstrap tidak mengisi pengukuran contoh. Data sintetis yang diperlukan untuk
+pengujian hanya berada di `tests/`; data produksi harus berasal dari laporan,
+petugas, atau impor publikasi. Parameter screening
+tersedia di pengaturan Admin dan harus diverifikasi terhadap regulasi serta
+peruntukan yang berlaku sebelum dipakai untuk keputusan. Nilai contoh
+`app/config/thresholds.py` tetap menjadi fallback apabila belum ada konfigurasi
+tersimpan.
 Sistem ditujukan untuk screening, bukan pengganti pengujian laboratorium lengkap.
 `app/config/thresholds.py` berisi nilai contoh untuk mendemonstrasikan cabang
 pohon keputusan. Nilai tersebut bukan angka baku mutu resmi dan ditandai

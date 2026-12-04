@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  {% if request.endpoint == "pages.publik" %}
+  {% if request.endpoint in ("pages.publik", "warga.sumber_baru") %}
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5004">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5005">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
@@ -38,7 +38,7 @@
         {% endif %}
         <a class="pill-tab {% if request.path.startswith('/publik') %}is-active{% endif %}" href="{{ url_for('pages.publik') }}"{% if request.path.startswith('/publik') %} aria-current="page"{% endif %}>Publik</a>
         {% if current_user %}
-          <span class="account-name">{{ current_user.nama }}</span>
+          <a class="account-name" href="{{ url_for('auth.profile') }}" aria-label="Pengaturan profil {{ current_user.nama }}">{{ current_user.nama }} · Profil</a>
           <a class="notification-nav-link" href="{{ url_for('notifications.index') }}" aria-label="Notifikasi, {{ notification_unread_count }} belum dibaca">
             <span class="material-symbols-outlined" aria-hidden="true">notifications</span>
             <span>Notifikasi</span>
@@ -66,7 +66,7 @@
   <footer class="site-footer">
     <div class="footer-brand">
       <strong>AquaTrace</strong>
-      <span>Data demo dan simulasi diberi label sesuai sumber.</span>
+      <span>Asal data dan status verifikasi ditampilkan sesuai sumber.</span>
     </div>
     <nav aria-label="Tautan informasi">
       <a href="{{ url_for('pages.publik') }}">Data publik</a>
@@ -77,11 +77,11 @@
   {% include "partials/_modal_konfirmasi.html" %}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  {% if request.endpoint == "pages.publik" %}
+  {% if request.endpoint in ("pages.publik", "warga.sumber_baru") %}
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   {% endif %}
-  <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5004" defer></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=5003" defer></script>
-  <script src="{{ url_for('static', filename='js/live.js') }}?v=5003" defer></script>
+  <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5005" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=5004" defer></script>
+  <script src="{{ url_for('static', filename='js/live.js') }}?v=5004" defer></script>
 </body>
 </html>

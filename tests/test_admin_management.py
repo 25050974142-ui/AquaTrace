@@ -12,7 +12,7 @@ from app.models import (
     WaterSource,
 )
 from app.services.diagnosis import evaluate_measurements, get_active_thresholds
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def app(tmp_path):
         db.engine.dispose()
 
 
-def _login(client, email="admin@aquatrace.test"):
+def _login(client, email="admin@example.test"):
     page = client.get("/login")
     token = re.search(
         r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
@@ -43,7 +43,7 @@ def _login(client, email="admin@aquatrace.test"):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -248,6 +248,8 @@ def test_admin_threshold_updates_are_versioned_and_used_by_diagnosis_and_api(app
         "ph_max": "8",
         "kekeruhan_max_ntu": "4",
         "tds_max_mgl": "400",
+        "sisa_klorin_min_mgl": "0.2",
+        "sisa_klorin_max_mgl": "0.5",
         "catatan": "Konfigurasi uji",
     }
     saved = client.post("/admin/diagnosis", data=values, follow_redirects=True)
@@ -257,11 +259,16 @@ def test_admin_threshold_updates_are_versioned_and_used_by_diagnosis_and_api(app
         assert active["PH_MIN"] == 7
         assert active["PH_MAX"] == 8
         assert evaluate_measurements(
-            {"ph": 6.8, "kekeruhan_ntu": 1, "tds_mgl": 100}
+            {
+                "ph": 6.8,
+                "kekeruhan_ntu": 1,
+                "tds_mgl": 100,
+                "sisa_klorin_mgl": 0.3,
+            }
         )[0] == "TIDAK_LAYAK"
 
     api_result = client.get(
-        "/api/tree/decision?ph=6.8&kekeruhan_ntu=1&tds_mgl=100"
+        "/api/tree/decision?ph=6.8&kekeruhan_ntu=1&tds_mgl=100&sisa_klorin_mgl=0.3"
     )
     assert api_result.status_code == 200
     assert api_result.json["data"]["thresholds"]["ph_min"] == 7
@@ -294,7 +301,7 @@ def test_admin_threshold_updates_are_versioned_and_used_by_diagnosis_and_api(app
 def test_admin_management_routes_require_admin_role(app):
     client = app.test_client()
     assert client.get("/admin/pengguna").status_code == 302
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     for path in ("/admin/pengguna", "/admin/wilayah", "/admin/sumber-air", "/admin/diagnosis"):
         assert client.get(path).status_code == 403
 

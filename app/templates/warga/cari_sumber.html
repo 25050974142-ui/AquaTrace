@@ -15,7 +15,7 @@
       {% set status = item.latest_result.vonis if item.latest_result and item.latest_result.vonis else "belum_diuji" %}
       {% include "partials/_status_badge.html" %}
       {% if item.latest_result %}
-      <p>pH {{ item.latest_result.ph }} · TDS {{ item.latest_result.tds_mgl }} mg/L · Kekeruhan {{ item.latest_result.kekeruhan_ntu }} NTU</p>
+      <p>pH {{ item.latest_result.ph }} · TDS {{ item.latest_result.tds_mgl }} mg/L · Kekeruhan {{ item.latest_result.kekeruhan_ntu }} NTU · Sisa klorin {{ item.latest_result.sisa_klorin_mgl if item.latest_result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
       {% else %}<p class="muted">Belum ada hasil pengujian.</p>{% endif %}
       {% set source_impacts = potential_impacts.get(item.source.id, []) %}
       {% if source_impacts %}

@@ -8,7 +8,7 @@ from app.models import Sample, utcnow
 def build_sample_queue():
     """Rebuild FIFO priority lanes from the database, the source of truth."""
     rows = (
-        Sample.query.filter_by(status="menunggu")
+        Sample.query.filter_by(status="menunggu", asal="warga")
         .order_by(Sample.prioritas.desc(), Sample.created_at.asc(), Sample.id.asc())
         .all()
     )
@@ -31,7 +31,7 @@ def queue_position(sample_id):
 
 def submit_sample(source_id, submitter_id, priority=False, origin="warga"):
     """Persist a sample and return it; callers decide eligibility/access."""
-    if origin not in {"warga", "iot"}:
+    if origin != "warga":
         raise ValueError("asal sampel tidak valid")
     sample = Sample(
         source_id=source_id,
@@ -57,7 +57,7 @@ def process_next_sample():
     try:
         if dialect == "mysql":
             sample = (
-                Sample.query.filter_by(status="menunggu")
+                Sample.query.filter_by(status="menunggu", asal="warga")
                 .order_by(Sample.prioritas.desc(), Sample.created_at.asc(), Sample.id.asc())
                 .with_for_update()
                 .first()
@@ -71,7 +71,7 @@ def process_next_sample():
 
         candidate_id = (
             select(Sample.id)
-            .where(Sample.status == "menunggu")
+            .where(Sample.status == "menunggu", Sample.asal == "warga")
             .order_by(Sample.prioritas.desc(), Sample.created_at.asc(), Sample.id.asc())
             .limit(1)
             .scalar_subquery()

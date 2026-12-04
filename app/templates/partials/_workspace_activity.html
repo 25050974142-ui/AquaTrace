@@ -13,7 +13,7 @@
         <li>
           <div class="activity-copy">
             <strong>#{{ sample.id }} · {{ sample.source.nama }}</strong>
-            <span>{{ sample.created_at.strftime("%d %b %Y, %H:%M") }} · {% if sample.asal == "iot" %}Dari sensor{% else %}Laporan warga{% endif %}</span>
+            <span>{{ sample.created_at.strftime("%d %b %Y, %H:%M") }} · Laporan warga</span>
           </div>
           <div class="activity-status">
             {% if sample.prioritas %}<span class="tag">Prioritas</span>{% endif %}
@@ -41,7 +41,7 @@
         <li>
           <div class="activity-copy">
             <strong>{{ result.source.nama }}</strong>
-            <span>{{ result.created_at.strftime("%d %b %Y, %H:%M") }} · pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L</span>
+            <span>{{ result.created_at.strftime("%d %b %Y, %H:%M") }} · pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L · Klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</span>
           </div>
           <div class="activity-status">
             <a class="text-link" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh PDF</a>

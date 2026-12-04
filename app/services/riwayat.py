@@ -98,6 +98,7 @@ def correct_history_entry(source_id, result_id, measurements, user_id=None):
         persisted.ph = float(measurements["ph"])
         persisted.kekeruhan_ntu = float(measurements["kekeruhan_ntu"])
         persisted.tds_mgl = float(measurements["tds_mgl"])
+        persisted.sisa_klorin_mgl = float(measurements["sisa_klorin_mgl"])
         persisted.vonis = verdict
         persisted.jejak_keputusan = " → ".join(trace)
         if user_id is not None:

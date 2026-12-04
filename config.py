@@ -16,7 +16,13 @@ if IS_PRODUCTION and not DATABASE_URL:
 
 DATABASE_URL = DATABASE_URL or "sqlite:///aquatrace.db"
 if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgres://", "postgresql+psycopg2://", 1
+    )
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace(
+        "postgresql://", "postgresql+psycopg2://", 1
+    )
 elif DATABASE_URL.startswith("mysql://"):
     DATABASE_URL = DATABASE_URL.replace("mysql://", "mysql+pymysql://", 1)
 
@@ -60,11 +66,6 @@ class Config:
         os.getenv("NOTIFICATION_WEBHOOK_TIMEOUT", "3")
     )
     NOTIFICATIONS_ALLOW_EXTERNAL_IN_TESTS = False
-    IOT_AUTO_PROSES = os.getenv("IOT_AUTO_PROSES", "true").lower() == "true"
-    IOT_INGEST_RATE_LIMIT = int(os.getenv("IOT_INGEST_RATE_LIMIT", "60"))
-    IOT_INGEST_RATE_WINDOW_SECONDS = float(
-        os.getenv("IOT_INGEST_RATE_WINDOW_SECONDS", "60")
-    )
     DEBUG = not IS_PRODUCTION and _env_bool("FLASK_DEBUG")
     PROXY_FIX_ENABLED = _env_bool("PROXY_FIX_ENABLED", IS_PRODUCTION)
     PROXY_FIX_X_FOR = int(os.getenv("PROXY_FIX_X_FOR", "1" if IS_PRODUCTION else "0"))

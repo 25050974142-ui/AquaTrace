@@ -13,7 +13,7 @@ from app.services.riwayat import (
 )
 from app.services.wilayah import build_region_tree, region_dashboard_data
 from app.services.undo import undo_latest_action
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -44,7 +44,7 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -103,7 +103,7 @@ def test_linked_list_history_search_correct_delete_and_recalculate(app):
         corrected = correct_history_entry(
             source.id,
             second_id,
-            {"ph": 7, "kekeruhan_ntu": 1, "tds_mgl": 100},
+            {"ph": 7, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3},
         )
         assert corrected.vonis == "BERSIH"
         assert source.status_terakhir == "BERSIH"
@@ -139,6 +139,7 @@ def test_correction_undo_restores_measurements_diagnosis_and_source_status(app):
             ph=7.0,
             kekeruhan_ntu=1.0,
             tds_mgl=100.0,
+            sisa_klorin_mgl=0.3,
             vonis="BERSIH",
             jejak_keputusan="catatan diagnosis sebelumnya",
             sumber_data="lab",
@@ -154,14 +155,14 @@ def test_correction_undo_restores_measurements_diagnosis_and_source_status(app):
         corrected = correct_history_entry(
             source_id,
             result_id,
-            {"ph": 6.4, "kekeruhan_ntu": 1, "tds_mgl": 100},
+            {"ph": 6.4, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3},
             lab_id,
         )
         assert corrected.vonis == "TIDAK_LAYAK"
         assert source.status_terakhir == "TIDAK_LAYAK"
 
     client = app.test_client()
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     page = client.get("/petugas/riwayat-entri")
     assert b"Aksi yang akan di-Undo: Koreksi hasil uji" in page.data
     token = re.search(
@@ -180,6 +181,7 @@ def test_correction_undo_restores_measurements_diagnosis_and_source_status(app):
         assert restored.ph == 7.0
         assert restored.kekeruhan_ntu == 1.0
         assert restored.tds_mgl == 100.0
+        assert restored.sisa_klorin_mgl == 0.3
         assert restored.vonis == "BERSIH"
         assert restored.jejak_keputusan == "catatan diagnosis sebelumnya"
         assert restored.tanggal_pengambilan == date(2025, 1, 1)
@@ -302,19 +304,19 @@ def test_recursive_region_tree_counts_contaminated_sources_from_database(app):
 
 def test_staff_and_resident_history_pages(app):
     client = app.test_client()
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     staff_page = client.get("/petugas/sumber/7/riwayat")
     assert staff_page.status_code == 200
     assert b"LINKED LIST" in staff_page.data
 
     client.post("/logout", data={"csrf_token": _csrf(client)})
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     public_history = client.get("/warga/sumber/7/riwayat")
     assert public_history.status_code == 200
     assert b"Sumber Simulasi 07" in public_history.data
 
     client.post("/logout", data={"csrf_token": _csrf(client)})
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     dashboard = client.get("/admin/dashboard")
     assert dashboard.status_code == 200
     assert b"Dashboard wilayah" in dashboard.data

@@ -18,6 +18,8 @@
           data-ph-max="{{ preset.ph_max }}"
           data-turbidity-max="{{ preset.kekeruhan_max_ntu }}"
           data-tds-max="{{ preset.tds_max_mgl }}"
+          data-chlorine-min="{{ preset.sisa_klorin_min_mgl }}"
+          data-chlorine-max="{{ preset.sisa_klorin_max_mgl }}"
           data-note="{{ preset.turbidity_note }}">{{ preset.label }}</option>
         {% endfor %}
       </select>
@@ -27,6 +29,9 @@
       <label for="ph-max">pH maksimum (0–14)</label><input id="ph-max" name="ph_max" type="number" step="any" min="0" max="14" value="{{ active.PH_MAX }}" required>
       <label for="turbidity-max">Kekeruhan maksimum (NTU)</label><input id="turbidity-max" name="kekeruhan_max_ntu" type="number" step="any" min="0" max="1000" value="{{ active.KEKERUHAN_MAX_NTU }}" required>
       <label for="tds-max">TDS maksimum (mg/L)</label><input id="tds-max" name="tds_max_mgl" type="number" step="any" min="0" max="5000" value="{{ active.TDS_MAX_MGL }}" required>
+      <label for="chlorine-min">Sisa klorin minimum (mg/L)</label><input id="chlorine-min" name="sisa_klorin_min_mgl" type="number" step="any" min="0" max="5" value="{{ active.SISA_KLORIN_MIN_MGL }}" required>
+      <label for="chlorine-max">Sisa klorin maksimum (mg/L)</label><input id="chlorine-max" name="sisa_klorin_max_mgl" type="number" step="any" min="0" max="5" value="{{ active.SISA_KLORIN_MAX_MGL }}" required>
+      <p class="muted">Rentang sisa klorin merupakan nilai screening yang harus diverifikasi terhadap peruntukan dan regulasi yang berlaku.</p>
       <label for="catatan">Catatan perubahan</label><textarea id="catatan" name="catatan" maxlength="1000" rows="3"></textarea>
       <button class="button button-core" type="submit">Simpan versi baru</button>
     </form>
@@ -35,7 +40,7 @@
   {% for config in history %}
   <article class="card">
     <h3>Versi #{{ config.id }} · {{ config.updated_at.strftime("%d %b %Y, %H:%M") }}</h3>
-    <p>pH {{ config.ph_min }}–{{ config.ph_max }} · Kekeruhan ≤ {{ config.kekeruhan_max_ntu }} NTU · TDS ≤ {{ config.tds_max_mgl }} mg/L</p>
+    <p>pH {{ config.ph_min }}–{{ config.ph_max }} · Kekeruhan ≤ {{ config.kekeruhan_max_ntu }} NTU · TDS ≤ {{ config.tds_max_mgl }} mg/L · Sisa klorin {{ config.sisa_klorin_min_mgl }}–{{ config.sisa_klorin_max_mgl }} mg/L</p>
     <p class="muted">Diubah oleh {{ config.updater.nama if config.updater else "akun yang sudah tidak tersedia" }}{% if config.catatan %} · {{ config.catatan }}{% endif %}</p>
   </article>
   {% else %}<p>Belum ada perubahan. Nilai yang aktif masih menggunakan fallback contoh.</p>{% endfor %}

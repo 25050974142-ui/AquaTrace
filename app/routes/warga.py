@@ -51,12 +51,24 @@ def sumber_baru():
         )
         db.session.add(source)
         try:
+            db.session.flush()
+            sample = Sample(
+                source_id=source.id,
+                diajukan_oleh=g.user.id,
+                asal="warga",
+                prioritas=False,
+                status="menunggu",
+            )
+            db.session.add(sample)
             db.session.commit()
         except Exception:
             db.session.rollback()
             remove_source_photo(foto_path)
             raise
-        flash("Sumber air berhasil dilaporkan.", "success")
+        flash(
+            f"Sumber air berhasil dilaporkan; sampel #{sample.id} masuk antrean.",
+            "success",
+        )
         return redirect(url_for("warga.dashboard"))
 
     return render_template(

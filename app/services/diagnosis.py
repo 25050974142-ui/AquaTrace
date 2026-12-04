@@ -25,8 +25,14 @@ MEASUREMENT_FIELDS = {
         "minimum": 0.0,
         "maximum": 5000.0,
     },
+    "sisa_klorin_mgl": {
+        "label": "Sisa klorin",
+        "unit": "mg/L",
+        "minimum": 0.0,
+        "maximum": 5.0,
+    },
 }
-MEASUREMENT_ORDER = ("ph", "kekeruhan_ntu", "tds_mgl")
+MEASUREMENT_ORDER = ("ph", "kekeruhan_ntu", "tds_mgl", "sisa_klorin_mgl")
 
 
 def diagnosis_threshold_presets():
@@ -39,6 +45,8 @@ def diagnosis_threshold_presets():
             "ph_max": 8.5,
             "kekeruhan_max_ntu": 3.0,
             "tds_max_mgl": 300.0,
+            "sisa_klorin_min_mgl": 0.2,
+            "sisa_klorin_max_mgl": 0.5,
             "turbidity_note": "",
         },
         {
@@ -49,6 +57,8 @@ def diagnosis_threshold_presets():
             "ph_max": 9.0,
             "kekeruhan_max_ntu": 5.0,
             "tds_max_mgl": 1000.0,
+            "sisa_klorin_min_mgl": 0.2,
+            "sisa_klorin_max_mgl": 0.5,
             "turbidity_note": (
                 "Batas kekeruhan 5 NTU adalah nilai screening AquaTrace; "
                 "Lampiran VI menetapkan TSS, bukan kekeruhan."
@@ -62,6 +72,8 @@ def diagnosis_threshold_presets():
             "ph_max": 9.0,
             "kekeruhan_max_ntu": 5.0,
             "tds_max_mgl": 1000.0,
+            "sisa_klorin_min_mgl": 0.2,
+            "sisa_klorin_max_mgl": 0.5,
             "turbidity_note": (
                 "Batas kekeruhan 5 NTU adalah nilai screening AquaTrace; "
                 "Lampiran VI menetapkan TSS, bukan kekeruhan."
@@ -75,6 +87,8 @@ def diagnosis_threshold_presets():
             "ph_max": thresholds.PH_MAX,
             "kekeruhan_max_ntu": thresholds.KEKERUHAN_MAX_NTU,
             "tds_max_mgl": thresholds.TDS_MAX_MGL,
+            "sisa_klorin_min_mgl": thresholds.SISA_KLORIN_MIN_MGL,
+            "sisa_klorin_max_mgl": thresholds.SISA_KLORIN_MAX_MGL,
             "turbidity_note": "",
         },
     ]
@@ -87,6 +101,8 @@ def get_active_thresholds():
         "PH_MAX": thresholds.PH_MAX,
         "KEKERUHAN_MAX_NTU": thresholds.KEKERUHAN_MAX_NTU,
         "TDS_MAX_MGL": thresholds.TDS_MAX_MGL,
+        "SISA_KLORIN_MIN_MGL": thresholds.SISA_KLORIN_MIN_MGL,
+        "SISA_KLORIN_MAX_MGL": thresholds.SISA_KLORIN_MAX_MGL,
         "IS_EXAMPLE": True,
         "REGULATION_SOURCE": None,
     }
@@ -111,6 +127,8 @@ def get_active_thresholds():
                 "PH_MAX": config.ph_max,
                 "KEKERUHAN_MAX_NTU": config.kekeruhan_max_ntu,
                 "TDS_MAX_MGL": config.tds_max_mgl,
+                "SISA_KLORIN_MIN_MGL": config.sisa_klorin_min_mgl,
+                "SISA_KLORIN_MAX_MGL": config.sisa_klorin_max_mgl,
                 "IS_EXAMPLE": preset is None or preset["source"] is None,
                 "REGULATION_SOURCE": preset["source"] if preset else None,
             }
@@ -125,6 +143,10 @@ def build_decision_tree():
     warning_tds = DecisionNode(verdict="WASPADA", message="Indikasi screening: WASPADA.")
     warning_turbidity = DecisionNode(
         verdict="WASPADA", message="Indikasi screening: WASPADA."
+    )
+    warning_chlorine = DecisionNode(
+        verdict="WASPADA",
+        message="Indikasi screening: WASPADA (sisa klorin di luar rentang screening).",
     )
     ph_too_high = DecisionNode(
         feature="ph",
@@ -144,7 +166,19 @@ def build_decision_tree():
                 operator=">",
                 threshold=active["TDS_MAX_MGL"],
                 when_true=warning_tds,
-                when_false=clean,
+                when_false=DecisionNode(
+                    feature="sisa_klorin_mgl",
+                    operator="<",
+                    threshold=active["SISA_KLORIN_MIN_MGL"],
+                    when_true=warning_chlorine,
+                    when_false=DecisionNode(
+                        feature="sisa_klorin_mgl",
+                        operator=">",
+                        threshold=active["SISA_KLORIN_MAX_MGL"],
+                        when_true=warning_chlorine,
+                        when_false=clean,
+                    ),
+                ),
             ),
         ),
     )
@@ -170,6 +204,7 @@ def evaluate_measurements(data):
         "ph": ("pH", ""),
         "kekeruhan_ntu": ("Kekeruhan", " NTU"),
         "tds_mgl": ("TDS", " mg/L"),
+        "sisa_klorin_mgl": ("Sisa klorin", " mg/L"),
     }
     readable = []
     for step in trace:
@@ -251,6 +286,7 @@ def save_result(sample_id, tester_id, measurements):
             ph=normalized["ph"],
             kekeruhan_ntu=normalized["kekeruhan_ntu"],
             tds_mgl=normalized["tds_mgl"],
+            sisa_klorin_mgl=normalized["sisa_klorin_mgl"],
             vonis=verdict,
             jejak_keputusan=" → ".join(trace),
             diuji_oleh=tester_id,

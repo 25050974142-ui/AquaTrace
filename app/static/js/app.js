@@ -13,6 +13,8 @@
           ["ph-max", "phMax"],
           ["turbidity-max", "turbidityMax"],
           ["tds-max", "tdsMax"],
+          ["chlorine-min", "chlorineMin"],
+          ["chlorine-max", "chlorineMax"],
         ].forEach(([inputId, dataKey]) => {
           const input = document.getElementById(inputId);
           if (input) input.value = option.dataset[dataKey];
@@ -24,6 +26,59 @@
     const locationStatus = document.querySelector("[data-geolocation-status]");
     const latitudeInput = document.getElementById("lat");
     const longitudeInput = document.getElementById("lng");
+    const sourceLocationMap = document.querySelector("[data-source-location-map]");
+    let locationMap = null;
+    let locationMarker = null;
+    const updateLocationMarker = (centerMap = false) => {
+      if (!locationMap || !latitudeInput || !longitudeInput) return;
+      const latitude = Number(latitudeInput.value);
+      const longitude = Number(longitudeInput.value);
+      if (
+        !latitudeInput.value
+        || !longitudeInput.value
+        || !Number.isFinite(latitude)
+        || !Number.isFinite(longitude)
+        || latitude < -90
+        || latitude > 90
+        || longitude < -180
+        || longitude > 180
+      ) {
+        if (locationMarker) {
+          locationMap.removeLayer(locationMarker);
+          locationMarker = null;
+        }
+        return;
+      }
+      const coordinates = [latitude, longitude];
+      if (!locationMarker) {
+        locationMarker = window.L.marker(coordinates, { draggable: true }).addTo(locationMap);
+        locationMarker.on("dragend", () => {
+          const point = locationMarker.getLatLng();
+          latitudeInput.value = point.lat.toFixed(7);
+          longitudeInput.value = point.lng.toFixed(7);
+        });
+      } else {
+        locationMarker.setLatLng(coordinates);
+      }
+      if (centerMap) locationMap.setView(coordinates, 16);
+    };
+    if (sourceLocationMap && window.L) {
+      locationMap = window.L.map(sourceLocationMap).setView([-2.5, 118], 5);
+      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors",
+      }).addTo(locationMap);
+      locationMap.on("click", (event) => {
+        latitudeInput.value = event.latlng.lat.toFixed(7);
+        longitudeInput.value = event.latlng.lng.toFixed(7);
+        updateLocationMarker();
+      });
+      updateLocationMarker(true);
+      [latitudeInput, longitudeInput].forEach((input) => {
+        input.addEventListener("input", () => updateLocationMarker());
+      });
+      window.setTimeout(() => locationMap.invalidateSize(), 0);
+    }
     if (locationButton && locationStatus && latitudeInput && longitudeInput) {
       const geolocation = navigator.geolocation;
       if (!geolocation) {
@@ -37,7 +92,8 @@
             (position) => {
               latitudeInput.value = position.coords.latitude.toFixed(7);
               longitudeInput.value = position.coords.longitude.toFixed(7);
-              locationStatus.textContent = "Lokasi berhasil diisi. Periksa kembali sebelum menyimpan.";
+              updateLocationMarker(true);
+              locationStatus.textContent = "Lokasi berhasil diisi dan pin peta dipindahkan. Periksa kembali sebelum menyimpan.";
               locationButton.disabled = false;
             },
             (error) => {
@@ -54,6 +110,54 @@
           );
         });
       }
+    }
+
+    const photoForm = document.querySelector("[data-photo-compression]");
+    const photoInput = photoForm?.querySelector("input[type='file'][name='foto']");
+    const photoStatus = photoForm?.querySelector("[data-photo-compression-status]");
+    if (photoForm && photoInput && photoStatus) {
+      photoForm.addEventListener("submit", async (event) => {
+        const photo = photoInput.files?.[0];
+        if (!photo) return;
+        event.preventDefault();
+        const submitButton = photoForm.querySelector("[data-source-submit]");
+        if (submitButton) submitButton.disabled = true;
+        photoStatus.textContent = "Mengompresi foto di browser…";
+        try {
+          if (!photo.type.startsWith("image/")) {
+            throw new Error("Pilih file gambar JPG, PNG, atau WebP.");
+          }
+          const bitmap = await createImageBitmap(photo);
+          const scale = Math.min(1, 1280 / bitmap.width);
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          const context = canvas.getContext("2d");
+          if (!context) throw new Error("Browser tidak dapat mengompresi foto.");
+          context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          bitmap.close();
+          const compressed = await new Promise((resolve) => {
+            canvas.toBlob(resolve, "image/jpeg", 0.75);
+          });
+          if (!compressed) throw new Error("Foto tidak dapat dikompresi.");
+          if (compressed.size > 5 * 1024 * 1024) {
+            throw new Error("Hasil foto masih lebih dari 5 MB. Pilih foto lain.");
+          }
+          const baseName = photo.name.replace(/\.[^.]+$/, "") || "foto";
+          const compressedFile = new File([compressed], `${baseName}.jpg`, {
+            type: "image/jpeg",
+            lastModified: Date.now(),
+          });
+          const transfer = new DataTransfer();
+          transfer.items.add(compressedFile);
+          photoInput.files = transfer.files;
+          photoStatus.textContent = "Foto siap diunggah sebagai JPEG terkompresi.";
+          photoForm.submit();
+        } catch (error) {
+          photoStatus.textContent = error.message || "Foto gagal dikompresi; silakan pilih file lain.";
+          if (submitButton) submitButton.disabled = false;
+        }
+      });
     }
 
     const sidebar = document.getElementById("staff-navigation");
@@ -288,7 +392,7 @@
       });
 
       if (window.ScrollTrigger) {
-        gsap.utils.toArray(".visual-card, .public-source-card, .workspace-activity .panel, .public-telemetry-details").forEach((element) => {
+        gsap.utils.toArray(".visual-card, .public-source-card, .workspace-activity .panel").forEach((element) => {
           gsap.from(element, {
             autoAlpha: 0,
             y: 26,

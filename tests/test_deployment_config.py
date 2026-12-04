@@ -91,3 +91,28 @@ with app.test_client() as client:
         "remote_addr": "203.0.113.8",
         "scheme": "https",
     }
+
+
+def test_postgresql_urls_use_the_installed_psycopg2_driver():
+    environment = os.environ.copy()
+    environment.update(
+        {
+            "APP_ENV": "development",
+            "SECRET_KEY": "test-postgresql-driver-secret",
+            "DATABASE_URL": "postgresql://localhost/aquatrace",
+        }
+    )
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from config import DATABASE_URL; print(DATABASE_URL)",
+        ],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+
+    assert result.stdout.strip() == "postgresql+psycopg2://localhost/aquatrace"

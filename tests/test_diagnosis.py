@@ -12,7 +12,7 @@ from app.services.diagnosis import (
     validate_measurements,
 )
 from app.services.undo import undo_latest_action
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def app(tmp_path):
         db.engine.dispose()
 
 
-def _client_login(client, email="petugas@aquatrace.test"):
+def _client_login(client, email="petugas@example.test"):
     page = client.get("/login")
     token = re.search(
         r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
@@ -43,7 +43,7 @@ def _client_login(client, email="petugas@aquatrace.test"):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -52,11 +52,13 @@ def test_decision_tree_uses_example_threshold_config_and_evaluates_branches():
     assert thresholds.IS_EXAMPLE is True
     assert thresholds.REGULATION_SOURCE is None
     cases = (
-        ({"ph": 6.4, "kekeruhan_ntu": 1, "tds_mgl": 100}, "TIDAK_LAYAK"),
-        ({"ph": 8.6, "kekeruhan_ntu": 1, "tds_mgl": 100}, "TIDAK_LAYAK"),
-        ({"ph": 7, "kekeruhan_ntu": 5.1, "tds_mgl": 100}, "WASPADA"),
-        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 501}, "WASPADA"),
-        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500}, "BERSIH"),
+        ({"ph": 6.4, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "TIDAK_LAYAK"),
+        ({"ph": 8.6, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "TIDAK_LAYAK"),
+        ({"ph": 7, "kekeruhan_ntu": 5.1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 501, "sisa_klorin_mgl": 0.3}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500, "sisa_klorin_mgl": 0.3}, "BERSIH"),
+        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500, "sisa_klorin_mgl": 0.1}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500, "sisa_klorin_mgl": 0.6}, "WASPADA"),
     )
     for data, expected in cases:
         verdict, trace = evaluate_measurements(data)
@@ -71,12 +73,14 @@ def test_decision_tree_uses_example_threshold_config_and_evaluates_branches():
         ("ph", 14.01),
         ("kekeruhan_ntu", 1000.1),
         ("tds_mgl", -1),
+        ("sisa_klorin_mgl", -0.01),
+        ("sisa_klorin_mgl", 5.01),
         ("ph", float("nan")),
         ("tds_mgl", float("inf")),
     ],
 )
 def test_physical_measurement_range_rejects_invalid_values(field, value):
-    values = {"ph": 7, "kekeruhan_ntu": 1, "tds_mgl": 100}
+    values = {"ph": 7, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}
     values[field] = value
     with pytest.raises(ValueError):
         validate_measurements(values)
@@ -89,9 +93,15 @@ def test_diagnosis_trail_is_lifo_and_result_undo_recalculates_source(app):
         source = db.session.get(WaterSource, first.source_id)
         first.status = "diproses"
         trail = build_diagnosis_trail(
-            {"ph": 7.0, "kekeruhan_ntu": 1.0, "tds_mgl": 100.0}
+            {
+                "ph": 7.0,
+                "kekeruhan_ntu": 1.0,
+                "tds_mgl": 100.0,
+                "sisa_klorin_mgl": 0.3,
+            }
         )
         assert [item["field"] for item in trail.to_list()] == [
+            "sisa_klorin_mgl",
             "tds_mgl",
             "kekeruhan_ntu",
             "ph",
@@ -99,7 +109,12 @@ def test_diagnosis_trail_is_lifo_and_result_undo_recalculates_source(app):
         first_result = save_result(
             first.id,
             lab.id,
-            {"ph": 7.0, "kekeruhan_ntu": 1.0, "tds_mgl": 100.0},
+            {
+                "ph": 7.0,
+                "kekeruhan_ntu": 1.0,
+                "tds_mgl": 100.0,
+                "sisa_klorin_mgl": 0.3,
+            },
         )
         assert first_result.vonis == "BERSIH"
         assert first.status == "selesai"
@@ -112,7 +127,12 @@ def test_diagnosis_trail_is_lifo_and_result_undo_recalculates_source(app):
         second_result = save_result(
             second.id,
             lab.id,
-            {"ph": 7.0, "kekeruhan_ntu": 12.0, "tds_mgl": 100.0},
+            {
+                "ph": 7.0,
+                "kekeruhan_ntu": 12.0,
+                "tds_mgl": 100.0,
+                "sisa_klorin_mgl": 0.3,
+            },
         )
         assert second_result.vonis == "WASPADA"
         assert source.status_terakhir == "WASPADA"
@@ -147,6 +167,7 @@ def test_wizard_validates_inputs_and_saves_result(app):
         ("ph", "7"),
         ("kekeruhan_ntu", "1"),
         ("tds_mgl", "100"),
+        ("sisa_klorin_mgl", "0.3"),
     ):
         page = client.get("/petugas/diagnosis/5").get_data(as_text=True)
         csrf = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)

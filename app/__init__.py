@@ -37,9 +37,6 @@ def create_app(test_config=None):
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
     Migrate(app, db, compare_type=True, render_as_batch=True)
-    from app.services.iot_security import InMemoryRateLimiter
-
-    app.extensions["iot_ingest_limiter"] = InMemoryRateLimiter()
     csrf.init_app(app)
 
     with app.app_context():
@@ -47,7 +44,6 @@ def create_app(test_config=None):
         from app.routes.auth import auth_bp
         from app.routes.admin import admin_bp
         from app.routes.api import api_bp
-        from app.routes.iot import iot_bp
         from app.routes.notifications import notifications_bp
         from app.routes.pages import pages_bp
         from app.routes.reports import reports_bp
@@ -57,7 +53,6 @@ def create_app(test_config=None):
         app.register_blueprint(auth_bp)
         app.register_blueprint(admin_bp)
         app.register_blueprint(api_bp)
-        app.register_blueprint(iot_bp)
         app.register_blueprint(notifications_bp)
         app.register_blueprint(pages_bp)
         app.register_blueprint(reports_bp)

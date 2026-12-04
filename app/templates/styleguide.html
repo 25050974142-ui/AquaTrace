@@ -26,7 +26,6 @@
       ("Primary soft", "#38C6D9", "Aksen cyan"),
       ("Focus", "#0B3B60", "Cincin fokus"),
       ("Selected border", "#0B3B60", "Opsi terpilih"),
-      ("Telemetry teal", "#38C6D9", "IoT dan telemetri"),
       ("Success", "#16A37A", "Status bersih"),
       ("Warning", "#E9A23B", "Status waspada"),
       ("Attention", "#9A5D00", "Perhatian"),
@@ -79,17 +78,16 @@
         <tr><td>Rose #9f1239</td><td>Soft rose #ffe4e6</td><td class="mono">6.68:1</td><td>Lulus · status tercemar</td></tr>
         <tr><td>Ocean deep #0b3b60</td><td>Putih #ffffff</td><td class="mono">11.61:1</td><td>Lulus · aksi utama</td></tr>
         <tr><td>Ink #172b3a</td><td>Canvas #f5f8fa</td><td class="mono">13.64:1</td><td>Lulus · teks utama</td></tr>
-        <tr><td>Teal #0f766e</td><td>Soft teal #ccfbf1</td><td class="mono">4.86:1</td><td>Lulus · telemetri</td></tr>
+        <tr><td>Teal #0f766e</td><td>Soft teal #ccfbf1</td><td class="mono">4.86:1</td><td>Lulus · aksen sekunder</td></tr>
       </tbody>
     </table>
   </div>
 
   <h2>Status · ikon, teks, warna</h2>
   <div class="actions">
-    {% for value in ["BERSIH", "WASPADA", "TIDAK_LAYAK", "belum_diuji", "belum_ada", "menunggu", "diproses", "selesai", "online", "offline"] %}
+    {% for value in ["BERSIH", "WASPADA", "TIDAK_LAYAK", "belum_diuji", "belum_ada", "menunggu", "diproses", "selesai"] %}
       {% set status = value %}{% include "partials/_status_badge.html" %}
     {% endfor %}
-    <span class="status-badge telemetry-badge"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Dari sensor</span>
   </div>
   <div class="notice notice-info"><strong>Informasi:</strong> Ambang adalah nilai contoh, bukan baku mutu resmi.</div>
 
@@ -108,11 +106,5 @@
   {% include "partials/_visualisasi.html" %}
   {% set visual_key = "styleguide-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Graph" %}{% set visual_caption = "Node bersincin putih; jalur Dijkstra tersorot kobalt pada halaman rute." %}{% set visual_api_url = url_for("api.graph_visualization") %}
   {% include "partials/_visualisasi.html" %}
-  {% set visual_key = "styleguide-feed" %}{% set visual_type = "telemetry-feed" %}{% set visual_title = "Telemetry Feed" %}{% set visual_caption = "Ungu hanya untuk penanda IoT." %}{% set visual_api_url = url_for("api.telemetry_latest_visualization") %}
-  {% include "partials/_visualisasi.html" %}
-  {% if device_id %}
-    {% set visual_key = "styleguide-sparkline" %}{% set visual_type = "sparkline" %}{% set visual_title = "Sensor Sparkline" %}{% set visual_caption = "Garis sparkline dari API dengan oculus purple." %}{% set visual_api_url = url_for("iot.telemetry_series", device_id=device_id) %}
-    {% include "partials/_visualisasi.html" %}
-  {% endif %}
 </section>
 {% endblock %}

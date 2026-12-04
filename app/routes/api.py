@@ -1,6 +1,7 @@
 import json
 import time
 from datetime import date
+from gevent import sleep as gevent_sleep
 
 from flask import (
     Blueprint,
@@ -16,13 +17,7 @@ from flask import (
 )
 
 from app import db
-from app.models import (
-    IotDevice,
-    RiverEdge,
-    Sample,
-    TestResult,
-    WaterSource,
-)
+from app.models import RiverEdge, Sample, TestResult, WaterSource
 from app.routes.auth import role_required
 from app.services.antrean import build_sample_queue
 from app.services.diagnosis import (
@@ -39,12 +34,6 @@ from app.services.jaringan import (
 )
 from app.services.ika import build_ika_analytics
 from app.services.riwayat import build_source_history
-from app.services.telemetri import (
-    build_reading_queue,
-    device_is_online,
-    latest_readings,
-    sensor_series,
-)
 from app.services.undo import action_label, build_undo_stack
 from app.services.wilayah import region_dashboard_data
 
@@ -103,58 +92,6 @@ def _sample_item(sample, position=None):
     }
 
 
-def _public_iot_snapshot():
-    devices = IotDevice.query.order_by(IotDevice.kode).all()
-    latest = latest_readings(20)
-    latest_results = {}
-    for result in TestResult.query.order_by(
-        TestResult.created_at.desc(), TestResult.id.desc()
-    ).all():
-        latest_results.setdefault(result.source_id, result)
-
-    status_counts = {
-        "BERSIH": 0,
-        "WASPADA": 0,
-        "TIDAK_LAYAK": 0,
-        "BELUM_DIUJI": 0,
-    }
-    for source in WaterSource.query.all():
-        result = latest_results.get(source.id)
-        status = result.vonis if result and result.vonis else "BELUM_DIUJI"
-        status_counts[status] = status_counts.get(status, 0) + 1
-
-    return {
-        "devices": [
-            {
-                "id": device.id,
-                "source_id": device.source_id,
-                "source_name": device.source.nama,
-                "active": device.aktif,
-                "online": device_is_online(device),
-                "last_seen": (
-                    device.last_seen.isoformat() if device.last_seen else None
-                ),
-                "sensor_status": device.source.status_sensor,
-            }
-            for device in devices
-        ],
-        "readings": [
-            {
-                "id": reading.id,
-                "device_code": reading.device.kode,
-                "source_name": reading.source.nama,
-                "ph": reading.ph,
-                "kekeruhan_ntu": reading.kekeruhan_ntu,
-                "tds_mgl": reading.tds_mgl,
-                "status": reading.vonis,
-                "received_at": reading.diterima_at.isoformat(),
-            }
-            for reading in latest
-        ],
-        "source_status_counts": status_counts,
-    }
-
-
 def _lab_queue_snapshot():
     lanes = build_sample_queue().display()
     priority = [
@@ -176,7 +113,7 @@ def _lab_queue_snapshot():
 
 
 def _event_stream(snapshot_builder):
-    interval = float(current_app.config.get("SSE_POLL_INTERVAL_SECONDS", 2))
+    interval = float(current_app.config.get("SSE_POLL_INTERVAL_SECONDS", 15))
     once = request.args.get("once") == "1"
 
     @stream_with_context
@@ -197,7 +134,7 @@ def _event_stream(snapshot_builder):
                 last_heartbeat = now
             if once:
                 break
-            time.sleep(interval)
+            gevent_sleep(interval)
 
     return Response(
         generate(),
@@ -330,6 +267,7 @@ def linked_list_visualization(source_id):
                 "ph": result.ph,
                 "kekeruhan_ntu": result.kekeruhan_ntu,
                 "tds_mgl": result.tds_mgl,
+                "sisa_klorin_mgl": result.sisa_klorin_mgl,
                 "status": result.vonis,
                 "status_label": (
                     result.vonis
@@ -385,16 +323,18 @@ def decision_tree_visualization():
             "ph_max": active["PH_MAX"],
             "kekeruhan_max_ntu": active["KEKERUHAN_MAX_NTU"],
             "tds_max_mgl": active["TDS_MAX_MGL"],
+            "sisa_klorin_min_mgl": active["SISA_KLORIN_MIN_MGL"],
+            "sisa_klorin_max_mgl": active["SISA_KLORIN_MAX_MGL"],
             "is_example": active["IS_EXAMPLE"],
             "regulation_source": active["REGULATION_SOURCE"],
         },
         "evaluation": None,
     }
-    fields = ("ph", "kekeruhan_ntu", "tds_mgl")
+    fields = ("ph", "kekeruhan_ntu", "tds_mgl", "sisa_klorin_mgl")
     present = [field in request.args for field in fields]
     operation = "build_decision_tree() dari konfigurasi ambang aktif"
     if any(present) and not all(present):
-        return jsonify({"error": "Kirim ph, kekeruhan_ntu, dan tds_mgl bersama-sama."}), 422
+        return jsonify({"error": "Kirim semua empat parameter pengukuran bersama-sama."}), 422
     if all(present):
         try:
             measurements = {field: float(request.args[field]) for field in fields}
@@ -464,7 +404,6 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
                 "source_data": source.sumber_data,
                 "is_simulated": source.is_simulated,
                 "reference": source.referensi,
-                "sensor_status": source.status_sensor,
                 "lat": source.lat,
                 "lng": source.lng,
                 "region_name": source.region.nama if source.region else None,
@@ -485,6 +424,11 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
                 ),
                 "tds_mgl": (
                     latest_results[source.id].tds_mgl
+                    if source.id in latest_results
+                    else None
+                ),
+                "sisa_klorin_mgl": (
+                    latest_results[source.id].sisa_klorin_mgl
                     if source.id in latest_results
                     else None
                 ),
@@ -603,67 +547,6 @@ def graph_nearest_visualization(source_id):
     )
 
 
-@api_bp.get("/telemetry/latest")
-@role_required("warga", "petugas_lab", "admin")
-def telemetry_latest_visualization():
-    readings = latest_readings()
-    items = []
-    for reading in readings:
-        triggered_sample = (
-            Sample.query.filter(
-                Sample.source_id == reading.source_id,
-                Sample.asal == "iot",
-                Sample.prioritas.is_(True),
-                Sample.created_at >= reading.diterima_at,
-            )
-            .order_by(Sample.created_at.asc(), Sample.id.asc())
-            .first()
-        )
-        items.append(
-            {
-                "id": reading.id,
-                "device_code": reading.device.kode,
-                "source_name": reading.source.nama,
-                "ph": reading.ph,
-                "kekeruhan_ntu": reading.kekeruhan_ntu,
-                "tds_mgl": reading.tds_mgl,
-                "status": reading.vonis,
-                "received_at": reading.diterima_at.isoformat(),
-                "priority_sample": triggered_sample is not None,
-                "priority_sample_id": (
-                    triggered_sample.id if triggered_sample is not None else None
-                ),
-            }
-        )
-    return _response(
-        {"items": items},
-        f"latest_readings() -> {len(readings)} bacaan",
-        "O(n log n)",
-        "O(n)",
-    )
-
-
-@api_bp.get("/telemetry/queue")
-@role_required("warga", "petugas_lab", "admin")
-def telemetry_queue_visualization():
-    queue = build_reading_queue()
-    items = [
-        {
-            "id": reading.id,
-            "device_code": reading.device.kode,
-            "source_name": reading.source.nama,
-            "received_at": reading.diterima_at.isoformat(),
-        }
-        for reading in queue.to_list()
-    ]
-    return _response(
-        {"items": items, "size": queue.size()},
-        f"ReadingQueue -> {queue.size()} bacaan antri",
-        "O(n)",
-        "O(n)",
-    )
-
-
 @api_bp.get("/public/graph")
 def public_graph_visualization():
     data = _graph_data()
@@ -728,74 +611,6 @@ def public_pollution_impact(source_id):
         "O(H(V+E) log V)",
         "O(V+E)",
     )
-
-
-@api_bp.get("/public/telemetry/latest")
-def public_telemetry_visualization():
-    readings = latest_readings(20)
-    return _response(
-        {
-            "items": [
-                {
-                    "id": reading.id,
-                    "device_code": reading.device.kode,
-                    "source_name": reading.source.nama,
-                    "ph": reading.ph,
-                    "kekeruhan_ntu": reading.kekeruhan_ntu,
-                    "tds_mgl": reading.tds_mgl,
-                    "status": reading.vonis,
-                    "received_at": reading.diterima_at.isoformat(),
-                }
-                for reading in readings
-            ]
-        },
-        f"latest public readings -> {len(readings)} bacaan",
-        "O(n log n)",
-        "O(n)",
-    )
-
-
-@api_bp.get("/public/telemetry/series/<int:device_id>")
-def public_sensor_series(device_id):
-    device = db.session.get(IotDevice, device_id)
-    if device is None:
-        abort(404)
-    return _response(
-        {
-            "device_id": device.id,
-            "device_code": device.kode,
-            "online": device_is_online(device),
-            "items": [
-                {
-                    "id": reading.id,
-                    "ph": reading.ph,
-                    "kekeruhan_ntu": reading.kekeruhan_ntu,
-                    "tds_mgl": reading.tds_mgl,
-                    "status": reading.vonis,
-                    "received_at": reading.diterima_at.isoformat(),
-                }
-                for reading in sensor_series(device_id).traverse()
-            ],
-        },
-        "LinkedList.insert_tail() -> jendela sensor",
-        "O(n)",
-        "O(n)",
-    )
-
-
-@api_bp.get("/public/iot-snapshot")
-def public_iot_snapshot():
-    return _response(
-        _public_iot_snapshot(),
-        "snapshot IoT publik",
-        "O(n log n)",
-        "O(n)",
-    )
-
-
-@api_bp.get("/stream/iot")
-def iot_stream():
-    return _event_stream(_public_iot_snapshot)
 
 
 @api_bp.get("/stream/lab-queue")

@@ -6,14 +6,14 @@
     <div class="landing-copy">
       <span class="landing-kicker"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span> AIR BERSIH · DATA TERBUKA</span>
       <h1>Kenali kualitas air.<br><span>Telusuri dampaknya.</span></h1>
-      <p class="lead">AquaTrace menghubungkan laporan warga, pemeriksaan, dan sensor dalam satu gambaran kualitas air yang mudah dipahami.</p>
+      <p class="lead">AquaTrace menghubungkan laporan warga, pemeriksaan laboratorium, dan riwayat kualitas air dalam satu alur yang mudah ditelusuri.</p>
       <div class="actions">
         <a class="button button-core" href="{{ url_for('auth.register') }}">Mulai sebagai warga <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
         <a class="button button-outline" href="{{ url_for('pages.publik') }}">Jelajahi data publik</a>
       </div>
-      <p class="landing-note"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Data simulasi ditandai dengan jelas. Tidak ada klaim sertifikasi kualitas air.</p>
+      <p class="landing-note"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Data ditampilkan sesuai sumber; indikator bukan sertifikasi kualitas air.</p>
     </div>
-    <div class="landing-visual" aria-label="Ilustrasi aliran air dan pemantauan sensor">
+    <div class="landing-visual" aria-label="Ilustrasi aliran air dan titik pemeriksaan">
       <div class="visual-card-float visual-card-source">
         <span class="visual-icon"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span></span>
         <span><strong>Sumber terpantau</strong><small>Jaringan air terlacak</small></span>
@@ -49,18 +49,18 @@
         <g fill="#fff" opacity=".8"><circle cx="113" cy="267" r="4"/><circle cx="126" cy="261" r="3"/><circle cx="138" cy="270" r="3"/><circle cx="420" cy="307" r="4"/><circle cx="435" cy="300" r="3"/></g>
       </svg>
       <div class="visual-card-float visual-card-reading">
-        <span class="reading-icon"><span class="material-symbols-outlined" aria-hidden="true">sensors</span></span>
-        <span><small>PANTAU SENSOR</small><strong>pH <b>7.2</b></strong></span>
-        <span class="reading-trend">Data simulasi</span>
+        <span class="reading-icon"><span class="material-symbols-outlined" aria-hidden="true">science</span></span>
+        <span><small>PEMERIKSAAN LAB</small><strong>Hasil terlacak</strong></span>
+        <span class="reading-trend">Antrean sampel</span>
       </div>
-      <div class="landing-visual-caption"><span class="material-symbols-outlined" aria-hidden="true">info</span> Visualisasi demo · nilai bukan ambang baku mutu</div>
+      <div class="landing-visual-caption"><span class="material-symbols-outlined" aria-hidden="true">info</span> Ilustrasi antarmuka · bukan pengukuran</div>
     </div>
   </div>
   <section class="landing-section" id="fitur" aria-labelledby="features-title">
     <div class="section-heading">
       <p class="eyebrow">SATU ALUR DATA</p>
       <h2 id="features-title">Pemantauan air, dari laporan hingga jaringan</h2>
-      <p>Gunakan alur yang tersedia di AquaTrace untuk menghubungkan kontribusi warga, pemeriksaan, dan data perangkat.</p>
+      <p>Gunakan alur web AquaTrace untuk menghubungkan kontribusi warga, pemeriksaan laboratorium, dan data sumber.</p>
     </div>
     <div class="landing-highlights" aria-label="Fitur AquaTrace">
     <article class="highlight-card">
@@ -75,13 +75,8 @@
     </article>
     <article class="highlight-card">
       <span class="highlight-icon highlight-icon-green"><span class="material-symbols-outlined" aria-hidden="true">device_hub</span></span>
-      <div><h2>Informasi terbuka</h2><p>Jelajahi jaringan sumber dan telemetri, dengan asal data yang transparan.</p></div>
+      <div><h2>Informasi terbuka</h2><p>Jelajahi jaringan sumber dan riwayat hasil uji dengan asal data yang transparan.</p></div>
       <span class="highlight-index">03</span>
-    </article>
-    <article class="highlight-card">
-      <span class="highlight-icon"><span class="material-symbols-outlined" aria-hidden="true">sensors</span></span>
-      <div><h2>Telemetri terpantau</h2><p>Bacaan perangkat IoT diproses melalui antrean dan ditampilkan terpisah dari hasil laboratorium.</p></div>
-      <span class="highlight-index">04</span>
     </article>
     </div>
   </section>
@@ -102,13 +97,8 @@
         <p class="metric-value" data-count-up="{{ metrics.samples }}">{{ metrics.samples }}</p>
         <p class="metric-caption">termasuk yang menunggu dan selesai</p>
       </article>
-      <article class="metric-card" data-stat="active-sources" data-value="{{ metrics.active_sources }}">
-        <p class="metric-label">Titik dengan perangkat responsif</p>
-        <p class="metric-value" data-count-up="{{ metrics.active_sources }}">{{ metrics.active_sources }}</p>
-        <p class="metric-caption">bacaan diterima dalam 5 menit</p>
-      </article>
     </div>
-    <p class="data-caveat">Angka mencerminkan basis data saat ini, termasuk data demo dan simulasi sesuai label sumber.</p>
+    <p class="data-caveat">Angka mencerminkan data yang saat ini tersimpan. Periksa sumber dan status verifikasi setiap catatan.</p>
   </section>
 
   <section class="landing-section" id="alur" aria-labelledby="workflow-title">
@@ -120,7 +110,7 @@
     <ol class="process-grid">
       <li class="process-step"><span class="process-number">01</span><span class="material-symbols-outlined" aria-hidden="true">location_on</span><h3>Laporkan sumber</h3><p>Warga menambahkan sumber air dan lokasi yang diketahui.</p></li>
       <li class="process-step"><span class="process-number">02</span><span class="material-symbols-outlined" aria-hidden="true">science</span><h3>Ajukan sampel</h3><p>Sampel masuk antrean pemeriksaan dengan status yang dapat dilacak.</p></li>
-      <li class="process-step"><span class="process-number">03</span><span class="material-symbols-outlined" aria-hidden="true">fact_check</span><h3>Catat hasil</h3><p>Petugas memasukkan parameter uji; ambang demo diberi penanda.</p></li>
+      <li class="process-step"><span class="process-number">03</span><span class="material-symbols-outlined" aria-hidden="true">fact_check</span><h3>Catat hasil</h3><p>Petugas memasukkan parameter uji dan meninjau dasar ambang screening.</p></li>
       <li class="process-step"><span class="process-number">04</span><span class="material-symbols-outlined" aria-hidden="true">hub</span><h3>Telusuri data</h3><p>Jaringan dan informasi publik membantu melihat hubungan antar-sumber.</p></li>
     </ol>
   </section>

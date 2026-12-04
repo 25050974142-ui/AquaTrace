@@ -3,19 +3,17 @@ from pathlib import Path
 
 from app import create_app, db
 from app.models import (
-    IotDevice,
     Region,
     RiverEdge,
     Sample,
-    SensorReading,
     TestResult,
     User,
     WaterSource,
 )
-from seed import DEMO_API_KEYS, seed_database
+from tests.factories import seed_database
 
 
-def test_seed_is_idempotent_and_creates_required_demo_data(tmp_path):
+def test_synthetic_test_fixtures_are_idempotent(tmp_path):
     app = create_app(
         {
             "TESTING": True,
@@ -47,13 +45,6 @@ def test_seed_is_idempotent_and_creates_required_demo_data(tmp_path):
         assert RiverEdge.query.filter_by(sumber_jarak="simulasi").count() == 14
         assert Sample.query.count() == 10
         assert TestResult.query.count() == 4
-        assert IotDevice.query.count() == 4
-        assert SensorReading.query.count() == 30
-        assert set(device.kode for device in IotDevice.query.all()) == set(DEMO_API_KEYS)
-        assert all(
-            device.source.is_simulated and device.source.sumber_data == "simulasi"
-            for device in IotDevice.query.all()
-        )
         assert all(
             result.sumber_data == "simulasi"
             for result in TestResult.query.all()

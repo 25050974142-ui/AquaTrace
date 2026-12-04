@@ -12,7 +12,7 @@ from app.services.jaringan import (
     remove_river_edge,
     trace_downstream,
 )
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -43,7 +43,7 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -163,13 +163,13 @@ def test_real_osm_network_traces_downstream_and_uses_verified_distances(app):
 
 def test_network_routes_enforce_admin_role_and_render_simple_pages(app):
     client = app.test_client()
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     assert client.get("/admin/jaringan").status_code == 403
     assert client.get("/petugas/lacak-dampak").status_code == 403
     assert client.get("/warga/terdekat").status_code == 200
 
     client.post("/logout", data={"csrf_token": _csrf(client)})
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     assert client.get("/admin/jaringan").status_code == 200
     network_page = client.get("/admin/jaringan").get_data(as_text=True)
     assert "© OpenStreetMap contributors" in network_page

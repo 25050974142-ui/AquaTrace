@@ -25,7 +25,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll("[data-live-stream-url][data-live-fallback-url]").forEach((root) => {
-      const interval = Math.max(1000, Number(root.dataset.livePollMs) || 5000);
+      const interval = Math.max(1000, Number(root.dataset.livePollMs) || 15000);
       let fallbackTimer = null;
       let fallbackPending = false;
       let eventSource = null;

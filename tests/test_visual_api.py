@@ -4,7 +4,7 @@ import re
 import pytest
 
 from app import create_app, db
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -58,9 +58,17 @@ def test_visual_apis_require_authentication_except_public_read_only_data(app):
     assert public.status_code == 200
     assert "last_operation" in public.json
     assert "email" not in public.get_data(as_text=True)
-    public_feed = client.get("/api/public/telemetry/latest")
-    assert public_feed.status_code == 200
-    assert "last_operation" in public_feed.json
+    for path in (
+        "/api/public/telemetry/latest",
+        "/api/telemetry/latest",
+        "/api/public/iot-snapshot",
+        "/api/stream/iot",
+        "/api/iot/ingest",
+        "/admin/telemetri/perangkat",
+        "/petugas/telemetri",
+        "/publik/telemetri",
+    ):
+        assert client.get(path).status_code == 404
 
 
 def test_public_graph_exposes_leaflet_coordinates_and_directed_river_edges(app):
@@ -95,17 +103,9 @@ def test_public_graph_exposes_leaflet_coordinates_and_directed_river_edges(app):
     )
 
 
-def test_sse_once_endpoints_return_one_event_without_hanging(app):
+def test_lab_queue_sse_once_returns_one_event_without_hanging(app):
     client = app.test_client()
-    iot_response = client.get("/api/stream/iot?once=1", buffered=True)
-    assert iot_response.status_code == 200
-    assert iot_response.mimetype == "text/event-stream"
-    iot_lines = iot_response.get_data(as_text=True).splitlines()
-    assert iot_lines[0] == "event: update"
-    iot_snapshot = json.loads(iot_lines[1].removeprefix("data: "))
-    assert {"devices", "readings", "source_status_counts"} <= iot_snapshot.keys()
-
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     queue_response = client.get("/api/stream/lab-queue?once=1", buffered=True)
     assert queue_response.status_code == 200
     assert queue_response.mimetype == "text/event-stream"
@@ -117,18 +117,22 @@ def test_sse_once_endpoints_return_one_event_without_hanging(app):
 
 def test_resident_api_access_and_staff_admin_boundaries(app):
     client = app.test_client()
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
 
     for path in (
         "/api/queue",
         "/api/linked-list/7",
         "/api/graph",
         "/api/graph/nearest/1",
+    ):
+        _assert_envelope(client.get(path))
+    for path in (
         "/api/telemetry/latest",
         "/api/telemetry/queue",
         "/api/telemetry/series/1",
+        "/api/public/telemetry/series/99999",
     ):
-        _assert_envelope(client.get(path))
+        assert client.get(path).status_code == 404
 
     for path in (
         "/api/stack",
@@ -140,7 +144,7 @@ def test_resident_api_access_and_staff_admin_boundaries(app):
 
 def test_staff_and_admin_visualization_endpoints_include_real_dsa_data(app):
     client = app.test_client()
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
 
     queue = _assert_envelope(client.get("/api/queue"))
     assert queue["size"] == len(queue["priority"]) + len(queue["regular"])
@@ -149,16 +153,15 @@ def test_staff_and_admin_visualization_endpoints_include_real_dsa_data(app):
     history = _assert_envelope(client.get("/api/linked-list/7"))
     assert history["length"] == len(history["entries"])
     decision = _assert_envelope(
-        client.get("/api/tree/decision?ph=7&kekeruhan_ntu=1&tds_mgl=100")
+        client.get(
+            "/api/tree/decision?ph=7&kekeruhan_ntu=1&tds_mgl=100&sisa_klorin_mgl=0.3"
+        )
     )
     assert decision["evaluation"]["verdict"] == "BERSIH"
     assert decision["thresholds"]["is_example"] is True
     _assert_envelope(client.get("/api/graph/trace/1"))
-    _assert_envelope(client.get("/api/telemetry/queue"))
-    _assert_envelope(client.get("/api/telemetry/latest"))
-
     client.post("/logout", data={"csrf_token": _csrf(client)})
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     regions = _assert_envelope(client.get("/api/tree/regions"))
     assert regions["root"]["type"] == "root"
     assert "jumlah_tercemar" in regions["root"]
@@ -166,12 +169,11 @@ def test_staff_and_admin_visualization_endpoints_include_real_dsa_data(app):
 
 def test_api_validation_missing_records_and_history_search(app):
     client = app.test_client()
-    assert _login(client, "petugas@aquatrace.test").status_code == 302
+    assert _login(client, "petugas@example.test").status_code == 302
     assert client.get("/api/linked-list/99999").status_code == 404
     assert client.get("/api/linked-list/7?search=not-an-id").status_code == 422
     assert client.get("/api/graph/trace/99999").status_code == 404
     assert client.get("/api/tree/decision?ph=7").status_code == 422
-    assert client.get("/api/public/telemetry/series/99999").status_code == 404
 
 
 def _csrf(client):

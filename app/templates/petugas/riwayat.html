@@ -12,7 +12,7 @@
     {% include "partials/_provenance_badge.html" %}
     {% if result.referensi %}<p>Referensi: {{ result.referensi }}</p>{% endif %}
     {% if result.tanggal_pengambilan %}<p>Tanggal pengambilan: {{ result.tanggal_pengambilan }}</p>{% endif %}
-    <p>pH {{ result.ph }} · Kekeruhan {{ result.kekeruhan_ntu }} NTU · TDS {{ result.tds_mgl }} mg/L</p>
+    <p>pH {{ result.ph }} · Kekeruhan {{ result.kekeruhan_ntu }} NTU · TDS {{ result.tds_mgl }} mg/L · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
     <p>{{ result.jejak_keputusan }}</p>
     <a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>
     {% if result.sumber_data != "publikasi" %}
@@ -21,6 +21,7 @@
       <label>pH <input name="ph" type="number" step="any" min="0" max="14" value="{{ result.ph }}" required></label>
       <label>Kekeruhan (NTU) <input name="kekeruhan_ntu" type="number" step="any" min="0" max="1000" value="{{ result.kekeruhan_ntu }}" required></label>
       <label>TDS (mg/L) <input name="tds_mgl" type="number" step="any" min="0" max="5000" value="{{ result.tds_mgl }}" required></label>
+      <label>Sisa klorin (mg/L) <input name="sisa_klorin_mgl" type="number" step="any" min="0" max="5" value="{{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else '' }}" required></label>
       <button class="button button-dark" type="submit">Simpan koreksi</button>
     </form></details>
     {% else %}<p class="muted">Hasil publikasi tidak dapat diubah melalui diagnosis berbasis ambang contoh.</p>{% endif %}

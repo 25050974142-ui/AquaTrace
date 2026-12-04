@@ -6,7 +6,7 @@ import pytest
 from app import create_app, db
 from app.models import Region, TestResult, WaterSource
 from app.services.pencarian import search_water_sources
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture
@@ -37,7 +37,7 @@ def _login(client, email):
         data={
             "csrf_token": token,
             "email": email,
-            "password": "AquaTraceDemo123!",
+            "password": "test-only-password",
         },
     )
 
@@ -185,7 +185,7 @@ def test_public_pollution_endpoint_and_warga_detail_show_upstream_warnings(app):
     assert "Potensi terdampak pencemaran dari hulu" in public_html
     assert upstream_bad.nama in public_html
 
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     resident_detail = client.get(f"/warga/sumber/{target_id}/riwayat")
     assert resident_detail.status_code == 200
     assert "Potensi terdampak pencemaran dari hulu" in resident_detail.get_data(
@@ -209,13 +209,13 @@ def test_shared_search_is_server_side_on_public_warga_and_admin_pages(app):
     assert "Sumber Server Search" in public.get_data(as_text=True)
     assert "Sumber Simulasi 01" not in public.get_data(as_text=True)
 
-    assert _login(client, "warga@aquatrace.test").status_code == 302
+    assert _login(client, "warga@example.test").status_code == 302
     resident = client.get("/warga/cari-sumber?q=Server+Search&tipe=mata_air")
     assert resident.status_code == 200
     assert "Sumber Server Search" in resident.get_data(as_text=True)
 
     client.post("/logout", data={"csrf_token": _csrf_token(client, "/warga/cari-sumber")})
-    assert _login(client, "admin@aquatrace.test").status_code == 302
+    assert _login(client, "admin@example.test").status_code == 302
     admin = client.get("/admin/sumber-air?q=Server+Search&tipe=mata_air")
     assert admin.status_code == 200
     assert "Sumber Server Search" in admin.get_data(as_text=True)

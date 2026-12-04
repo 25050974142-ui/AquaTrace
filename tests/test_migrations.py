@@ -44,12 +44,28 @@ def test_flask_db_upgrade_builds_clean_database_schema(tmp_path):
             "sensor_readings",
             "iot_audit_logs",
             "notification_logs",
+            "water_quality_parameters",
         } <= tables
         columns = {
             row[1]
             for row in connection.execute("PRAGMA table_info(water_sources)")
         }
         assert "foto_path" in columns
+        result_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(test_results)")
+        }
+        threshold_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info(diagnosis_threshold_configs)"
+            )
+        }
+        assert "sisa_klorin_mgl" in result_columns
+        assert {
+            "sisa_klorin_min_mgl",
+            "sisa_klorin_max_mgl",
+        } <= threshold_columns
         assert connection.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0
         assert connection.execute(
             "SELECT version_num FROM alembic_version"

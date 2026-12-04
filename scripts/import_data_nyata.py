@@ -588,7 +588,6 @@ def _parse_publication_csv(path):
 
 def import_publication_results(path):
     from app import create_app, db
-    from app.data_migrations import ensure_phase_d_schema
     from app.models import TestResult, WaterSource
 
     rows = _parse_publication_csv(path)
@@ -598,8 +597,6 @@ def import_publication_results(path):
 
     app = create_app()
     with app.app_context():
-        db.create_all()
-        ensure_phase_d_schema()
         imported = 0
         for row in rows:
             matches = (

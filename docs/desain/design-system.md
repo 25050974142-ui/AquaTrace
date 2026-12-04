@@ -21,7 +21,7 @@ sama. Ilustrasi landing dan autentikasi dibuat sebagai SVG lokal.
 | `primary-deep` | `#0B3B60` | Ocean blue untuk aksi dan fokus |
 | `primary-action` | `#0E7188` | Aksi berteks putih dan aksen teks teal |
 | `primary` | `#1597BB` | Aksen biru air |
-| `teal` | `#38C6D9` | Aksen cyan dan telemetri |
+| `teal` | `#38C6D9` | Aksen cyan |
 | `success` | `#16A37A` | Status aman / bersih |
 | `warning` | `#E9A23B` | Status waspada |
 | `critical` | `#DC5B62` | Status tercemar / error |
@@ -29,7 +29,6 @@ sama. Ilustrasi landing dan autentikasi dibuat sebagai SVG lokal.
 | `success-soft` | `#d1fae5` | Latar status aman |
 | `warning-soft` | `#fef3c7` | Latar status waspada |
 | `critical-soft` | `#ffe4e6` | Latar status tercemar |
-| `telemetry-soft` | `#ccfbf1` | Latar data sensor |
 
 Warna status badge memakai pasangan foreground gelap dan tint yang lembut;
 warna saja tidak menjadi satu-satunya penanda. Aksi berteks putih memakai
@@ -39,7 +38,7 @@ memiliki indikator fokus terlihat.
 ## Tipografi dan bentuk
 
 - Plus Jakarta Sans dimuat dari Google Fonts; system sans menjadi fallback.
-  JetBrains Mono lokal digunakan untuk nilai sensor dan data teknis. Material
+  JetBrains Mono lokal digunakan untuk nilai pengukuran dan data teknis. Material
   Symbols Outlined lokal dipakai untuk ikon.
 - Hierarki tipografi mengutamakan judul ringkas dan kontras nyaman, dengan
   skala fluid pada viewport sempit.
@@ -62,16 +61,14 @@ memiliki indikator fokus terlihat.
   `cubic-bezier(.22, 1, .36, 1)`.
 - Badge kualitas air memakai emerald untuk bersih, amber untuk waspada, dan rose
   untuk tidak layak, selalu disertai label dan ikon.
-- Visualisasi jaringan, queue, dan telemetri tetap memakai payload API; state
+- Visualisasi jaringan dan antrean tetap memakai payload API; state
   loading/error/kosong dipertahankan dan data tetap dirender dengan `textContent`.
 - Transisi hover/fokus singkat menghormati `prefers-reduced-motion`.
 - Halaman publik menyediakan diagram jaringan dan plot koordinat lokal tanpa
   peta dasar eksternal. Node dapat dipilih dengan pointer atau keyboard untuk
   melihat status, pH, TDS, dan waktu pengukuran terbaru; filter sumber
   menyinkronkan kartu, node, dan koneksi yang terlihat.
-- Aliran pipa menggunakan animasi stroke yang dapat dijeda. Ringkasan publik
-  menghitung perangkat aktif dari bacaan yang diterima dalam lima menit
-  terakhir, bukan dari status sensor statis.
+- Aliran pipa menggunakan animasi stroke yang dapat dijeda.
 - Entrance bertahap, mesh hero, count-up, dan ripple tombol dinonaktifkan atau
   disederhanakan saat `prefers-reduced-motion` aktif.
 

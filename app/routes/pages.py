@@ -2,40 +2,33 @@ from datetime import date, timedelta
 
 from flask import Blueprint, flash, render_template, request
 
-from app.models import IotDevice, Sample, TestResult, WaterSource
+from app.models import Sample, TestResult, WaterSource
 from app.routes.auth import role_required
 from app.services.jaringan import nearest_clean_source, upstream_pollution_impacts
 from app.services.ika import build_ika_analytics
 from app.services.pencarian import region_filter_options, search_water_sources
-from app.services.telemetri import device_is_online
 from app.services.wilayah import region_dashboard_data
 
 pages_bp = Blueprint("pages", __name__)
 
 
 def _workspace_metrics():
-    devices = IotDevice.query.filter_by(aktif=True).all()
-    online_devices = [
-        device for device in devices if device.aktif and device_is_online(device)
-    ]
     return {
         "sources": WaterSource.query.count(),
-        "samples": Sample.query.count(),
-        "waiting": Sample.query.filter_by(status="menunggu").count(),
+        "samples": Sample.query.filter_by(asal="warga").count(),
+        "waiting": Sample.query.filter_by(status="menunggu", asal="warga").count(),
         "priority_waiting": Sample.query.filter_by(
-            status="menunggu", prioritas=True
+            status="menunggu", prioritas=True, asal="warga"
         ).count(),
-        "processing": Sample.query.filter_by(status="diproses").count(),
-        "completed": Sample.query.filter_by(status="selesai").count(),
-        "online_devices": len(online_devices),
-        "active_sources": len({device.source_id for device in online_devices}),
+        "processing": Sample.query.filter_by(status="diproses", asal="warga").count(),
+        "completed": Sample.query.filter_by(status="selesai", asal="warga").count(),
     }
 
 
 def _workspace_overview():
     return {
         "metrics": _workspace_metrics(),
-        "recent_samples": Sample.query.order_by(
+        "recent_samples": Sample.query.filter_by(asal="warga").order_by(
             Sample.created_at.desc(), Sample.id.desc()
         )
         .limit(5)
@@ -70,12 +63,6 @@ def publik():
     measured = len(latest_results)
     classified = sum(result.vonis is not None for result in latest_results.values())
     clean = sum(result.vonis == "BERSIH" for result in latest_results.values())
-    devices = IotDevice.query.order_by(IotDevice.kode).all()
-    active_source_ids = {
-        device.source_id
-        for device in devices
-        if device.aktif and device_is_online(device)
-    }
     index = round(clean * 100 / classified, 1) if classified else None
     ika_summary = build_ika_analytics(
         start_date=date.today() - timedelta(days=29),
@@ -88,15 +75,10 @@ def publik():
         classified_count=classified,
         clean_count=clean,
         clean_index=index,
-        active_source_count=len(active_source_ids),
         source_count=len(all_sources),
-        device_statuses=[
-            (device, device_is_online(device)) for device in devices
-        ],
         all_sources=all_sources,
         sources=sources,
         latest_results=latest_results,
-        device_ids=[device.id for device in devices],
         regions=region_filter_options(),
         search_filters=request.args,
         potential_impacts=upstream_pollution_impacts(),
@@ -108,11 +90,9 @@ def publik():
 @role_required("admin")
 def styleguide():
     source = WaterSource.query.order_by(WaterSource.id).first()
-    device = IotDevice.query.order_by(IotDevice.id).first()
     return render_template(
         "styleguide.html",
         source_id=source.id if source else None,
-        device_id=device.id if device else None,
     )
 
 

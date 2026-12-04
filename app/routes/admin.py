@@ -296,7 +296,7 @@ def hapus_sumber_air(source_id):
         )
     )
     if has_dependencies:
-        flash("Sumber yang memiliki sampel, hasil, jaringan, atau perangkat tidak dapat dihapus.", "error")
+        flash("Sumber yang memiliki sampel, hasil, jaringan, atau data historis terkait tidak dapat dihapus.", "error")
         return redirect(url_for("admin.sumber_air"))
     nama = source.nama
     db.session.delete(source)
@@ -317,6 +317,7 @@ EXPORT_HEADERS = [
     "pH",
     "TDS (mg/L)",
     "Kekeruhan (NTU)",
+    "Sisa klorin (mg/L)",
     "Skor IKA AquaTrace",
     "Kategori IKA",
     "Alasan diagnosis",
@@ -359,6 +360,7 @@ def _export_rows():
                 result.ph if result else None,
                 result.tds_mgl if result else None,
                 result.kekeruhan_ntu if result else None,
+                result.sisa_klorin_mgl if result else None,
                 ika["score"] if ika else None,
                 ika["category"] if ika else None,
                 _safe_spreadsheet_text(result.jejak_keputusan if result else None),
@@ -418,7 +420,14 @@ def diagnosis():
         try:
             values = {
                 field: float(request.form.get(field, ""))
-                for field in ("ph_min", "ph_max", "kekeruhan_max_ntu", "tds_max_mgl")
+                for field in (
+                    "ph_min",
+                    "ph_max",
+                    "kekeruhan_max_ntu",
+                    "tds_max_mgl",
+                    "sisa_klorin_min_mgl",
+                    "sisa_klorin_max_mgl",
+                )
             }
         except (TypeError, ValueError):
             flash("Semua parameter harus berupa angka.", "error")
@@ -428,6 +437,9 @@ def diagnosis():
             or not 0 <= values["ph_min"] <= values["ph_max"] <= 14
             or not 0 <= values["kekeruhan_max_ntu"] <= 1000
             or not 0 <= values["tds_max_mgl"] <= 5000
+            or not 0 <= values["sisa_klorin_min_mgl"]
+            <= values["sisa_klorin_max_mgl"]
+            <= 5
         ):
             flash("Parameter berada di luar rentang fisik atau pH minimum melebihi maksimum.", "error")
             return redirect(url_for("admin.diagnosis"))

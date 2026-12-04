@@ -7,12 +7,12 @@ from app import db
 _ADDITIVE_COLUMNS = {
     "water_sources": (
         ("sumber_data", "VARCHAR(20) NOT NULL DEFAULT 'simulasi'"),
-        ("is_simulated", "BOOLEAN NOT NULL DEFAULT 1"),
+        ("is_simulated", "BOOLEAN NOT NULL DEFAULT TRUE"),
         ("referensi", "TEXT"),
     ),
     "river_edges": (
         ("sumber_jarak", "VARCHAR(40) NOT NULL DEFAULT 'simulasi'"),
-        ("terverifikasi", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("terverifikasi", "BOOLEAN NOT NULL DEFAULT FALSE"),
     ),
     "test_results": (
         ("sumber_data", "VARCHAR(20) NOT NULL DEFAULT 'simulasi'"),
@@ -167,11 +167,70 @@ def _migrate_mysql_tables(connection):
         )
 
 
+def _migrate_postgresql_tables(connection):
+    inspector = inspect(connection)
+    if inspector.has_table("regions"):
+        checks = inspector.get_check_constraints("regions")
+        level_check = next(
+            (check["sqltext"] for check in checks if check.get("name") == "ck_regions_level"),
+            "",
+        )
+        if "kabupaten" not in level_check:
+            connection.execute(text("ALTER TABLE regions DROP CONSTRAINT ck_regions_level"))
+            connection.execute(
+                text(
+                    "ALTER TABLE regions ADD CONSTRAINT ck_regions_level "
+                    "CHECK (level IN "
+                    "('provinsi', 'kabupaten', 'kota', 'kecamatan', 'desa'))"
+                )
+            )
+
+    if inspector.has_table("water_sources"):
+        columns = {
+            column["name"]: column for column in inspector.get_columns("water_sources")
+        }
+        for column_name in ("region_id", "lat", "lng"):
+            if not columns[column_name]["nullable"]:
+                connection.execute(
+                    text(
+                        f"ALTER TABLE water_sources "
+                        f"ALTER COLUMN {column_name} DROP NOT NULL"
+                    )
+                )
+
+    if inspector.has_table("test_results"):
+        columns = {
+            column["name"]: column for column in inspector.get_columns("test_results")
+        }
+        checks = inspect(connection).get_check_constraints("test_results")
+        verdict_check = next(
+            (check["sqltext"] for check in checks if check.get("name") == "ck_results_vonis"),
+            "",
+        )
+        if columns["sample_id"]["nullable"] is False:
+            connection.execute(
+                text("ALTER TABLE test_results ALTER COLUMN sample_id DROP NOT NULL")
+            )
+        if columns["vonis"]["nullable"] is False:
+            connection.execute(
+                text("ALTER TABLE test_results ALTER COLUMN vonis DROP NOT NULL")
+            )
+        if "IS NULL" not in verdict_check.upper():
+            connection.execute(
+                text("ALTER TABLE test_results DROP CONSTRAINT ck_results_vonis")
+            )
+            connection.execute(
+                text(
+                    "ALTER TABLE test_results ADD CONSTRAINT ck_results_vonis "
+                    "CHECK (vonis IS NULL OR vonis IN "
+                    "('BERSIH', 'WASPADA', 'TIDAK_LAYAK'))"
+                )
+            )
+
+
 def ensure_phase_d_schema():
     """Apply additive provenance columns and safe nullability/check migrations."""
     dialect = db.session.get_bind().dialect.name
-    if dialect not in {"sqlite", "mysql"}:
-        raise RuntimeError(f"Migrasi Fase D tidak mendukung database {dialect}.")
 
     if dialect == "sqlite":
         with db.engine.connect() as connection:
@@ -194,18 +253,21 @@ def ensure_phase_d_schema():
                     connection.rollback()
                 connection.exec_driver_sql("PRAGMA foreign_keys=ON")
                 connection.commit()
-    else:
+    elif dialect == "mysql":
         with db.engine.begin() as connection:
             _add_missing_columns(connection)
             _migrate_mysql_tables(connection)
+    elif dialect == "postgresql":
+        with db.engine.begin() as connection:
+            _add_missing_columns(connection)
+            _migrate_postgresql_tables(connection)
+    else:
+        raise RuntimeError(f"Migrasi Fase D tidak mendukung database {dialect}.")
 
 
 def ensure_admin_schema():
     """Create the additive diagnosis-configuration history table if needed."""
     from app.models import DiagnosisThresholdConfig
 
-    dialect = db.session.get_bind().dialect.name
-    if dialect not in {"sqlite", "mysql"}:
-        raise RuntimeError(f"Migrasi admin tidak mendukung database {dialect}.")
     with db.engine.begin() as connection:
         DiagnosisThresholdConfig.__table__.create(bind=connection, checkfirst=True)

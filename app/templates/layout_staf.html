@@ -11,13 +11,11 @@
       <a class="staff-link {% if request.path.startswith('/admin/sumber-air') %}is-active{% endif %}" href="{{ url_for('admin.sumber_air') }}"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span>Sumber air</a>
       <a class="staff-link {% if request.path.startswith('/admin/diagnosis') %}is-active{% endif %}" href="{{ url_for('admin.diagnosis') }}"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Parameter diagnosis</a>
       <a class="staff-link {% if request.path.startswith('/admin/jaringan') %}is-active{% endif %}" href="{{ url_for('admin.jaringan') }}"><span class="material-symbols-outlined" aria-hidden="true">hub</span>Jaringan</a>
-      <a class="staff-link {% if request.path.startswith('/admin/telemetri/perangkat') %}is-active{% endif %}" href="{{ url_for('iot.devices') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Perangkat IoT</a>
       <a class="staff-link {% if request.path == '/admin/notifikasi' %}is-active{% endif %}" href="{{ url_for('notifications.admin_log') }}"><span class="material-symbols-outlined" aria-hidden="true">notifications</span>Log notifikasi</a>
       {% else %}
       <a class="staff-link {% if request.path == '/petugas/dashboard' %}is-active{% endif %}" href="{{ url_for('pages.petugas_dashboard') }}"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Ringkasan</a>
       {% endif %}
       <a class="staff-link {% if request.path.endswith('/antrean') %}is-active{% endif %}" href="{{ url_for('petugas.antrean') }}"><span class="material-symbols-outlined" aria-hidden="true">low_priority</span>Antrean sampel</a>
-      <a class="staff-link {% if request.path.startswith('/petugas/telemetri') %}is-active{% endif %}" href="{{ url_for('iot.telemetry') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Telemetri</a>
       <a class="staff-link {% if request.path.startswith('/petugas/lacak-dampak') %}is-active{% endif %}" href="{{ url_for('petugas.lacak_dampak') }}"><span class="material-symbols-outlined" aria-hidden="true">route</span>Lacak dampak</a>
       <a class="staff-link {% if request.path.startswith('/petugas/riwayat-entri') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_entri') }}"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Riwayat entri</a>
       {% if current_user.role == "admin" %}

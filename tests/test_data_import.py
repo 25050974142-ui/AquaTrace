@@ -10,7 +10,7 @@ from scripts.import_data_nyata import (
     _parse_publication_csv,
     import_publication_results,
 )
-from seed import seed_database
+from tests.factories import seed_database
 
 
 @pytest.fixture

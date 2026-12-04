@@ -119,3 +119,40 @@ def logout():
     session.clear()
     flash("Anda telah keluar.", "info")
     return redirect(url_for("pages.landing"))
+
+
+@auth_bp.route("/profil", methods=["GET", "POST"])
+@login_required
+def profile():
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "update_name":
+            nama = request.form.get("nama", "").strip()
+            if not nama or len(nama) > 120:
+                flash("Nama wajib diisi (maksimal 120 karakter).", "error")
+            else:
+                g.user.nama = nama
+                db.session.commit()
+                flash("Nama profil berhasil diperbarui.", "success")
+            return redirect(url_for("auth.profile"))
+
+        if action == "change_password":
+            old_password = request.form.get("old_password", "")
+            new_password = request.form.get("new_password", "")
+            confirm_password = request.form.get("confirm_password", "")
+            if not check_password_hash(g.user.password_hash, old_password):
+                flash("Kata sandi lama tidak sesuai.", "error")
+            elif len(new_password) < 8:
+                flash("Kata sandi baru harus memiliki minimal 8 karakter.", "error")
+            elif new_password != confirm_password:
+                flash("Konfirmasi kata sandi baru tidak sesuai.", "error")
+            else:
+                g.user.password_hash = generate_password_hash(new_password)
+                db.session.commit()
+                flash("Kata sandi berhasil diperbarui.", "success")
+            return redirect(url_for("auth.profile"))
+
+        flash("Permintaan pengaturan profil tidak valid.", "error")
+        return redirect(url_for("auth.profile"))
+
+    return render_template("auth/profile.html")

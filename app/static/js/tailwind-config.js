@@ -22,7 +22,6 @@ window.tailwind.config = {
           "primary-soft": "#38c6d9",
           "fb-blue": "#1597bb",
           "selected-border": "#0b3b60",
-          "oculus-purple": "#38c6d9",
           success: "#16a37a",
           "success-soft": "#d1fae5",
           warning: "#e9a23b",
@@ -31,7 +30,6 @@ window.tailwind.config = {
           critical: "#dc5b62",
           "critical-strong": "#ad333b",
           "critical-soft": "#ffe4e6",
-          "telemetry-soft": "#ccfbf1"
         }
       },
       fontFamily: {
