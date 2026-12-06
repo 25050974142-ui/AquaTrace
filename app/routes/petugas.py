@@ -218,6 +218,7 @@ def lacak_dampak():
             impacted = trace_downstream(selected_source_id)
         except (ValueError, LookupError) as error:
             flash(str(error), "error")
+            selected_source_id = None
     return render_template(
         "petugas/lacak_dampak.html",
         sources=sources,

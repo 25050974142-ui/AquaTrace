@@ -232,6 +232,10 @@ menyediakan implementasi atau data proyek.
   (`https://brantasae.ub.ac.id/projects/360/detail`) belum dimasukkan ke CSV.
   Manusia perlu memeriksa ulang halaman sumber, satuan/metode, dan kecocokan
   lokasi sebelum impor; nilai kekeruhan tidak diberikan dan harus tetap NULL.
+- Rute pada fitur lacak dampak dan sumber bersih terdekat hanya mengikuti edge
+  berarah yang tercatat dan sumber terverifikasi. Tidak ditemukannya jalur berarti
+  jaringan aplikasi belum menghubungkan sumber-sumber tersebut; itu bukan bukti
+  bahwa tidak ada hubungan hidrologis di lapangan.
 - Migrasi menambah kolom provenance secara aditif. SQLite mematikan pemeriksaan
   FK pada koneksi migrasi sebelum transaksi, merekonstruksi tabel hanya untuk
   mengubah check constraint/nullability yang tidak dapat diubah langsung,

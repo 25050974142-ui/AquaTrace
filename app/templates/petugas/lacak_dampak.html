@@ -2,10 +2,19 @@
 {% block title %}Lacak dampak — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard"><p class="eyebrow">GRAPH · HULU KE HILIR</p><h1>Lacak dampak</h1>
+  {% if sources %}
   <form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="source_id">Sumber asal</label><select id="source_id" name="source_id">{% for source in sources %}<option value="{{ source.id }}" {% if source.id == selected_source_id %}selected{% endif %}>{{ source.nama }}</option>{% endfor %}</select><button class="button button-primary" type="submit">Lacak dampak</button></form>
-  {% if selected_source_id %}
-  {% set visual_key = "impact-graph-" ~ selected_source_id %}{% set visual_type = "graph" %}{% set visual_title = "Jaringan dan dampak hilir" %}{% set visual_caption = "Sumber yang terjangkau dan rutenya ditandai dari hasil API." %}{% set visual_api_url = url_for("api.graph_trace_visualization", source_id=selected_source_id) %}
-  {% include "partials/_visualisasi.html" %}
+  {% if selected_source_id is not none %}
+    {% if impacted %}
+    <p class="muted">{{ impacted|length }} sumber dapat ditelusuri di hilir melalui jaringan yang tercatat.</p>
+    {% else %}
+    <div class="empty-card"><h2>Belum ada jalur hilir</h2><p>Tidak ada edge berarah dari sumber ini ke sumber lain. Periksa atau lengkapi jaringan.</p></div>
+    {% endif %}
+    {% set visual_key = "impact-graph-" ~ selected_source_id %}{% set visual_type = "graph" %}{% set visual_title = "Jaringan dan dampak hilir" %}{% set visual_caption = "Sumber yang terjangkau dan rutenya ditandai dari hasil API." %}{% set visual_api_url = url_for("api.graph_trace_visualization", source_id=selected_source_id) %}
+    {% include "partials/_visualisasi.html" %}
+  {% endif %}
+  {% else %}
+  <div class="empty-card"><h2>Belum ada sumber terverifikasi</h2><p>Belum ada sumber yang dapat dipilih untuk menelusuri jaringan.</p></div>
   {% endif %}
 </section>
 {% endblock %}

@@ -3,11 +3,17 @@
 {% block content %}
 <section class="dashboard"><p class="eyebrow">ADMIN · GRAPH</p><h1>Jaringan aliran</h1>
   <p class="muted">Atribusi geometri sungai: © OpenStreetMap contributors · Open Database License (ODbL) 1.0.</p>
+  {% if sources|length >= 2 %}
   <div class="empty-card"><h2>Tambah edge berarah</h2><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Dari <select name="dari_source_id" required>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></label>
-    <label>Ke <select name="ke_source_id" required>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></label>
+    <label>Dari <select name="dari_source_id" required><option value="">Pilih sumber asal</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></label>
+    <label>Ke <select name="ke_source_id" required><option value="">Pilih sumber tujuan</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></label>
     <label>Jarak (km) <input name="jarak_km" type="number" step="any" min="0.000001" required></label>
     <button class="button button-core" type="submit">Tambah edge</button></form></div>
+  {% elif sources %}
+  <div class="empty-card"><h2>Belum cukup sumber terverifikasi</h2><p>Verifikasi setidaknya satu sumber lagi sebelum menghubungkan jaringan.</p></div>
+  {% else %}
+  <div class="empty-card"><h2>Belum ada sumber terverifikasi</h2><p>Verifikasi sumber air terlebih dahulu agar dapat menghubungkannya ke jaringan.</p></div>
+  {% endif %}
   {% set visual_key = "network-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Peta aliran sumber" %}{% set visual_caption = "Node dan edge dimuat dari API; gunakan kontrol zoom atau seret untuk menjelajah." %}{% set visual_api_url = url_for("api.graph_visualization") %}
   {% include "partials/_visualisasi.html" %}
   <h2>Edge · arah hulu ke hilir</h2>

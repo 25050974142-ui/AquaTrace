@@ -72,6 +72,10 @@
       <button class="button button-danger" type="submit">Hapus sumber</button>
     </form>
   </article>
-  {% else %}<p>Belum ada sumber air.</p>{% endfor %}
+  {% else %}
+    {% if request.args %}
+    <div class="empty-card"><h2>Tidak ada sumber yang cocok</h2><p>Ubah atau reset beberapa filter untuk melihat sumber lainnya.</p><a class="button button-secondary" href="{{ url_for('admin.sumber_air') }}">Reset filter</a></div>
+    {% else %}<p>Belum ada sumber air.</p>{% endif %}
+  {% endfor %}
 </section>
 {% endblock %}

@@ -2,10 +2,19 @@
 {% block title %}Sumber bersih terdekat — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard"><p class="eyebrow">WARGA · GRAPH</p><h1>Cari sumber bersih terdekat</h1>
+  {% if sources %}
   <form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="source_id">Sumber asal</label><select id="source_id" name="source_id">{% for source in sources %}<option value="{{ source.id }}" {% if source.id == selected_source_id %}selected{% endif %}>{{ source.nama }}</option>{% endfor %}</select><button class="button button-core" type="submit">Kalkulasi rute</button></form>
-  {% if selected_source_id %}
+  {% if selected_source_id is not none %}
+    {% if result %}
+    <div class="empty-card"><h2>{{ result.source.nama }}</h2><p>Sumber bersih terdekat yang dapat dicapai melalui jaringan berjarak {{ result.distance_km }} km.</p><p>Rute: {{ result.route_sources|map(attribute="nama")|join(" → ") }}</p></div>
+    {% else %}
+    <div class="empty-card"><h2>Tidak ditemukan jalur ke sumber bersih</h2><p>Belum ada sumber bersih yang dapat dicapai melalui edge berarah yang tercatat.</p></div>
+    {% endif %}
     {% set visual_key = "nearest-graph-" ~ selected_source_id %}{% set visual_type = "graph" %}{% set visual_title = "Rute sumber bersih terdekat" %}{% set visual_caption = "Node dan rute terdekat dihitung ulang oleh API." %}{% set visual_api_url = url_for("api.graph_nearest_visualization", source_id=selected_source_id) %}
     {% include "partials/_visualisasi.html" %}
+  {% endif %}
+  {% else %}
+  <div class="empty-card"><h2>Belum ada sumber terverifikasi</h2><p>Belum ada sumber yang dapat dipilih untuk mencari rute terdekat.</p></div>
   {% endif %}
 </section>
 {% endblock %}

@@ -177,6 +177,81 @@ def test_network_routes_enforce_admin_role_and_render_simple_pages(app):
     assert client.get("/petugas/lacak-dampak").status_code == 200
 
 
+def test_network_pages_explain_missing_paths_and_admin_can_connect_sources(app):
+    with app.app_context():
+        upstream = WaterSource(
+            nama="Sumber Terputus",
+            tipe="sungai",
+            status_terakhir="WASPADA",
+            status_sensor="belum_ada",
+            status_verifikasi="terverifikasi",
+            sumber_data="laporan",
+            is_simulated=True,
+        )
+        clean = WaterSource(
+            nama="Sumber Bersih Terpisah",
+            tipe="mata_air",
+            status_terakhir="BERSIH",
+            status_sensor="belum_ada",
+            status_verifikasi="terverifikasi",
+            sumber_data="laporan",
+            is_simulated=True,
+        )
+        db.session.add_all([upstream, clean])
+        db.session.commit()
+        upstream_id = upstream.id
+        clean_id = clean.id
+
+    warga = app.test_client()
+    assert _login(warga, "warga@example.test").status_code == 302
+    nearest = warga.post(
+        "/warga/terdekat",
+        data={"csrf_token": _csrf(warga), "source_id": upstream_id},
+    )
+    assert nearest.status_code == 200
+    assert "Tidak ditemukan jalur ke sumber bersih" in nearest.get_data(as_text=True)
+
+    staff = app.test_client()
+    assert _login(staff, "petugas@example.test").status_code == 302
+    impacts = staff.post(
+        "/petugas/lacak-dampak",
+        data={"csrf_token": _csrf(staff), "source_id": upstream_id},
+    )
+    assert impacts.status_code == 200
+    assert "Belum ada jalur hilir" in impacts.get_data(as_text=True)
+
+    admin = app.test_client()
+    assert _login(admin, "admin@example.test").status_code == 302
+    network_page = admin.get("/admin/jaringan").get_data(as_text=True)
+    assert "Pilih sumber asal" in network_page
+    created = admin.post(
+        "/admin/jaringan",
+        data={
+            "csrf_token": _csrf(admin),
+            "dari_source_id": upstream_id,
+            "ke_source_id": clean_id,
+            "jarak_km": "1.25",
+        },
+    )
+    assert created.status_code == 302
+    with app.app_context():
+        assert RiverEdge.query.filter_by(
+            dari_source_id=upstream_id, ke_source_id=clean_id
+        ).count() == 1
+
+    nearest = warga.post(
+        "/warga/terdekat",
+        data={"csrf_token": _csrf(warga), "source_id": upstream_id},
+    )
+    assert "Sumber Bersih Terpisah" in nearest.get_data(as_text=True)
+    assert "1.25 km" in nearest.get_data(as_text=True)
+    impacts = staff.post(
+        "/petugas/lacak-dampak",
+        data={"csrf_token": _csrf(staff), "source_id": upstream_id},
+    )
+    assert "1 sumber dapat ditelusuri di hilir" in impacts.get_data(as_text=True)
+
+
 def _csrf(client):
     response = client.get("/")
     return re.search(

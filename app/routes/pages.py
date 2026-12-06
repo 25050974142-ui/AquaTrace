@@ -159,6 +159,7 @@ def warga_terdekat():
             result = nearest_clean_source(selected_source_id)
         except (ValueError, LookupError) as error:
             flash(str(error), "error")
+            selected_source_id = None
         return render_template(
             "warga/terdekat.html",
             sources=sources,
