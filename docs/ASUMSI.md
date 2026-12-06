@@ -32,6 +32,11 @@ menyediakan implementasi atau data proyek.
 
 ## Fase 1–3
 
+- Laporan sumber baru dicek duplikatnya hanya di wilayah yang sama. Nama
+  dibandingkan setelah whitespace berulang diringkas dan `casefold()` diterapkan;
+  lokasi dibandingkan hanya bila kedua sumber memiliki koordinat, jenis sumber
+  sama, dan jarak Haversine manual tidak lebih dari 50 meter. Perhitungan
+  menggunakan radius bumi 6.371.000 meter.
 - Primary key dibuat integer auto-increment untuk kemudahan relasi, sementara
   tipe boolean dan timestamp dimodelkan secara portabel melalui SQLAlchemy.
 - SQLite in-memory/file digunakan untuk tes; SQLite foreign key diaktifkan per

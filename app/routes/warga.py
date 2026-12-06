@@ -7,6 +7,7 @@ from app.services.antrean import queue_position, submit_sample
 from app.services.jaringan import upstream_pollution_impacts
 from app.services.pencarian import region_filter_options, search_water_sources
 from app.services.riwayat import build_source_history
+from app.services.sumber import find_duplicate_source
 from app.services.uploads import remove_source_photo, store_source_photo
 
 warga_bp = Blueprint("warga", __name__, url_prefix="/warga")
@@ -34,6 +35,14 @@ def sumber_baru():
             return redirect(url_for("warga.sumber_baru"))
         if not (-90 <= lat <= 90 and -180 <= lng <= 180):
             flash("Koordinat berada di luar rentang yang valid.", "error")
+            return redirect(url_for("warga.sumber_baru"))
+        duplicate = find_duplicate_source(nama, tipe, region.id, lat, lng)
+        if duplicate is not None:
+            flash(
+                f"Sumber serupa sudah terdaftar: {duplicate.nama} "
+                f"(ID #{duplicate.id}).",
+                "error",
+            )
             return redirect(url_for("warga.sumber_baru"))
         try:
             foto_path = store_source_photo(request.files.get("foto"))
