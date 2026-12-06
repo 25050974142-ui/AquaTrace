@@ -12,6 +12,8 @@
     <article class="card citizen-record">
       <h2>{{ item.source.nama }}</h2>
       <p>{{ item.source.tipe|replace("_", " ")|title }}{% if item.source.region %} · {{ item.source.region.nama }}{% endif %}</p>
+      {% if item.source.status_verifikasi == "menunggu" %}{% set status = "menunggu_verifikasi" %}{% include "partials/_status_badge.html" %}
+      {% elif item.source.status_verifikasi == "ditolak" %}{% set status = "ditolak" %}{% include "partials/_status_badge.html" %}{% endif %}
       {% set status = item.latest_result.vonis if item.latest_result and item.latest_result.vonis else "belum_diuji" %}
       {% include "partials/_status_badge.html" %}
       {% if item.latest_result %}

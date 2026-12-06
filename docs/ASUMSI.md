@@ -37,6 +37,14 @@ menyediakan implementasi atau data proyek.
   lokasi dibandingkan hanya bila kedua sumber memiliki koordinat, jenis sumber
   sama, dan jarak Haversine manual tidak lebih dari 50 meter. Perhitungan
   menggunakan radius bumi 6.371.000 meter.
+- Sumber yang sudah ada saat migrasi dianggap terverifikasi agar visibilitas
+  lama tetap tersedia; sumber selain laporan warga juga memakai default
+  terverifikasi. Sumber yang dilaporkan warga berstatus menunggu dan sampelnya
+  tetap langsung masuk antrean. Sumber berstatus menunggu/ditolak tidak tampil
+  kepada publik; pemilik dan Admin dapat melihatnya, sedangkan Petugas melihat
+  sumber yang terkait pekerjaan operasional. Pencarian publik, graf, dampak,
+  sumber terdekat, analitik publik, serta hitungan sumber/wilayah hanya memakai
+  sumber terverifikasi.
 - Primary key dibuat integer auto-increment untuk kemudahan relasi, sementara
   tipe boolean dan timestamp dimodelkan secara portabel melalui SQLAlchemy.
 - SQLite in-memory/file digunakan untuk tes; SQLite foreign key diaktifkan per

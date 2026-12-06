@@ -17,6 +17,17 @@
       {% endfor %}
     </select>
   </label>
+  {% if source_verification_statuses %}
+  <label>
+    <span>Status verifikasi</span>
+    <select name="status_verifikasi">
+      <option value="">Semua status verifikasi</option>
+      {% for value, label in source_verification_statuses %}
+      <option value="{{ value }}" {% if filters.get('status_verifikasi', '') == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% endif %}
   {% if public_mode %}
   <div class="public-filter-actions" role="group" aria-label="Aksi filter">
     <button class="button button-secondary public-filter-toggle" type="button" data-filter-toggle aria-expanded="false" aria-controls="public-filter-advanced">

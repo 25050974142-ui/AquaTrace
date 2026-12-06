@@ -50,6 +50,11 @@ REGION_CHILDREN = {
 }
 SOURCE_TYPES = {"sumur", "sungai", "pdam", "mata_air"}
 SOURCE_STATUSES = {"belum_diuji", "BERSIH", "WASPADA", "TIDAK_LAYAK"}
+SOURCE_VERIFICATION_STATUSES = {
+    "menunggu": "Menunggu verifikasi",
+    "terverifikasi": "Terverifikasi",
+    "ditolak": "Ditolak",
+}
 
 
 @admin_bp.get("/pengguna")
@@ -231,6 +236,7 @@ def _source_page():
         regions=region_filter_options(),
         source_types=sorted(SOURCE_TYPES),
         source_statuses=sorted(SOURCE_STATUSES),
+        source_verification_statuses=SOURCE_VERIFICATION_STATUSES.items(),
         search_filters=request.args,
         export_args=request.args.to_dict(flat=True),
     )
@@ -302,6 +308,27 @@ def hapus_sumber_air(source_id):
     db.session.delete(source)
     db.session.commit()
     flash(f"Sumber {nama} berhasil dihapus.", "success")
+    return redirect(url_for("admin.sumber_air"))
+
+
+@admin_bp.post("/sumber-air/<int:source_id>/verifikasi")
+@role_required("admin")
+def verifikasi_sumber_air(source_id):
+    source = db.session.get(WaterSource, source_id)
+    if source is None:
+        abort(404)
+    actions = {
+        "verifikasi": "terverifikasi",
+        "tolak": "ditolak",
+    }
+    status = actions.get(request.form.get("aksi", ""))
+    if status is None:
+        flash("Aksi verifikasi sumber tidak valid.", "error")
+        return redirect(url_for("admin.sumber_air"))
+    source.status_verifikasi = status
+    db.session.commit()
+    label = SOURCE_VERIFICATION_STATUSES[status]
+    flash(f"Sumber {source.nama} kini berstatus {label.lower()}.", "success")
     return redirect(url_for("admin.sumber_air"))
 
 

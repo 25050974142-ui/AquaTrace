@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date
 import math
 
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import aliased
 
 from app import db
@@ -19,6 +19,7 @@ QUALITY_STATUSES = {
     "belum_ada": "BELUM_DIUJI",
     "belum_diklasifikasikan": "BELUM_DIUJI",
 }
+VERIFICATION_STATUSES = {"menunggu", "terverifikasi", "ditolak"}
 MEASUREMENT_RANGES = {
     "ph": (0.0, 14.0),
     "tds": (0.0, 5000.0),
@@ -57,7 +58,7 @@ def _parse_date(filters, name):
         raise ValueError(f"Filter {name} harus berupa tanggal YYYY-MM-DD.") from error
 
 
-def search_water_sources(filters=None):
+def search_water_sources(filters=None, *, verified_only=False, owner_id=None):
     """Search sources by combined server-side filters and their latest test."""
     filters = filters or {}
     keyword = str(filters.get("q", "") or "").strip()
@@ -77,6 +78,11 @@ def search_water_sources(filters=None):
     source_type = str(filters.get("tipe", "") or "").strip()
     if source_type and source_type not in SOURCE_TYPES:
         raise ValueError("Filter jenis sumber tidak valid.")
+    raw_verification_status = str(
+        filters.get("status_verifikasi", "") or ""
+    ).strip()
+    if raw_verification_status and raw_verification_status not in VERIFICATION_STATUSES:
+        raise ValueError("Filter status verifikasi tidak valid.")
     raw_status = str(filters.get("status", "") or "").strip()
     if raw_status and raw_status not in QUALITY_STATUSES:
         raise ValueError("Filter status kualitas tidak valid.")
@@ -129,6 +135,15 @@ def search_water_sources(filters=None):
         )
         .outerjoin(latest_result, latest_result.id == ranked_results.c.result_id)
     )
+    if verified_only:
+        visibility = [WaterSource.status_verifikasi == "terverifikasi"]
+        if owner_id is not None:
+            visibility.append(WaterSource.dibuat_oleh == owner_id)
+        query = query.filter(or_(*visibility))
+    elif raw_verification_status:
+        query = query.filter(
+            WaterSource.status_verifikasi == raw_verification_status
+        )
     if keyword:
         escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         query = query.filter(WaterSource.nama.ilike(f"%{escaped}%", escape="\\"))

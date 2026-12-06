@@ -238,7 +238,11 @@ def diagnosis_stack_visualization(sample_id):
 @role_required("warga", "petugas_lab", "admin")
 def linked_list_visualization(source_id):
     source = db.session.get(WaterSource, source_id)
-    if source is None:
+    if source is None or (
+        g.user.role == "warga"
+        and source.status_verifikasi != "terverifikasi"
+        and source.dibuat_oleh != g.user.id
+    ):
         abort(404)
     history = build_source_history(source_id)
     entries = history.traverse()
@@ -359,10 +363,24 @@ def region_tree_visualization():
 
 
 def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
-    sources = WaterSource.query.order_by(WaterSource.id).all()
-    edges = RiverEdge.query.order_by(RiverEdge.id).all()
+    sources = (
+        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.id)
+        .all()
+    )
+    source_ids = [source.id for source in sources]
+    edges = (
+        RiverEdge.query.filter(
+            RiverEdge.dari_source_id.in_(source_ids),
+            RiverEdge.ke_source_id.in_(source_ids),
+        )
+        .order_by(RiverEdge.id)
+        .all()
+    )
     latest_results = {}
-    for test_result in TestResult.query.order_by(
+    for test_result in TestResult.query.join(WaterSource).filter(
+        WaterSource.status_verifikasi == "terverifikasi"
+    ).order_by(
         TestResult.created_at.desc(), TestResult.id.desc()
     ).all():
         latest_results.setdefault(test_result.source_id, test_result)
@@ -589,7 +607,7 @@ def public_graph_visualization():
 @api_bp.get("/public/pollution-impact/<int:source_id>")
 def public_pollution_impact(source_id):
     source = db.session.get(WaterSource, source_id)
-    if source is None:
+    if source is None or source.status_verifikasi != "terverifikasi":
         abort(404)
     impacts = upstream_pollution_impacts().get(source_id, [])
     data = {

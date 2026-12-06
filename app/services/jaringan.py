@@ -10,9 +10,22 @@ from app.models import RiverEdge, WaterSource
 def build_source_graph():
     """Build the directed weighted graph from persisted sources and edges."""
     graph = Graph()
-    for source_id, in db.session.query(WaterSource.id).order_by(WaterSource.id):
+    verified_source_ids = [
+        source_id
+        for (source_id,) in db.session.query(WaterSource.id)
+        .filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.id)
+    ]
+    for source_id in verified_source_ids:
         graph.add_node(source_id)
-    for edge in RiverEdge.query.order_by(RiverEdge.id).all():
+    for edge in (
+        RiverEdge.query.filter(
+            RiverEdge.dari_source_id.in_(verified_source_ids),
+            RiverEdge.ke_source_id.in_(verified_source_ids),
+        )
+        .order_by(RiverEdge.id)
+        .all()
+    ):
         graph.add_edge(edge.dari_source_id, edge.ke_source_id, edge.jarak_km)
     return graph
 
@@ -29,7 +42,9 @@ def _route_to(target, previous):
 
 def trace_downstream(source_id):
     """Return all reachable downstream sources ordered by shortest km distance."""
-    source = db.session.get(WaterSource, source_id)
+    source = WaterSource.query.filter_by(
+        id=source_id, status_verifikasi="terverifikasi"
+    ).first()
     if source is None:
         raise LookupError("Sumber air tidak ditemukan.")
     graph = build_source_graph()
@@ -53,7 +68,11 @@ def trace_downstream(source_id):
 
 def upstream_pollution_impacts():
     """Map each downstream source to upstream warning/unsafe sources reaching it."""
-    sources = WaterSource.query.order_by(WaterSource.id).all()
+    sources = (
+        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.id)
+        .all()
+    )
     sources_by_id = {source.id: source for source in sources}
     graph = build_source_graph()
     impacts = {}
@@ -82,7 +101,9 @@ def upstream_pollution_impacts():
 
 def nearest_clean_source(source_id):
     """Find the reachable lab-clean source with minimum Dijkstra distance."""
-    source = db.session.get(WaterSource, source_id)
+    source = WaterSource.query.filter_by(
+        id=source_id, status_verifikasi="terverifikasi"
+    ).first()
     if source is None:
         raise LookupError("Sumber air tidak ditemukan.")
     graph = build_source_graph()
@@ -116,9 +137,15 @@ def add_river_edge(source_id, target_id, distance_km):
         raise ValueError("Jarak harus berupa angka positif.")
     if source_id == target_id:
         raise ValueError("Edge ke diri sendiri tidak diizinkan.")
-    if db.session.get(WaterSource, source_id) is None:
+    source = WaterSource.query.filter_by(
+        id=source_id, status_verifikasi="terverifikasi"
+    ).first()
+    if source is None:
         raise ValueError("Sumber asal tidak ditemukan.")
-    if db.session.get(WaterSource, target_id) is None:
+    target = WaterSource.query.filter_by(
+        id=target_id, status_verifikasi="terverifikasi"
+    ).first()
+    if target is None:
         raise ValueError("Sumber tujuan tidak ditemukan.")
     if RiverEdge.query.filter_by(
         dari_source_id=source_id, ke_source_id=target_id
@@ -150,6 +177,18 @@ def remove_river_edge(edge_id):
 
 def network_snapshot():
     """Return database-backed node and edge rows for simple graph pages."""
-    sources = WaterSource.query.order_by(WaterSource.id).all()
-    edges = RiverEdge.query.order_by(RiverEdge.id).all()
+    sources = (
+        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.id)
+        .all()
+    )
+    source_ids = [source.id for source in sources]
+    edges = (
+        RiverEdge.query.filter(
+            RiverEdge.dari_source_id.in_(source_ids),
+            RiverEdge.ke_source_id.in_(source_ids),
+        )
+        .order_by(RiverEdge.id)
+        .all()
+    )
     return sources, edges

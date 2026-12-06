@@ -20,7 +20,11 @@ def region_subtree_ids(region_id):
 def build_region_tree():
     """Build a hierarchy tree with recursive contaminated-source totals."""
     regions = Region.query.order_by(Region.id).all()
-    sources = WaterSource.query.order_by(WaterSource.id).all()
+    sources = (
+        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.id)
+        .all()
+    )
     latest_results = {}
     for result in TestResult.query.order_by(
         TestResult.created_at.desc(), TestResult.id.desc()

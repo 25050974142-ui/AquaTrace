@@ -146,6 +146,8 @@ def test_second_duplicate_source_post_does_not_create_source_or_sample(app):
         existing_name = existing.nama
         source_count = WaterSource.query.count()
         sample_count = Sample.query.count()
+        assert existing.status_verifikasi == "menunggu"
+        assert Sample.query.one().status == "menunggu"
 
     second = client.post(
         "/warga/sumber/baru",

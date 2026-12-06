@@ -12,16 +12,32 @@ from app.services.wilayah import region_dashboard_data
 pages_bp = Blueprint("pages", __name__)
 
 
-def _workspace_metrics():
+def _workspace_metrics(public_only=False):
+    source_query = WaterSource.query.filter_by(
+        status_verifikasi="terverifikasi"
+    )
+    sample_query = Sample.query
+    if public_only:
+        sample_query = sample_query.join(WaterSource).filter(
+            WaterSource.status_verifikasi == "terverifikasi"
+        )
     return {
-        "sources": WaterSource.query.count(),
-        "samples": Sample.query.filter_by(asal="warga").count(),
-        "waiting": Sample.query.filter_by(status="menunggu", asal="warga").count(),
-        "priority_waiting": Sample.query.filter_by(
-            status="menunggu", prioritas=True, asal="warga"
+        "sources": source_query.count(),
+        "samples": sample_query.filter(Sample.asal == "warga").count(),
+        "waiting": sample_query.filter(
+            Sample.status == "menunggu", Sample.asal == "warga"
         ).count(),
-        "processing": Sample.query.filter_by(status="diproses", asal="warga").count(),
-        "completed": Sample.query.filter_by(status="selesai", asal="warga").count(),
+        "priority_waiting": sample_query.filter(
+            Sample.status == "menunggu",
+            Sample.prioritas.is_(True),
+            Sample.asal == "warga",
+        ).count(),
+        "processing": sample_query.filter(
+            Sample.status == "diproses", Sample.asal == "warga"
+        ).count(),
+        "completed": sample_query.filter(
+            Sample.status == "selesai", Sample.asal == "warga"
+        ).count(),
     }
 
 
@@ -43,20 +59,28 @@ def _workspace_overview():
 
 @pages_bp.get("/")
 def landing():
-    return render_template("landing.html", metrics=_workspace_metrics())
+    return render_template(
+        "landing.html", metrics=_workspace_metrics(public_only=True)
+    )
 
 
 @pages_bp.get("/publik")
 def publik():
-    all_sources = WaterSource.query.order_by(WaterSource.nama).all()
+    all_sources = (
+        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.nama)
+        .all()
+    )
     try:
-        search_results = search_water_sources(request.args)
+        search_results = search_water_sources(request.args, verified_only=True)
     except ValueError as error:
         flash(str(error), "error")
         search_results = []
     sources = [result.source for result in search_results]
     latest_results = {}
-    for result in TestResult.query.order_by(
+    for result in TestResult.query.join(WaterSource).filter(
+        WaterSource.status_verifikasi == "terverifikasi"
+    ).order_by(
         TestResult.created_at.desc(), TestResult.id.desc()
     ).all():
         latest_results.setdefault(result.source_id, result)
@@ -122,7 +146,11 @@ def admin_dashboard():
 @pages_bp.route("/warga/terdekat", methods=["GET", "POST"])
 @role_required("warga")
 def warga_terdekat():
-    sources = WaterSource.query.order_by(WaterSource.nama).all()
+    sources = (
+        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        .order_by(WaterSource.nama)
+        .all()
+    )
     result = None
     selected_source_id = None
     if request.method == "POST":

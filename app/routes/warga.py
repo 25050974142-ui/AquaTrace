@@ -55,6 +55,7 @@ def sumber_baru():
             region_id=region.id,
             lat=lat,
             lng=lng,
+            status_verifikasi="menunggu",
             foto_path=foto_path,
             dibuat_oleh=g.user.id,
         )
@@ -109,7 +110,9 @@ def dashboard():
 @role_required("warga")
 def cari_sumber():
     try:
-        results = search_water_sources(request.args)
+        results = search_water_sources(
+            request.args, verified_only=True, owner_id=g.user.id
+        )
     except ValueError as error:
         flash(str(error), "error")
         results = []
@@ -165,7 +168,10 @@ def sampel_detail(sample_id):
 @role_required("warga")
 def riwayat_sumber(source_id):
     source = db.session.get(WaterSource, source_id)
-    if source is None:
+    if source is None or (
+        source.status_verifikasi != "terverifikasi"
+        and source.dibuat_oleh != g.user.id
+    ):
         abort(404)
     return render_template(
         "warga/riwayat.html",

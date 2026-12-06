@@ -66,6 +66,10 @@ class WaterSource(db.Model):
             name="ck_water_sources_status_lab",
         ),
         CheckConstraint(
+            "status_verifikasi IN ('menunggu', 'terverifikasi', 'ditolak')",
+            name="ck_water_sources_status_verifikasi",
+        ),
+        CheckConstraint(
             "status_sensor IN "
             "('belum_ada', 'BERSIH', 'WASPADA', 'TIDAK_LAYAK')",
             name="ck_water_sources_status_sensor",
@@ -87,6 +91,12 @@ class WaterSource(db.Model):
     )
     lat = db.Column(db.Float, nullable=True)
     lng = db.Column(db.Float, nullable=True)
+    status_verifikasi = db.Column(
+        db.String(20),
+        nullable=False,
+        default="terverifikasi",
+        server_default="terverifikasi",
+    )
     status_terakhir = db.Column(db.String(20), nullable=False, default="belum_diuji")
     status_sensor = db.Column(db.String(20), nullable=False, default="belum_ada")
     sumber_data = db.Column(

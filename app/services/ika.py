@@ -77,6 +77,7 @@ def build_ika_analytics(
         .join(WaterSource, WaterSource.id == TestResult.source_id)
         .outerjoin(Region, Region.id == WaterSource.region_id)
         .filter(
+            WaterSource.status_verifikasi == "terverifikasi",
             TestResult.created_at >= datetime.combine(start_date, datetime.min.time()),
             TestResult.created_at
             < datetime.combine(end_date + timedelta(days=1), datetime.min.time()),

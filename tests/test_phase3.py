@@ -92,7 +92,7 @@ def test_source_report_accepts_safe_photo_and_rejects_unsupported_extension(app)
             "tipe": "sumur",
             "region_id": str(region_id),
             "lat": "-7.25",
-            "lng": "112.75",
+            "lng": "112.751",
             "foto": (BytesIO(b"<svg></svg>"), "malware.svg", "image/svg+xml"),
         },
     )
@@ -108,7 +108,7 @@ def test_source_report_accepts_safe_photo_and_rejects_unsupported_extension(app)
             "tipe": "sumur",
             "region_id": str(region_id),
             "lat": "-7.25",
-            "lng": "112.75",
+            "lng": "112.752",
             "foto": (BytesIO(b"<svg></svg>"), "gambar.jpg", "image/jpeg"),
         },
     )

@@ -30,6 +30,8 @@
         <div class="record-heading"><span class="record-icon material-symbols-outlined" aria-hidden="true">water_drop</span><h3>{{ source.nama }}</h3></div>
         <p class="muted">{{ source.tipe|replace("_", " ")|capitalize }}</p>
         {% set provenance_source = source.sumber_data|upper %}{% set provenance_simulated = source.is_simulated %}{% include "partials/_provenance_badge.html" %}
+        {% if source.status_verifikasi == "menunggu" %}{% set status = "menunggu_verifikasi" %}{% include "partials/_status_badge.html" %}
+        {% elif source.status_verifikasi == "ditolak" %}{% set status = "ditolak" %}{% include "partials/_status_badge.html" %}{% endif %}
         {% set status = source.status_terakhir %}{% include "partials/_status_badge.html" %}
         <a class="text-link" href="{{ url_for('warga.riwayat_sumber', source_id=source.id) }}">Detail dan riwayat <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
       </article>
