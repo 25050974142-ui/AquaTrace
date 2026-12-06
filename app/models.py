@@ -161,7 +161,8 @@ class TestResult(db.Model):
     __table_args__ = (
         CheckConstraint("ph >= 0 AND ph <= 14", name="ck_results_ph"),
         CheckConstraint(
-            "kekeruhan_ntu >= 0 AND kekeruhan_ntu <= 1000",
+            "kekeruhan_ntu IS NULL OR "
+            "(kekeruhan_ntu >= 0 AND kekeruhan_ntu <= 1000)",
             name="ck_results_turbidity",
         ),
         CheckConstraint("tds_mgl >= 0 AND tds_mgl <= 5000", name="ck_results_tds"),
@@ -191,7 +192,7 @@ class TestResult(db.Model):
         db.Integer, db.ForeignKey("water_sources.id", ondelete="RESTRICT"), nullable=False
     )
     ph = db.Column(db.Float, nullable=False)
-    kekeruhan_ntu = db.Column(db.Float, nullable=False)
+    kekeruhan_ntu = db.Column(db.Float, nullable=True)
     tds_mgl = db.Column(db.Float, nullable=False)
     sisa_klorin_mgl = db.Column(db.Float, nullable=True)
     vonis = db.Column(db.String(20), nullable=True)

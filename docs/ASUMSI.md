@@ -220,6 +220,18 @@ menyediakan implementasi atau data proyek.
   buatan.
   Tidak ada hasil publikasi yang dibuat. `hasil_uji.csv` hanya berisi header;
   impor publikasi menyimpan vonis `NULL` dan tidak menjalankan ambang contoh.
+- Data TDS dari sumber yang melaporkan ppm diperlakukan sebagai mg/L dengan
+  asumsi ppm ~ mg/L untuk larutan air encer; ini konversi kerja, bukan klaim
+  bahwa semua publikasi menggunakan satuan atau metode yang sama.
+- Kekeruhan dapat tidak dicantumkan publikasi; pada hasil publikasi nilainya
+  disimpan sebagai `NULL`, tidak diberi vonis, dan hasil tanpa kekeruhan tidak
+  dihitung dalam ringkasan IKA. Baris lama yang mengklaim hasil Kali Surabaya
+  2026 tanpa referensi publikasi terverifikasi dihapus dari CSV.
+- Kandidat publikasi Kali Surabaya di Jl. Jambangan Kebonsari (12 Maret 2023,
+  pH 7,2, TDS 294) dengan referensi proyek Brantasae Universitas Brawijaya
+  (`https://brantasae.ub.ac.id/projects/360/detail`) belum dimasukkan ke CSV.
+  Manusia perlu memeriksa ulang halaman sumber, satuan/metode, dan kecocokan
+  lokasi sebelum impor; nilai kekeruhan tidak diberikan dan harus tetap NULL.
 - Migrasi menambah kolom provenance secara aditif. SQLite mematikan pemeriksaan
   FK pada koneksi migrasi sebelum transaksi, merekonstruksi tabel hanya untuk
   mengubah check constraint/nullability yang tidak dapat diubah langsung,

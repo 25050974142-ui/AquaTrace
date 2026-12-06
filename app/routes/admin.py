@@ -370,7 +370,7 @@ def _export_rows():
         result = item.latest_result
         ika = (
             calculate_ika(result.ph, result.tds_mgl, result.kekeruhan_ntu)
-            if result
+            if result and result.kekeruhan_ntu is not None
             else None
         )
         rows.append(

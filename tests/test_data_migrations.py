@@ -110,6 +110,7 @@ def test_legacy_sqlite_schema_migrates_without_losing_rows_or_foreign_keys(tmp_p
         assert source_columns["lng"]["nullable"] is True
         assert result_columns["sample_id"]["nullable"] is True
         assert result_columns["vonis"]["nullable"] is True
+        assert result_columns["kekeruhan_ntu"]["nullable"] is True
         edge_columns = {
             column["name"] for column in inspector.get_columns("river_edges")
         }
@@ -144,7 +145,7 @@ def test_legacy_sqlite_schema_migrates_without_losing_rows_or_foreign_keys(tmp_p
                 "INSERT INTO test_results "
                 "(id, sample_id, source_id, ph, kekeruhan_ntu, tds_mgl, vonis, "
                 "jejak_keputusan, sumber_data, referensi, tanggal_pengambilan, created_at) "
-                "VALUES (2, NULL, 2, 7.0, 1.0, 100.0, NULL, 'publikasi', "
+                "VALUES (2, NULL, 2, 7.0, NULL, 100.0, NULL, 'publikasi', "
                 "'publikasi', 'referensi', '2024-01-01', :created)"
             ),
             {"created": "2025-01-01 00:00:00"},
@@ -152,3 +153,4 @@ def test_legacy_sqlite_schema_migrates_without_losing_rows_or_foreign_keys(tmp_p
         db.session.commit()
         assert db.session.get(WaterSource, 2).lat is None
         assert db.session.get(TestResult, 2).vonis is None
+        assert db.session.get(TestResult, 2).kekeruhan_ntu is None

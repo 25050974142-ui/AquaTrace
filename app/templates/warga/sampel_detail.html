@@ -9,7 +9,7 @@
   <article class="card">
     <h2>Hasil uji · {{ result.created_at.strftime("%d %b %Y, %H:%M") }}</h2>
     {% if result.sumber_data != "publikasi" %}{% include "partials/_threshold_notice.html" %}{% endif %}
-    <p>pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L · Kekeruhan {{ result.kekeruhan_ntu }} NTU · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
+    <p>pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L · Kekeruhan {{ result.kekeruhan_ntu if result.kekeruhan_ntu is not none else "—" }} NTU · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
     <p>Diagnosis: {{ result.vonis or "Belum diklasifikasikan" }} · {{ result.jejak_keputusan }}</p>
     <a class="button button-core" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>
   </article>

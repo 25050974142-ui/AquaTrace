@@ -63,6 +63,15 @@ def test_flask_db_upgrade_builds_clean_database_schema(tmp_path):
             )
         }
         assert "sisa_klorin_mgl" in result_columns
+        result_info = {
+            row[1]: row
+            for row in connection.execute("PRAGMA table_info(test_results)")
+        }
+        assert result_info["kekeruhan_ntu"][3] == 0
+        result_table = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'test_results'"
+        ).fetchone()[0]
+        assert "kekeruhan_ntu IS NULL" in result_table
         assert {
             "sisa_klorin_min_mgl",
             "sisa_klorin_max_mgl",
@@ -144,3 +153,118 @@ def test_source_verification_migration_defaults_existing_rows_and_downgrades(
             for row in connection.execute("PRAGMA table_info(water_sources)")
         }
         assert "status_verifikasi" not in columns
+
+
+def test_optional_turbidity_migration_upgrades_and_downgrades(tmp_path):
+    database_path = tmp_path / "alembic-optional-turbidity.db"
+    repository_root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = f"sqlite:///{database_path.as_posix()}"
+
+    def run_migration(*arguments):
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "flask",
+                "--app",
+                "run.py",
+                "db",
+                *arguments,
+            ],
+            cwd=repository_root,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+
+    run_migration("upgrade", "b7e5d6c3a901")
+    run_migration("upgrade")
+    with sqlite3.connect(database_path) as connection:
+        column = next(
+            row
+            for row in connection.execute("PRAGMA table_info(test_results)")
+            if row[1] == "kekeruhan_ntu"
+        )
+        table_sql = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'test_results'"
+        ).fetchone()[0]
+        assert column[3] == 0
+        assert "kekeruhan_ntu IS NULL" in table_sql
+
+    run_migration("downgrade", "b7e5d6c3a901")
+    with sqlite3.connect(database_path) as connection:
+        column = next(
+            row
+            for row in connection.execute("PRAGMA table_info(test_results)")
+            if row[1] == "kekeruhan_ntu"
+        )
+        assert column[3] == 1
+
+
+def test_optional_turbidity_migration_refuses_data_loss_on_downgrade(tmp_path):
+    database_path = tmp_path / "alembic-optional-turbidity-null.db"
+    repository_root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = f"sqlite:///{database_path.as_posix()}"
+
+    def run_migration(*arguments, check=True):
+        return subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "flask",
+                "--app",
+                "run.py",
+                "db",
+                *arguments,
+            ],
+            cwd=repository_root,
+            env=environment,
+            check=check,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+
+    run_migration("upgrade", "b7e5d6c3a901")
+    run_migration("upgrade")
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO water_sources (
+                nama, tipe, status_terakhir, status_sensor, sumber_data,
+                is_simulated, status_verifikasi, created_at
+            ) VALUES (
+                'Sumber publikasi', 'sungai', 'belum_diuji', 'belum_ada',
+                'publikasi', 0, 'terverifikasi', '2026-01-01 00:00:00'
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO test_results (
+                source_id, ph, kekeruhan_ntu, tds_mgl, vonis, jejak_keputusan,
+                sumber_data, referensi, tanggal_pengambilan, created_at
+            ) VALUES (
+                1, 7.2, NULL, 294, NULL, 'Hasil publikasi tanpa klasifikasi',
+                'publikasi', 'referensi', '2023-03-12', '2026-01-01 00:00:00'
+            )
+            """
+        )
+        connection.commit()
+
+    downgrade = run_migration(
+        "downgrade", "b7e5d6c3a901", check=False
+    )
+    assert downgrade.returncode != 0
+    assert "Downgrade dibatalkan" in downgrade.stdout + downgrade.stderr
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute(
+            "SELECT COUNT(*) FROM test_results WHERE kekeruhan_ntu IS NULL"
+        ).fetchone()[0] == 1
+        assert connection.execute(
+            "SELECT version_num FROM alembic_version"
+        ).fetchone()[0] == "4f2c8a9b1d73"

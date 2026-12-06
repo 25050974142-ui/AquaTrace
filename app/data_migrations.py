@@ -110,7 +110,13 @@ def _migrate_sqlite_tables(connection):
         if (
             columns["sample_id"]["nullable"] is False
             or columns["vonis"]["nullable"] is False
+            or columns["kekeruhan_ntu"]["nullable"] is False
             or "IS NULL" not in verdict_check.upper()
+            or not any(
+                check.get("name") == "ck_results_turbidity"
+                and "IS NULL" in check.get("sqltext", "").upper()
+                for check in checks
+            )
         ):
             _rebuild_sqlite_table(connection, TestResult, "test_results")
 
@@ -162,9 +168,31 @@ def _migrate_mysql_tables(connection):
         connection.execute(
             text(
                 "ALTER TABLE test_results "
-                "MODIFY sample_id INTEGER NULL, MODIFY vonis VARCHAR(20) NULL"
+                "MODIFY sample_id INTEGER NULL, MODIFY vonis VARCHAR(20) NULL, "
+                "MODIFY kekeruhan_ntu FLOAT NULL"
             )
         )
+        checks = inspect(connection).get_check_constraints("test_results")
+        turbidity_check = next(
+            (
+                check.get("sqltext", "")
+                for check in checks
+                if check.get("name") == "ck_results_turbidity"
+            ),
+            "",
+        )
+        if "IS NULL" not in turbidity_check.upper():
+            if turbidity_check:
+                connection.execute(
+                    text("ALTER TABLE test_results DROP CHECK ck_results_turbidity")
+                )
+            connection.execute(
+                text(
+                    "ALTER TABLE test_results ADD CONSTRAINT ck_results_turbidity "
+                    "CHECK (kekeruhan_ntu IS NULL OR "
+                    "(kekeruhan_ntu >= 0 AND kekeruhan_ntu <= 1000))"
+                )
+            )
 
 
 def _migrate_postgresql_tables(connection):
@@ -215,6 +243,13 @@ def _migrate_postgresql_tables(connection):
             connection.execute(
                 text("ALTER TABLE test_results ALTER COLUMN vonis DROP NOT NULL")
             )
+        if columns["kekeruhan_ntu"]["nullable"] is False:
+            connection.execute(
+                text(
+                    "ALTER TABLE test_results "
+                    "ALTER COLUMN kekeruhan_ntu DROP NOT NULL"
+                )
+            )
         if "IS NULL" not in verdict_check.upper():
             connection.execute(
                 text("ALTER TABLE test_results DROP CONSTRAINT ck_results_vonis")
@@ -224,6 +259,29 @@ def _migrate_postgresql_tables(connection):
                     "ALTER TABLE test_results ADD CONSTRAINT ck_results_vonis "
                     "CHECK (vonis IS NULL OR vonis IN "
                     "('BERSIH', 'WASPADA', 'TIDAK_LAYAK'))"
+                )
+            )
+        turbidity_check = next(
+            (
+                check["sqltext"]
+                for check in checks
+                if check.get("name") == "ck_results_turbidity"
+            ),
+            "",
+        )
+        if "IS NULL" not in turbidity_check.upper():
+            if turbidity_check:
+                connection.execute(
+                    text(
+                        "ALTER TABLE test_results "
+                        "DROP CONSTRAINT ck_results_turbidity"
+                    )
+                )
+            connection.execute(
+                text(
+                    "ALTER TABLE test_results ADD CONSTRAINT ck_results_turbidity "
+                    "CHECK (kekeruhan_ntu IS NULL OR "
+                    "(kekeruhan_ntu >= 0 AND kekeruhan_ntu <= 1000))"
                 )
             )
 

@@ -550,29 +550,47 @@ def _parse_publication_csv(path):
         rows = []
         seen = set()
         for line_number, row in enumerate(reader, start=2):
-            try:
-                point = row["titik"].strip()
-                measured_on = date.fromisoformat(row["tanggal"].strip())
-                measurements = {
-                    "ph": float(row["ph"]),
-                    "kekeruhan_ntu": float(row["kekeruhan_ntu"]),
-                    "tds_mgl": float(row["tds_mgl"]),
-                }
-                source_name = row["sumber"].strip()
-                reference = row["referensi"].strip()
-            except (AttributeError, TypeError, ValueError) as error:
-                raise ValueError(f"Baris {line_number}: format kolom tidak valid.") from error
-            limits = {"ph": (0, 14), "kekeruhan_ntu": (0, 1000), "tds_mgl": (0, 5000)}
+            point = (row.get("titik") or "").strip()
+            date_text = (row.get("tanggal") or "").strip()
+            source_name = (row.get("sumber") or "").strip()
+            reference = (row.get("referensi") or "").strip()
             if not point or not source_name or not reference:
                 raise ValueError(
                     f"Baris {line_number}: titik, sumber, dan referensi wajib diisi."
                 )
-            for field, value in measurements.items():
+
+            try:
+                measured_on = date.fromisoformat(date_text)
+            except ValueError as error:
+                raise ValueError(
+                    f"Baris {line_number}: tanggal harus berformat ISO YYYY-MM-DD."
+                ) from error
+            if measured_on.isoformat() != date_text:
+                raise ValueError(
+                    f"Baris {line_number}: tanggal harus berformat ISO YYYY-MM-DD."
+                )
+
+            measurements = {}
+            limits = {"ph": (0, 14), "kekeruhan_ntu": (0, 1000), "tds_mgl": (0, 5000)}
+            for field in ("ph", "kekeruhan_ntu", "tds_mgl"):
+                raw_value = (row.get(field) or "").strip()
+                if field == "kekeruhan_ntu" and not raw_value:
+                    measurements[field] = None
+                    continue
+                try:
+                    value = float(raw_value)
+                except ValueError as error:
+                    raise ValueError(
+                        f"Baris {line_number}: {field} harus berupa angka"
+                        + (" atau kosong." if field == "kekeruhan_ntu" else ".")
+                    ) from error
                 lower, upper = limits[field]
                 if not math.isfinite(value) or not lower <= value <= upper:
                     raise ValueError(
-                        f"Baris {line_number}: {field} di luar rentang fisik."
+                        f"Baris {line_number}: {field} harus berada pada rentang "
+                        f"{lower} sampai {upper}."
                     )
+                measurements[field] = value
             key = (point.casefold(), measured_on, source_name.casefold(), reference)
             if key in seen:
                 raise ValueError(f"Baris {line_number}: duplikat di dalam CSV.")
@@ -604,7 +622,9 @@ def import_publication_results(path):
         for row in rows:
             matches = (
                 WaterSource.query.filter_by(
-                    nama=row["point"], is_simulated=False
+                    nama=row["point"],
+                    is_simulated=False,
+                    status_verifikasi="terverifikasi",
                 )
                 .order_by(WaterSource.id)
                 .all()

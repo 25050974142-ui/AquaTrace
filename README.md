@@ -142,7 +142,8 @@ token visual, komponen, dan pedoman aksesibilitas.
 - Belum ada hasil uji publikasi yang dimasukkan. Isi `data/nyata/hasil_uji.csv`
   hanya dari publikasi terverifikasi, lalu jalankan
   `python scripts/import_data_nyata.py --import-results`. Hasil publikasi
-  disimpan tanpa vonis dari ambang contoh AquaTrace.
+  disimpan tanpa vonis dari ambang contoh AquaTrace. Kekeruhan yang tidak
+  dicantumkan publikasi boleh kosong dan tidak digunakan untuk menghitung IKA.
 - Bootstrap produksi tidak mengisi sampel atau hasil uji. Data sintetis yang
   digunakan pengujian disimpan hanya di `tests/`.
 

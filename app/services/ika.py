@@ -93,6 +93,8 @@ def build_ika_analytics(
     for result, current_region_id, region_name in query.order_by(
         TestResult.created_at, TestResult.id
     ):
+        if result.kekeruhan_ntu is None:
+            continue
         score = calculate_ika(
             result.ph, result.tds_mgl, result.kekeruhan_ntu
         )["score"]

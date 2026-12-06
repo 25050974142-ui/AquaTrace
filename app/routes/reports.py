@@ -44,8 +44,10 @@ def result_pdf(result_id):
         abort(404)
 
     source = result.source
-    score = calculate_ika(
-        result.ph, result.tds_mgl, result.kekeruhan_ntu
+    score = (
+        calculate_ika(result.ph, result.tds_mgl, result.kekeruhan_ntu)
+        if result.kekeruhan_ntu is not None
+        else None
     )
     font_name = _register_pdf_font()
     styles = getSampleStyleSheet()
@@ -83,7 +85,11 @@ def result_pdf(result_id):
         ["Parameter", "Hasil", "Satuan"],
         ["pH", f"{result.ph:g}", "—"],
         ["TDS", f"{result.tds_mgl:g}", "mg/L"],
-        ["Kekeruhan", f"{result.kekeruhan_ntu:g}", "NTU"],
+        [
+            "Kekeruhan",
+            f"{result.kekeruhan_ntu:g}" if result.kekeruhan_ntu is not None else "—",
+            "NTU",
+        ],
         [
             "Sisa klorin",
             f"{result.sisa_klorin_mgl:g}" if result.sisa_klorin_mgl is not None else "—",
@@ -122,7 +128,12 @@ def result_pdf(result_id):
             ),
             Paragraph(f"Alasan diagnosis: {safe(result.jejak_keputusan)}", body_style),
             Paragraph(
-                f"Skor IKA AquaTrace: {score['score']}/100 · {score['category']}",
+                (
+                    f"Skor IKA AquaTrace: {score['score']}/100 · {score['category']}"
+                    if score
+                    else "Skor IKA AquaTrace tidak tersedia karena data kekeruhan "
+                    "tidak dipublikasikan."
+                ),
                 body_style,
             ),
             Paragraph(
