@@ -225,6 +225,13 @@ Sistem ditujukan untuk screening, bukan pengganti pengujian laboratorium lengkap
 pohon keputusan. Nilai tersebut bukan angka baku mutu resmi dan ditandai
 `CONTOH, ISI DARI DOKUMEN RESMI`.
 
+Untuk demo lokal opsional, jalankan `python -m tests.dev_demo_data`. Skrip hanya
+membuat `instance/aquatrace-demo.sqlite`, menolak `APP_ENV=production`, menolak
+`DATABASE_URL` non-SQLite atau yang menunjuk file yang sama, dan tidak membuat
+akun. Semua sumber dan hasil ditandai `SIMULASI`; lokasi dibiarkan kosong.
+Untuk membuka aplikasi dengan database demo, atur `DATABASE_URL` ke file itu
+hanya pada lingkungan development. Jangan menjalankan database demo di produksi.
+
 ## Penggunaan AI
 
 Implementasi awal dikerjakan dengan bantuan AI assistant menggunakan Copilot SDK
