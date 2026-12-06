@@ -34,6 +34,7 @@ from app.services.jaringan import add_river_edge, network_snapshot, remove_river
 from app.services.diagnosis import (
     diagnosis_threshold_presets,
     get_active_thresholds,
+    synchronize_master_parameters,
 )
 from app.services.ika import calculate_ika
 from app.services.pencarian import region_filter_options, search_water_sources
@@ -474,7 +475,7 @@ def diagnosis():
         presets = {item["id"]: item for item in diagnosis_threshold_presets()}
         preset = presets.get(preset_id) if preset_id else None
         if preset_id and preset is None:
-            flash("Preset baku mutu tidak valid.", "error")
+            flash("Preset screening tidak valid.", "error")
             return redirect(url_for("admin.diagnosis"))
         catatan = request.form.get("catatan", "").strip()
         if preset:
@@ -492,6 +493,8 @@ def diagnosis():
             catatan=catatan,
         )
         db.session.add(config)
+        db.session.flush()
+        synchronize_master_parameters(get_active_thresholds())
         db.session.commit()
         flash("Parameter diagnosis tersimpan sebagai versi baru.", "success")
         return redirect(url_for("admin.diagnosis"))

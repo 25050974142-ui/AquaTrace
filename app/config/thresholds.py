@@ -1,7 +1,7 @@
-"""Nilai demonstrasi screening; manusia wajib mengisi dari dokumen resmi."""
+"""Nilai fallback contoh yang wajib diverifikasi manusia sebelum operasional."""
 
-# CONTOH, ISI DARI DOKUMEN RESMI.
-# Angka ini hanya demonstrasi cabang pohon, bukan angka baku mutu resmi.
+# CONTOH, BELUM DIVERIFIKASI MANUSIA.
+# Angka ini hanya demonstrasi cabang pohon dan bukan nilai baku mutu terverifikasi.
 PH_MIN = 6.5
 PH_MAX = 8.5
 KEKERUHAN_MAX_NTU = 5.0

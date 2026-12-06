@@ -2,6 +2,7 @@
 {% block title %}Riwayat kualitas air — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard"><p class="eyebrow">RIWAYAT SUMBER</p><h1>{{ source.nama }}</h1>
+  {% include "partials/_threshold_notice.html" %}
   {% set provenance_source = source.sumber_data|upper %}
   {% set provenance_simulated = source.is_simulated %}
   {% include "partials/_provenance_badge.html" %}

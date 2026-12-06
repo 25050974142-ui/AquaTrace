@@ -6,8 +6,8 @@
   {% set source = sample.source %}
   {% include "partials/_source_photo.html" %}
   <p>Screening awal saja; hasil bukan pengganti uji laboratorium lengkap.</p>
+  {% include "partials/_threshold_notice.html" %}
   <p class="message message-info">Sisa klorin di luar rentang Parameter Diagnosis akan menandai hasil sebagai Waspada.</p>
-  {% if thresholds_example %}<p class="message message-info">Ambang pohon keputusan adalah nilai contoh, bukan baku mutu resmi.</p>{% endif %}
   {% set steps = ["pH", "Kekeruhan", "TDS", "Sisa klorin", "Tinjau"] %}
   {% set current_step = 0 %}
   {% if step == "kekeruhan_ntu" %}{% set current_step = 1 %}{% elif step == "tds_mgl" %}{% set current_step = 2 %}{% elif step == "sisa_klorin_mgl" %}{% set current_step = 3 %}{% elif step == "review" %}{% set current_step = 4 %}{% endif %}

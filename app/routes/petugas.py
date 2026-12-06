@@ -8,7 +8,6 @@ from app.services.diagnosis import (
     MEASUREMENT_FIELDS,
     MEASUREMENT_ORDER,
     build_diagnosis_trail,
-    get_active_thresholds,
     save_result,
 )
 from app.services.jaringan import trace_downstream
@@ -99,7 +98,6 @@ def diagnosis(sample_id):
 
     verdict = None
     trace = []
-    active_thresholds = get_active_thresholds()
     if step == "review":
         from app.services.diagnosis import evaluate_measurements
 
@@ -114,10 +112,6 @@ def diagnosis(sample_id):
         trail=trail.to_list(),
         verdict=verdict,
         trace=trace,
-        thresholds_example=(
-            active_thresholds["IS_EXAMPLE"]
-            or not active_thresholds["REGULATION_SOURCE"]
-        ),
     )
 
 

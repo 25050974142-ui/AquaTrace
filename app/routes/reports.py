@@ -108,6 +108,18 @@ def result_pdf(result_id):
             table,
             Spacer(1, 5 * mm),
             Paragraph(f"Diagnosis: {safe(result.vonis)}", body_style),
+            *(
+                [
+                    Paragraph(
+                        "Nilai ambang diagnosis adalah nilai contoh/belum "
+                        "diverifikasi manusia. Diagnosis hanya untuk screening "
+                        "dan bukan pernyataan baku mutu resmi.",
+                        body_style,
+                    )
+                ]
+                if result.sumber_data != "publikasi"
+                else []
+            ),
             Paragraph(f"Alasan diagnosis: {safe(result.jejak_keputusan)}", body_style),
             Paragraph(
                 f"Skor IKA AquaTrace: {score['score']}/100 · {score['category']}",

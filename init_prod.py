@@ -4,45 +4,11 @@ from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash
 
 from app import create_app, db
-from app.models import User, WaterQualityParameter
-
-
-MASTER_PARAMETERS = (
-    {
-        "code": "ph",
-        "name": "pH",
-        "unit": "",
-        "minimum": 6.5,
-        "maximum": 8.5,
-        "reference": "Preset air minum AquaTrace, Permenkes No. 2 Tahun 2023",
-    },
-    {
-        "code": "turbidity",
-        "name": "Kekeruhan",
-        "unit": "NTU",
-        "minimum": None,
-        "maximum": 3.0,
-        "reference": "Preset air minum AquaTrace, Permenkes No. 2 Tahun 2023",
-    },
-    {
-        "code": "tds",
-        "name": "Total Dissolved Solids (TDS)",
-        "unit": "mg/L",
-        "minimum": None,
-        "maximum": 300.0,
-        "reference": "Preset air minum AquaTrace, Permenkes No. 2 Tahun 2023",
-    },
-    {
-        "code": "residual_chlorine",
-        "name": "Sisa Klorin",
-        "unit": "mg/L",
-        "minimum": 0.2,
-        "maximum": 0.5,
-        "reference": (
-            "Nilai awal AquaTrace; verifikasi terhadap regulasi dan "
-            "pedoman terbaru sebelum penggunaan operasional"
-        ),
-    },
+from app.models import User
+from app.services.diagnosis import (
+    MASTER_PARAMETERS,
+    get_active_thresholds,
+    synchronize_master_parameters,
 )
 
 
@@ -74,6 +40,7 @@ def _admin_settings(environ):
 def initialize_production_data(app, email, name, password):
     with app.app_context():
         with db.session.begin():
+            active_thresholds = get_active_thresholds()
             admin = User.query.filter_by(email=email).one_or_none()
             created_admin = admin is None
             if admin is None:
@@ -91,18 +58,7 @@ def initialize_production_data(app, email, name, password):
                     "gunakan email admin yang belum terpakai."
                 )
 
-            for values in MASTER_PARAMETERS:
-                parameter = WaterQualityParameter.query.filter_by(
-                    code=values["code"]
-                ).one_or_none()
-                if parameter is None:
-                    parameter = WaterQualityParameter(code=values["code"])
-                    db.session.add(parameter)
-                parameter.name = values["name"]
-                parameter.unit = values["unit"]
-                parameter.minimum = values["minimum"]
-                parameter.maximum = values["maximum"]
-                parameter.reference = values["reference"]
+            synchronize_master_parameters(active_thresholds)
 
     return created_admin
 

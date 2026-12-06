@@ -149,10 +149,9 @@ def test_diagnosis_trail_is_lifo_and_result_undo_recalculates_source(app):
 def test_wizard_validates_inputs_and_saves_result(app):
     client = app.test_client()
     assert _client_login(client).status_code == 302
-    csrf = re.search(
-        r'name="csrf_token" value="([^"]+)"',
-        client.get("/petugas/diagnosis/5").get_data(as_text=True),
-    ).group(1)
+    wizard_page = client.get("/petugas/diagnosis/5").get_data(as_text=True)
+    assert "nilai contoh/belum diverifikasi" in wizard_page
+    csrf = re.search(r'name="csrf_token" value="([^"]+)"', wizard_page).group(1)
 
     bad = client.post(
         "/petugas/diagnosis/5",
@@ -192,3 +191,15 @@ def test_wizard_validates_inputs_and_saves_result(app):
         sample = db.session.get(Sample, 5)
         assert sample.status == "selesai"
         assert sample.test_results[0].vonis == "BERSIH"
+        result_id = sample.test_results[0].id
+        source_id = sample.source_id
+
+    staff_history = client.get(f"/petugas/sumber/{source_id}/riwayat")
+    assert "nilai contoh/belum diverifikasi" in staff_history.get_data(as_text=True)
+    resident_client = app.test_client()
+    assert _client_login(resident_client, "warga@example.test").status_code == 302
+    resident_result = resident_client.get("/warga/sampel/5")
+    assert "nilai contoh/belum diverifikasi" in resident_result.get_data(as_text=True)
+    report = client.get(f"/reports/results/{result_id}.pdf")
+    assert report.status_code == 200
+    assert report.mimetype == "application/pdf"

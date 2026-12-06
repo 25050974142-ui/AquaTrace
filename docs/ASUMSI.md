@@ -32,6 +32,11 @@ menyediakan implementasi atau data proyek.
 
 ## Fase 1–3
 
+- Diagnosis membaca konfigurasi terakhir di `diagnosis_threshold_configs`; bila
+  belum ada, `app/config/thresholds.py` menjadi fallback contoh. Bootstrap dan
+  katalog `water_quality_parameters` menyinkronkan nilai yang sama dengan
+  konfigurasi aktif. Preset yang dipilih admin menjadi versi database tersendiri;
+  seluruh preset tetap perlu diverifikasi manusia dan bukan klaim baku mutu resmi.
 - Laporan sumber baru dicek duplikatnya hanya di wilayah yang sama. Nama
   dibandingkan setelah whitespace berulang diringkas dan `casefold()` diterapkan;
   lokasi dibandingkan hanya bila kedua sumber memiliki koordinat, jenis sumber

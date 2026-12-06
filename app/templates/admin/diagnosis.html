@@ -3,13 +3,13 @@
 {% block content %}
 <section class="dashboard">
   <p class="eyebrow">ADMIN · DECISION TREE</p><h1>Parameter diagnosis</h1>
-  <p class="message message-info">Nilai ini untuk screening. Nilai awal berasal dari konfigurasi contoh dan perubahan tidak otomatis menjadi baku mutu resmi.</p>
+  {% include "partials/_threshold_notice.html" %}
   <article class="empty-card">
     <h2>Konfigurasi aktif</h2>
-    {% if active.REGULATION_SOURCE %}<p class="message message-info">Basis yang dipilih: {{ active.REGULATION_SOURCE }}. Pengaturan ini tetap untuk screening dan tidak membuktikan kepatuhan resmi.</p>{% endif %}
+    {% if active.REGULATION_SOURCE %}<p class="message message-info">Referensi verifikasi yang dipilih: {{ active.REGULATION_SOURCE }}. Nilai tetap perlu diperiksa manusia dan tidak membuktikan kepatuhan.</p>{% endif %}
     <form method="post" action="{{ url_for('admin.diagnosis') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="threshold-preset">Preset baku mutu</label>
+      <label for="threshold-preset">Preset screening (perlu verifikasi)</label>
       <select id="threshold-preset" data-threshold-preset>
         <option value="">Pilih preset untuk mengisi nilai</option>
         {% for preset in presets %}
@@ -24,7 +24,7 @@
         {% endfor %}
       </select>
       <input id="threshold-preset-id" type="hidden" name="preset" value="">
-      <p class="muted">Preset air sungai mengambil pH dan TDS dari PP No. 22 Tahun 2021. Regulasi tersebut menetapkan TSS, bukan kekeruhan; nilai NTU pada preset sungai adalah batas screening internal AquaTrace.</p>
+      <p class="muted">Preset hanya nilai awal untuk ditinjau. Manusia wajib memeriksa angka dan peruntukannya terhadap Permenkes No. 2 Tahun 2023 dan PP No. 22 Tahun 2021. PP No. 22 Tahun 2021 mengatur TSS, bukan kekeruhan; nilai NTU preset sungai adalah nilai screening internal AquaTrace.</p>
       <label for="ph-min">pH minimum (0–14)</label><input id="ph-min" name="ph_min" type="number" step="any" min="0" max="14" value="{{ active.PH_MIN }}" required>
       <label for="ph-max">pH maksimum (0–14)</label><input id="ph-max" name="ph_max" type="number" step="any" min="0" max="14" value="{{ active.PH_MAX }}" required>
       <label for="turbidity-max">Kekeruhan maksimum (NTU)</label><input id="turbidity-max" name="kekeruhan_max_ntu" type="number" step="any" min="0" max="1000" value="{{ active.KEKERUHAN_MAX_NTU }}" required>

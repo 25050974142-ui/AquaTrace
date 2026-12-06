@@ -7,6 +7,7 @@
   {% include "partials/_visualisasi.html" %}
   {% for result in entries %}
   <article class="card"><h2>Entri #{{ result.id }} · {% if result.vonis %}{% set status = result.vonis %}{% include "partials/_status_badge.html" %}{% else %}<span class="status-badge status-neutral"><span class="material-symbols-outlined" aria-hidden="true">info</span>Hasil belum diklasifikasikan</span>{% endif %}</h2>
+    {% if result.sumber_data != "publikasi" %}{% include "partials/_threshold_notice.html" %}{% endif %}
     {% set provenance_source = result.sumber_data|upper %}
     {% set provenance_simulated = result.sumber_data in ("simulasi", "sensor_demo") %}
     {% include "partials/_provenance_badge.html" %}

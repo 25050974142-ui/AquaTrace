@@ -196,12 +196,17 @@ untuk empat pengukuran laboratorium tersedia:
 | Parameter | Batas minimum | Batas maksimum | Satuan |
 |---|---:|---:|---|
 | pH | 6.5 | 8.5 | — |
-| Kekeruhan | — | 3.0 | NTU |
-| TDS | — | 300 | mg/L |
+| Kekeruhan | — | 5.0 | NTU |
+| TDS | — | 500 | mg/L |
 | Sisa Klorin | 0.2 | 0.5 | mg/L |
 
-Nilai ambang pH, kekeruhan, TDS, dan sisa klorin harus diverifikasi terhadap
-regulasi dan peruntukan terbaru sebelum penggunaan operasional. Bootstrap tidak
+Tabel di atas menunjukkan nilai fallback contoh dari `app/config/thresholds.py`;
+konfigurasi diagnosis aktif di database menjadi sumber nilai jika tersedia.
+Master parameter yang dibuat bootstrap mengikuti konfigurasi aktif tersebut.
+Semua nilai berlabel **nilai contoh/belum diverifikasi**. Manusia wajib
+memverifikasi setiap angka dan peruntukannya terhadap Permenkes No. 2 Tahun 2023
+dan PP No. 22 Tahun 2021 sebelum penggunaan operasional. AquaTrace tidak
+menyatakan angka contoh atau preset sebagai baku mutu resmi. Bootstrap tidak
 membuat data laporan, sampel, atau hasil uji.
 
 ## Data dan batasan

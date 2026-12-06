@@ -7,6 +7,7 @@ import pytest
 
 from app import create_app, db
 from app.models import DiagnosisThresholdConfig, Region, Sample, TestResult, User, WaterSource
+from app.services.diagnosis import get_active_thresholds
 from app.services.ika import calculate_ika
 from tests.factories import seed_database
 
@@ -54,6 +55,7 @@ def test_admin_can_save_adjusted_threshold_preset_as_a_version(app):
     assert 'data-threshold-preset' in page
     assert 'value="air_minum_permenkes"' in page
     assert "Lampiran VI menetapkan TSS, bukan kekeruhan" in page
+    assert "nilai contoh/belum diverifikasi" in page
 
     response = client.post(
         "/admin/diagnosis",
@@ -78,6 +80,7 @@ def test_admin_can_save_adjusted_threshold_preset_as_a_version(app):
         assert config.kekeruhan_max_ntu == 2.5
         assert "Preset: air_minum_permenkes" in config.catatan
         assert "Disesuaikan untuk unit uji." in config.catatan
+        assert get_active_thresholds()["IS_EXAMPLE"] is True
 
 
 def test_ika_formula_and_trends_api_filter_descendant_regions(app):

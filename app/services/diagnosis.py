@@ -8,8 +8,40 @@ from app import db
 from app.config import thresholds
 from app.ds.stack import Stack
 from app.ds.tree import DecisionNode, DecisionTree
-from app.models import Sample, TestResult, WaterSource
+from app.models import Sample, TestResult, WaterQualityParameter, WaterSource
 from app.services.undo import record_action
+
+MASTER_PARAMETERS = (
+    {
+        "code": "ph",
+        "name": "pH",
+        "unit": "",
+        "minimum_key": "PH_MIN",
+        "maximum_key": "PH_MAX",
+    },
+    {
+        "code": "turbidity",
+        "name": "Kekeruhan",
+        "unit": "NTU",
+        "minimum_key": None,
+        "maximum_key": "KEKERUHAN_MAX_NTU",
+    },
+    {
+        "code": "tds",
+        "name": "Total Dissolved Solids (TDS)",
+        "unit": "mg/L",
+        "minimum_key": None,
+        "maximum_key": "TDS_MAX_MGL",
+    },
+    {
+        "code": "residual_chlorine",
+        "name": "Sisa Klorin",
+        "unit": "mg/L",
+        "minimum_key": "SISA_KLORIN_MIN_MGL",
+        "maximum_key": "SISA_KLORIN_MAX_MGL",
+    },
+)
+MASTER_PARAMETER_REFERENCE = "Nilai contoh AquaTrace; belum diverifikasi."
 
 MEASUREMENT_FIELDS = {
     "ph": {"label": "pH", "unit": "", "minimum": 0.0, "maximum": 14.0},
@@ -35,12 +67,38 @@ MEASUREMENT_FIELDS = {
 MEASUREMENT_ORDER = ("ph", "kekeruhan_ntu", "tds_mgl", "sisa_klorin_mgl")
 
 
+def synchronize_master_parameters(active_thresholds):
+    """Keep the parameter catalog as a projection of active diagnosis values."""
+    for values in MASTER_PARAMETERS:
+        parameter = WaterQualityParameter.query.filter_by(
+            code=values["code"]
+        ).one_or_none()
+        if parameter is None:
+            parameter = WaterQualityParameter(code=values["code"])
+            db.session.add(parameter)
+        parameter.name = values["name"]
+        parameter.unit = values["unit"]
+        parameter.minimum = (
+            active_thresholds[values["minimum_key"]]
+            if values["minimum_key"]
+            else None
+        )
+        parameter.maximum = active_thresholds[values["maximum_key"]]
+        parameter.reference = MASTER_PARAMETER_REFERENCE
+    return len(MASTER_PARAMETERS)
+
+
 def diagnosis_threshold_presets():
     return [
         {
             "id": "air_minum_permenkes",
-            "label": "Air Minum (Permenkes No. 2 Tahun 2023)",
-            "source": "Permenkes No. 2 Tahun 2023",
+            "label": (
+                "Screening air minum · verifikasi ke Permenkes No. 2 Tahun 2023"
+            ),
+            "source": (
+                "Permenkes No. 2 Tahun 2023 (perlu verifikasi manusia; "
+                "bukan klaim baku mutu)"
+            ),
             "ph_min": 6.5,
             "ph_max": 8.5,
             "kekeruhan_max_ntu": 3.0,
@@ -51,8 +109,11 @@ def diagnosis_threshold_presets():
         },
         {
             "id": "sungai_kelas_i",
-            "label": "Air Sungai Kelas I (PP No. 22 Tahun 2021)",
-            "source": "PP No. 22 Tahun 2021, Lampiran VI",
+            "label": "Screening sungai Kelas I · verifikasi ke PP No. 22 Tahun 2021",
+            "source": (
+                "PP No. 22 Tahun 2021, Lampiran VI "
+                "(perlu verifikasi manusia; bukan klaim baku mutu)"
+            ),
             "ph_min": 6.0,
             "ph_max": 9.0,
             "kekeruhan_max_ntu": 5.0,
@@ -66,8 +127,11 @@ def diagnosis_threshold_presets():
         },
         {
             "id": "sungai_kelas_ii",
-            "label": "Air Sungai Kelas II (PP No. 22 Tahun 2021)",
-            "source": "PP No. 22 Tahun 2021, Lampiran VI",
+            "label": "Screening sungai Kelas II · verifikasi ke PP No. 22 Tahun 2021",
+            "source": (
+                "PP No. 22 Tahun 2021, Lampiran VI "
+                "(perlu verifikasi manusia; bukan klaim baku mutu)"
+            ),
             "ph_min": 6.0,
             "ph_max": 9.0,
             "kekeruhan_max_ntu": 5.0,
@@ -129,7 +193,7 @@ def get_active_thresholds():
                 "TDS_MAX_MGL": config.tds_max_mgl,
                 "SISA_KLORIN_MIN_MGL": config.sisa_klorin_min_mgl,
                 "SISA_KLORIN_MAX_MGL": config.sisa_klorin_max_mgl,
-                "IS_EXAMPLE": preset is None or preset["source"] is None,
+                "IS_EXAMPLE": True,
                 "REGULATION_SOURCE": preset["source"] if preset else None,
             }
         )
