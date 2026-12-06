@@ -81,6 +81,8 @@ def test_public_routes_render_without_login(app):
     assert b"Plus+Jakarta+Sans" in landing.data
     assert b'id="fitur"' in landing.data and b'id="alur"' in landing.data
     assert b'data-visual="graph"' in landing.data
+    assert b'data-behind-scenes="landing-network-preview"' in landing.data
+    assert b"Lihat di balik layar" in landing.data
     with app.app_context():
         assert f'data-value="{WaterSource.query.count()}"'.encode() in landing.data
         assert f'data-value="{Sample.query.count()}"'.encode() in landing.data
@@ -106,8 +108,8 @@ def test_public_routes_render_without_login(app):
     assert real_node["status"] is None
     assert real_node["status_label"] == "Belum ada data"
     public_page = client.get("/publik").get_data(as_text=True)
-    assert "leaflet@1.9.4/dist/leaflet.css" in public_page
-    assert "leaflet@1.9.4/dist/leaflet.js" in public_page
+    assert "/static/vendor/leaflet/leaflet.css" in public_page
+    assert "/static/vendor/leaflet/leaflet.js" in public_page
     assert "Perangkat sensor" not in public_page
     assert "Telemetri" not in public_page
     assert "Data nyata (sumber: OSM)" in public_page
@@ -118,6 +120,8 @@ def test_public_routes_render_without_login(app):
     assert public_page.count("data-public-status-card") == 4
     assert "public-summary-panel" in public_page and "public-status-grid" in public_page
     assert 'id="public-network"' in public_page
+    assert 'data-behind-scenes="public-network"' in public_page
+    assert "Lihat di balik layar" in public_page
     assert 'data-source-filter' in public_page
     assert 'data-filter-toggle' in public_page and 'data-filter-advanced' in public_page
     assert "public-telemetry-details" not in public_page
@@ -161,6 +165,9 @@ def test_warga_routes_render_and_visual_apis_are_present(app):
     detail = client.get(f"/warga/sampel/{sample_id}").get_data(as_text=True)
     assert 'data-visual="queue"' in detail
     assert 'data-visual="linked-list"' in detail
+    assert 'data-behind-scenes="citizen-queue-' in detail
+    assert 'data-behind-scenes="citizen-history-' in detail
+    assert detail.count("Lihat di balik layar") == 2
 
 
 def test_staff_routes_render_with_api_backed_visualizations(app):
@@ -197,6 +204,8 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     assert response.status_code == 302
     diagnosis = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)
     assert 'data-visual="stack"' in diagnosis
+    assert f'data-behind-scenes="diagnosis-stack-{sample_id}"' in diagnosis
+    assert "Lihat di balik layar" in diagnosis
     stack = client.get(f"/api/stack/diagnosis/{sample_id}")
     assert stack.status_code == 200
     assert stack.json["data"]["items"] == [{"field": "ph", "value": 7.0}]
@@ -220,8 +229,11 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
     admin_dashboard = client.get("/admin/dashboard").get_data(as_text=True)
     assert "Perangkat IoT" not in admin_dashboard
     assert "Telemetri" not in admin_dashboard
+    network_page = client.get("/admin/jaringan").get_data(as_text=True)
+    assert 'data-behind-scenes="network-graph"' in network_page
     assert 'data-stat="sources"' in admin_dashboard
     assert "Sumber per wilayah" in admin_dashboard
+    assert 'data-behind-scenes="region-tree"' in admin_dashboard
     assert "Sampel terbaru" in admin_dashboard
     assert 'data-visual="ika-analytics"' in admin_dashboard
     assert 'data-analytics-filters' in admin_dashboard
@@ -235,6 +247,7 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
         "graph",
     ):
         assert f'data-visual="{visual}"' in styleguide
+    assert styleguide.count("Lihat di balik layar") == 6
 
 
 def test_styleguide_is_role_protected(app):

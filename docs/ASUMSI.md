@@ -244,3 +244,25 @@ menyediakan implementasi atau data proyek.
 - Hasil publikasi ditampilkan read-only pada riwayat agar tidak bisa dikoreksi
   atau diklasifikasikan dengan pohon ambang contoh. Pembaruan data harus berasal
   dari publikasi sumber, bukan diagnosis AquaTrace.
+
+## Fase 7 — dokumentasi dan benchmark
+
+- Benchmark Queue memakai 30.000 enqueue dan 30.000 dequeue; pembanding
+  `list.pop(0)` hanya ada di `benchmarks/benchmark.py` untuk mengukur baseline,
+  tidak dipakai oleh aplikasi. Benchmark Graph memakai graf pohon biner berarah
+  sintetis agar DFS mencapai semua node pada ukuran 100/1.000/5.000 tanpa
+  membangun rantai rekursi yang terlalu dalam. Graf sintetis hanya dibuat oleh
+  skrip benchmark.
+- Hasil benchmark adalah median tiga pengulangan pada mesin pengembangan
+  Windows; spesifikasi CPU/RAM tidak direkam dan angka tidak dianggap jaminan
+  performa produksi.
+- Panel “Lihat di balik layar” ditampilkan pada seluruh visualisasi API,
+  termasuk pratinjau graph landing, agar metadata operasi/kompleksitas tersedia
+  pada setiap halaman visual.
+- Leaflet pada halaman publik disajikan dari aset lokal
+  `app/static/vendor/leaflet/`. Ekspektasi smoke test diperbarui agar memeriksa
+  aset lokal yang benar-benar dirender, bukan URL CDN yang tidak dipakai
+  aplikasi.
+- Benchmark, audit struktur data, dan dokumen demo/artikel tidak membuat data
+  hasil uji atau koordinat pantau. Graf benchmark sintetis tidak digunakan
+  aplikasi produksi.

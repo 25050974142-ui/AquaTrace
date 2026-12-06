@@ -121,6 +121,86 @@ diselaraskan ke nilai bootstrap.
 - `/publik` menampilkan ringkasan terbatas data publik; `/styleguide` hanya
   tersedia bagi admin.
 
+## Penjelasan Struktur Data
+
+Implementasi struktur data manual berada di `app/ds/`. Struktur ini dipakai
+untuk menjelaskan operasi yang terlihat pada fitur dan panel “Lihat di balik
+layar”; database tetap menjadi sumber kebenaran. Objek struktur data operasional
+dibangun ulang dari database atau sesi per request.
+
+| Struktur | Fungsi dan operasi | Lokasi dan fitur pemakai | Alasan, kelebihan, dan keterbatasan |
+|---|---|---|---|
+| Queue | `enqueue`, `dequeue`, `peek`; `PriorityAwareQueue` punya lajur prioritas dan reguler, FIFO pada tiap lajur. | `app/ds/queue.py`; antrean petugas, posisi sampel warga, API antrean. Pemanggil: `app/services/antrean.py`. | Operasi ujung antrean O(1) dan urutan mudah dijelaskan. Queue dibangun dari database; klaim lintas petugas tetap dilakukan atomik di SQL, bukan oleh objek Queue di memori. |
+| Stack | `push`, `pop`, `peek`, `to_list` dengan urutan LIFO. | `app/ds/stack.py`; tombol Kembali pada wizard diagnosis dan tampilan urutan aksi Undo. Pemanggil: `app/services/diagnosis.py` dan `app/services/undo.py`. | Push/pop O(1), sesuai jejak langkah yang kembali dari langkah terbaru. Aksi Undo disimpan di database; pemulihan aktual dijalankan transaksional dari catatan aksi. |
+| Linked List | Singly linked list dengan HEAD/TAIL; tambah di ekor, telusuri, cari, hapus. | `app/ds/linked_list.py`; riwayat uji warga/petugas dan API. Pemanggil: `app/services/riwayat.py`. | Tambah di ekor O(1); pencarian/penghapusan berdasarkan ID O(n). Cocok sebagai representasi edukatif riwayat per request, tetapi bukan pengganti query/index database. |
+| Tree | Pohon umum untuk hierarki wilayah dan pohon keputusan diagnosis. | `app/ds/tree.py`; dashboard wilayah, filter cakupan wilayah, evaluasi screening. Pemanggil: `app/services/wilayah.py` dan `app/services/diagnosis.py`. | Hubungan parent-child dan evaluasi cabang tampak jelas. Traversal/agregasi wilayah O(n); rekursi memakai call stack sesuai tinggi pohon. |
+| Graph | Adjacency list berarah berbobot; BFS untuk node yang dapat dicapai, Dijkstra memakai MinHeap manual untuk jarak/rute terpendek. | `app/ds/graph.py`; jaringan admin, lacak dampak petugas, sumber bersih terdekat warga, jaringan publik. Pemanggil: `app/services/jaringan.py`. | Memodelkan edge yang tercatat dan menghitung rute. Hasil hanya mengikuti jaringan dalam database, bukan bukti hubungan hidrologis di lapangan. `Graph.dfs()` diuji/di-benchmark, tetapi tidak dipakai rute produksi yang diaudit. |
+| Rekursi | Memanggil traversal subtree dan evaluasi cabang dari simpul anak. | `app/ds/tree.py`; total status sumber di dashboard dan evaluasi pohon keputusan. | Implementasi mengikuti bentuk pohon dan kompleksitas waktu O(n) untuk traversal atau O(h) untuk keputusan. Kedalaman pohon yang sangat besar berisiko mencapai batas rekursi Python. |
+
+Kompleksitas dan hasil benchmark yang benar-benar dijalankan tersedia di
+[docs/audit.md](./docs/audit.md) dan [docs/pengujian.md](./docs/pengujian.md).
+
+## Diagram ER
+
+Diagram menggambarkan relasi data inti. Tabel legacy IoT tetap dipertahankan
+untuk kompatibilitas riwayat migrasi, tetapi endpoint dan fitur IoT tidak aktif.
+
+```mermaid
+erDiagram
+    USERS o|--o{ WATER_SOURCES : creates
+    REGIONS o|--o{ REGIONS : parent_of
+    REGIONS o|--o{ WATER_SOURCES : contains
+    USERS o|--o{ SAMPLES : submits
+    WATER_SOURCES ||--o{ SAMPLES : receives
+    SAMPLES o|--o| TEST_RESULTS : may_have_result
+    WATER_SOURCES ||--o{ TEST_RESULTS : measured_at
+    USERS o|--o{ TEST_RESULTS : tests
+    USERS ||--o{ ENTRY_ACTIONS : records
+    WATER_SOURCES ||--o{ RIVER_EDGES : edge_from
+    WATER_SOURCES ||--o{ RIVER_EDGES : edge_to
+```
+
+`TEST_RESULTS.sample_id` dapat kosong untuk hasil publikasi dan memiliki
+constraint unik bila merujuk sampel. `REGIONS.parent_id` membentuk hierarki
+mandiri. Setiap `RIVER_EDGES` menghubungkan dua sumber melalui kolom arah asal
+dan tujuan.
+
+## Fitur per Role
+
+| Role | Fitur utama |
+|---|---|
+| Publik/anonim | Melihat ringkasan, pencarian, peta dan jaringan sumber terverifikasi; data identitas warga tidak ditampilkan. |
+| Warga | Melaporkan sumber dan mengajukan sampel, melihat status verifikasi sumber miliknya, antrean/status sampel, hasil dan riwayat, mencari sumber terdekat, serta mengelola profil. |
+| Petugas laboratorium | Mengambil sampel secara prioritas/FIFO, mengisi wizard pengukuran, menyimpan hasil, melihat/mengoreksi/menghapus riwayat dengan Undo, dan melacak dampak pada jaringan tercatat. |
+| Admin | Mengelola pengguna/wilayah/sumber, memverifikasi atau menolak laporan, mengatur parameter diagnosis, mengelola edge jaringan, melihat analitik dan ekspor, serta menggunakan fitur kerja petugas. |
+
+Hak akses diperiksa server-side; tombol atau navigasi yang disembunyikan di UI
+bukan pengganti pemeriksaan role pada endpoint.
+
+## Hal yang Perlu Diisi Manusia
+
+- Verifikasi dan tetapkan ambang/peruntukan resmi dari dokumen yang berlaku,
+  termasuk Permenkes No. 2 Tahun 2023 dan PP No. 22 Tahun 2021. Semua nilai
+  bawaan tetap berlabel **nilai contoh/belum diverifikasi**.
+- Tambahkan daftar pustaka dan pastikan semua sumber data/publikasi, metode,
+  satuan, lokasi, serta tanggal pengukuran telah diperiksa.
+- Tentukan jurnal target, pedoman penulis, dan template artikel; jangan mengisi
+  klaim bibliografis sebelum diverifikasi.
+- Konfirmasi kebijakan penggunaan AI dan bentuk pengungkapan kepada dosen atau
+  institusi.
+- Rekam dan tinjau video demo; naskah awal ada di
+  [docs/naskah-demo.md](./docs/naskah-demo.md).
+- Isi nama anggota, pembagian peran, dan pembicara pada dokumen/demo.
+- Periksa ulang kandidat data Kali Surabaya yang dicatat di
+  [docs/ASUMSI.md](./docs/ASUMSI.md); kandidat tersebut belum diimpor dan bukan
+  hasil uji terverifikasi.
+
+  Dokumen implementasi dan penilaian: [audit struktur data](./docs/audit.md),
+  [pengujian dan benchmark aktual](./docs/pengujian.md),
+  [panduan memahami](./docs/PANDUAN-MEMAHAMI.md),
+  [naskah demo](./docs/naskah-demo.md), dan
+  [draf artikel](./docs/draf-artikel.md).
+
 Lihat [docs/desain/design-system.md](./docs/desain/design-system.md) untuk
 token visual, komponen, dan pedoman aksesibilitas.
 

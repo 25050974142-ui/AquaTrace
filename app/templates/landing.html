@@ -120,7 +120,7 @@
       <div><p class="eyebrow">JARINGAN SUMBER</p><h2 id="landing-map-title">Telusuri koneksi yang tercatat</h2><p>Diagram dimuat dari API publik. Koordinat yang belum diverifikasi tidak ditampilkan sebagai lokasi pasti.</p></div>
       <a class="button button-secondary" href="{{ url_for('pages.publik') }}">Buka peta data <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
     </div>
-    {% set visual_key = "landing-network-preview" %}{% set visual_type = "graph" %}{% set visual_title = "Pratinjau jaringan sumber air" %}{% set visual_caption = "Diagram interaktif · status dan jalur mengikuti data sumber." %}{% set visual_api_url = url_for("api.public_graph_visualization") %}{% set visual_metadata = false %}
+    {% set visual_key = "landing-network-preview" %}{% set visual_type = "graph" %}{% set visual_title = "Pratinjau jaringan sumber air" %}{% set visual_caption = "Diagram interaktif · status dan jalur mengikuti data sumber." %}{% set visual_api_url = url_for("api.public_graph_visualization") %}
     {% include "partials/_visualisasi.html" %}
   </section>
 
