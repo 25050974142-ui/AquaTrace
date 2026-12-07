@@ -1,0 +1,20 @@
+name: Auto Deploy ke Alwaysdata
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tarik kode dan muat ulang server Alwaysdata
+        env:
+          SSH_KEY: ${{ secrets.ALWAYSDATA_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf "%s\n" "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H ssh-aquatracer.alwaysdata.net >> ~/.ssh/known_hosts
+          ssh aquatracer@ssh-aquatracer.alwaysdata.net 'cd ~/AquaTrace && git pull origin main && pkill -HUP -f "[g]unicorn" || true'
