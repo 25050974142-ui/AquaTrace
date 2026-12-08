@@ -1,4 +1,6 @@
 import os
+import secrets
+import time
 
 from dotenv import load_dotenv
 
@@ -6,11 +8,40 @@ load_dotenv()
 
 APP_ENV = (os.getenv("APP_ENV") or os.getenv("FLASK_ENV") or "development").strip().lower()
 IS_PRODUCTION = APP_ENV in {"prod", "production"}
-SECRET_KEY = os.getenv("SECRET_KEY")
 DATABASE_URL = os.getenv("DATABASE_URL")
 
-if IS_PRODUCTION and not SECRET_KEY:
-    raise RuntimeError("SECRET_KEY must be configured when APP_ENV is production.")
+
+def _load_or_create_secret_key(instance_path=None):
+    if instance_path is None:
+        instance_path = os.path.join(os.path.dirname(__file__), "instance")
+
+    os.makedirs(instance_path, exist_ok=True)
+    secret_path = os.path.join(instance_path, ".secret_key")
+    try:
+        descriptor = os.open(
+            secret_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600
+        )
+    except FileExistsError:
+        for _ in range(100):
+            try:
+                with open(secret_path, encoding="ascii") as secret_file:
+                    secret_key = secret_file.read().strip()
+            except FileNotFoundError:
+                secret_key = ""
+            if secret_key:
+                return secret_key
+            time.sleep(0.01)
+        raise RuntimeError("The persistent SECRET_KEY file is empty or unreadable.")
+
+    secret_key = secrets.token_urlsafe(48)
+    with os.fdopen(descriptor, "w", encoding="ascii") as secret_file:
+        secret_file.write(secret_key + "\n")
+        secret_file.flush()
+        os.fsync(secret_file.fileno())
+    return secret_key
+
+
+SECRET_KEY = os.getenv("SECRET_KEY") or _load_or_create_secret_key()
 if IS_PRODUCTION and not DATABASE_URL:
     raise RuntimeError("DATABASE_URL must be configured when APP_ENV is production.")
 
@@ -36,10 +67,11 @@ def _env_bool(name, default=False):
 
 class Config:
     APP_ENV = APP_ENV
-    SECRET_KEY = SECRET_KEY or "development-only-change-me"
+    SECRET_KEY = SECRET_KEY
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     WTF_CSRF_ENABLED = True
+    WTF_CSRF_TIME_LIMIT = None
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = IS_PRODUCTION or _env_bool("SESSION_COOKIE_SECURE")
@@ -67,8 +99,3 @@ class Config:
     )
     NOTIFICATIONS_ALLOW_EXTERNAL_IN_TESTS = False
     DEBUG = not IS_PRODUCTION and _env_bool("FLASK_DEBUG")
-    PROXY_FIX_ENABLED = _env_bool("PROXY_FIX_ENABLED", IS_PRODUCTION)
-    PROXY_FIX_X_FOR = int(os.getenv("PROXY_FIX_X_FOR", "1" if IS_PRODUCTION else "0"))
-    PROXY_FIX_X_PROTO = int(os.getenv("PROXY_FIX_X_PROTO", "1" if IS_PRODUCTION else "0"))
-    PROXY_FIX_X_HOST = int(os.getenv("PROXY_FIX_X_HOST", "1" if IS_PRODUCTION else "0"))
-    PROXY_FIX_X_PORT = int(os.getenv("PROXY_FIX_X_PORT", "1" if IS_PRODUCTION else "0"))

@@ -1,9 +1,10 @@
 import os
+from urllib.parse import urlsplit
 
-from flask import Flask
+from flask import Flask, flash, redirect, request, session, url_for
 from flask_migrate import Migrate
 from flask_sqlalchemy import SQLAlchemy
-from flask_wtf.csrf import CSRFProtect
+from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy import event
 from sqlalchemy.engine import Engine
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -26,14 +27,9 @@ def create_app(test_config=None):
     app.config.from_object("config.Config")
     if test_config:
         app.config.update(test_config)
-    if app.config.get("PROXY_FIX_ENABLED"):
-        app.wsgi_app = ProxyFix(
-            app.wsgi_app,
-            x_for=app.config["PROXY_FIX_X_FOR"],
-            x_proto=app.config["PROXY_FIX_X_PROTO"],
-            x_host=app.config["PROXY_FIX_X_HOST"],
-            x_port=app.config["PROXY_FIX_X_PORT"],
-        )
+    app.wsgi_app = ProxyFix(
+        app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1
+    )
     os.makedirs(app.instance_path, exist_ok=True)
     db.init_app(app)
     Migrate(app, db, compare_type=True, render_as_batch=True)
@@ -105,5 +101,29 @@ def create_app(test_config=None):
         from flask import render_template
 
         return render_template("errors/404.html"), 404
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(_error):
+        if request.endpoint == "auth.logout" or request.path == "/logout":
+            session.clear()
+            flash("Sesi Anda telah berakhir.", "info")
+            return redirect(url_for("pages.landing"))
+
+        flash("Sesi formulir kedaluwarsa, silakan coba lagi.", "error")
+        destination = url_for("pages.landing")
+        referrer = request.referrer
+        if referrer:
+            parsed_referrer = urlsplit(referrer)
+            if (
+                parsed_referrer.scheme == request.scheme
+                and parsed_referrer.netloc.lower() == request.host.lower()
+            ) or (
+                not parsed_referrer.scheme
+                and not parsed_referrer.netloc
+                and parsed_referrer.path.startswith("/")
+                and not parsed_referrer.path.startswith("//")
+            ):
+                destination = referrer
+        return redirect(destination)
 
     return app

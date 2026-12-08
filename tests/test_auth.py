@@ -72,11 +72,14 @@ def test_registration_creates_hashed_warga_account(client, app):
     assert client.get("/warga/dashboard").status_code == 200
 
 
-def test_post_without_csrf_token_is_rejected(client):
+def test_post_without_csrf_token_redirects_with_friendly_message(client):
     response = client.post(
-        "/login", data={"email": "warga@example.test", "password": "wrong"}
+        "/login",
+        data={"email": "warga@example.test", "password": "wrong"},
+        follow_redirects=True,
     )
-    assert response.status_code == 400
+    assert response.status_code == 200
+    assert b"Sesi formulir kedaluwarsa, silakan coba lagi." in response.data
 
 
 def test_role_access_is_enforced_on_server(client):
