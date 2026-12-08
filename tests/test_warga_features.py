@@ -269,6 +269,11 @@ def test_result_detail_uses_saved_threshold_and_hides_unvalidated_public_result(
     assert "Kekeruhan" not in owner_html
     assert "Sisa klorin" not in owner_html
     assert "Pembanding tersimpan" in owner_html
+    assert owner_html.count('role="meter"') == 2
+    assert "Skala visual · bukan baku mutu" in owner_html
+    sample_html = owner_client.get(f"/warga/sampel/{sample_id}").get_data(as_text=True)
+    assert 'data-sample-stepper' in sample_html
+    assert sample_html.count('role="meter"') == 2
 
     other = application.test_client()
     assert _login(other, "dua@warga.test").status_code == 302

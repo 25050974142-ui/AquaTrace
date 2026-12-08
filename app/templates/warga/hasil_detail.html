@@ -5,7 +5,13 @@
   <p class="eyebrow">HASIL PEMERIKSAAN · #{{ result.id }}</p>
   <div class="section-heading">
     <div><h1>{{ result.source.nama }}</h1><p class="lead">{{ result.source.tipe|replace("_", " ")|title }}{% if result.source.region %} · {{ result.source.region.nama }}{% endif %}</p></div>
-    <button class="button button-outline" type="button" data-print-report>Cetak halaman</button>
+    <div class="actions">
+      {% if result.sample_id and owns_sample %}
+      <button class="button button-secondary btn-sm" type="button" data-copy-sample-id data-copy-text="#{{ result.sample_id }}">Salin Kode Sampel</button>
+      {% endif %}
+      <button class="button button-outline" type="button" data-print-report>Cetak halaman</button>
+      {% if result.sample_id and owns_sample %}<span data-copy-feedback role="status" aria-live="polite"></span>{% endif %}
+    </div>
   </div>
   <div class="result-status-grid">
     <article class="card">
@@ -53,6 +59,11 @@
       <article class="card result-parameter-card">
         <p class="eyebrow">{{ parameter.name }}</p>
         <p class="result-measurement">{{ parameter.value }} <span>{{ parameter.unit or "tanpa satuan" }}</span></p>
+        {% set gauge_state = "is-within-range" if parameter.matches else "is-outside-range" if parameter.matches is not none else "is-unclassified" %}
+        <div class="quality-gauge {{ gauge_state }}" role="meter" aria-label="Skala visual {{ parameter.name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ parameter.gauge_percent }}" aria-valuetext="{{ parameter.value }} {{ parameter.unit }}">
+          <span class="quality-gauge-track"><span class="quality-gauge-fill" style="--gauge-width: {{ parameter.gauge_percent }}%"></span></span>
+          <small>Skala visual · bukan baku mutu</small>
+        </div>
         {% if parameter.matches is not none %}
         <p class="parameter-interpretation {{ 'is-within-range' if parameter.matches else 'is-outside-range' }}">{{ "Dalam rentang screening" if parameter.matches else "Di luar rentang screening" }}</p>
         <p>Pembanding: {{ parameter.comparison }}{% if parameter.unit %} {{ parameter.unit }}{% endif %}</p>
@@ -62,6 +73,16 @@
       </article>
       {% endfor %}
     </div>
+    <aside class="recommendation-note" aria-label="Panduan penggunaan berdasarkan screening">
+      <strong>Panduan penggunaan</strong>
+      {% if not result_context.comparison_available %}
+      <p>Pembanding screening belum tersedia. Keamanan penggunaan domestik belum dapat disimpulkan; minta arahan petugas atau laboratorium sebelum menggunakan air untuk minum dan memasak.</p>
+      {% elif result_context.parameters|selectattr("matches", "equalto", false)|list %}
+      <p>Ada parameter di luar rentang screening. Hindari penggunaan untuk minum atau memasak sampai memperoleh arahan petugas atau hasil uji tervalidasi. Perebusan atau penyaringan tidak selalu menghilangkan semua jenis kontaminan.</p>
+      {% else %}
+      <p>Parameter yang dapat dibandingkan berada dalam rentang screening, tetapi ini bukan jaminan keamanan penggunaan domestik. Ikuti hasil validasi laboratorium dan panduan otoritas kesehatan setempat.</p>
+      {% endif %}
+    </aside>
   </section>
 
   {% set attention_parameters = result_context.parameters|selectattr("matches", "equalto", false)|list %}

@@ -17,9 +17,10 @@ from app.models import (
     utcnow,
 )
 from app.routes.auth import role_required
-from app.services.hasil import REVIEW_STATUS_LABELS
+from app.services.diagnosis import get_active_thresholds
+from app.services.hasil import REVIEW_STATUS_LABELS, quality_gauge_percent
 from app.services.jaringan import nearest_clean_source, upstream_pollution_impacts
-from app.services.ika import build_ika_analytics
+from app.services.ika import build_ika_analytics, calculate_ika
 from app.services.pencarian import region_filter_options, search_water_sources
 from app.services.wilayah import region_dashboard_data
 
@@ -162,7 +163,9 @@ def _lab_completion_chart():
 @pages_bp.get("/")
 def landing():
     return render_template(
-        "landing.html", metrics=_workspace_metrics(public_only=True)
+        "landing.html",
+        metrics=_workspace_metrics(public_only=True),
+        telemetry_thresholds=get_active_thresholds(),
     )
 
 
@@ -192,6 +195,13 @@ def publik():
         .all()
     ):
         latest_results.setdefault(result.source_id, result)
+    source_ika_scores = {
+        source_id: calculate_ika(
+            result.ph, result.tds_mgl, result.kekeruhan_ntu
+        )["score"]
+        for source_id, result in latest_results.items()
+        if result.kekeruhan_ntu is not None
+    }
     measured = len(latest_results)
     classified = sum(result.vonis is not None for result in latest_results.values())
     clean = sum(result.vonis == "BERSIH" for result in latest_results.values())
@@ -211,10 +221,12 @@ def publik():
         all_sources=all_sources,
         sources=sources,
         latest_results=latest_results,
+        source_ika_scores=source_ika_scores,
         regions=region_filter_options(),
         search_filters=request.args,
         potential_impacts=upstream_pollution_impacts(),
         ika_summary=ika_summary,
+        telemetry_thresholds=get_active_thresholds(),
     )
 
 
@@ -279,6 +291,35 @@ def warga_terdekat():
                 "lng": source.lng,
                 "verification_status": source.status_verifikasi,
                 "has_result": result is not None,
+                "quality_parameters": (
+                    [
+                        {
+                            "key": key,
+                            "name": label,
+                            "value": value,
+                            "unit": unit,
+                            "gauge_percent": quality_gauge_percent(key, value),
+                        }
+                        for key, label, value, unit in (
+                            ("ph", "pH", result.ph, ""),
+                            (
+                                "kekeruhan_ntu",
+                                "Kekeruhan",
+                                result.kekeruhan_ntu,
+                                "NTU",
+                            ),
+                            ("tds_mgl", "TDS", result.tds_mgl, "mg/L"),
+                            (
+                                "sisa_klorin_mgl",
+                                "Sisa klorin",
+                                result.sisa_klorin_mgl,
+                                "mg/L",
+                            ),
+                        )
+                    ]
+                    if result is not None
+                    else []
+                ),
                 "quality_status": (
                     result.vonis
                     if result is not None and result.vonis

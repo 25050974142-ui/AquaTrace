@@ -69,35 +69,45 @@ def test_public_routes_render_without_login(app):
     ):
         assert client.get(path).status_code == 404
     public_page = client.get("/publik").get_data(as_text=True)
+    landing_page = client.get("/").get_data(as_text=True)
     assert "Perangkat IoT" not in public_page
     assert "Telemetri" not in public_page
+    assert 'class="public-indicators-grid"' in public_page
+    assert public_page.index('class="public-status-grid"') < public_page.index('class="hero-telemetry"')
     assert 'data-graph-view-switch-host' in public_page
     assert 'id="public-network-title">Jaringan sumber air</h2>' in public_page
     assert 'class="public-filter-actions"' in public_page
     login_page = client.get("/login").get_data(as_text=True)
     register_page = client.get("/register").get_data(as_text=True)
+    for rendered_page in (public_page, landing_page, login_page, register_page):
+        assert "SDG 6" not in rendered_page
+        assert "Lihat di balik layar" not in rendered_page
     assert 'data-water-orb' in login_page and 'name="csrf_token"' in login_page
     assert 'data-water-orb' in register_page and 'data-password-strength' in register_page
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5011" in landing.data
-    assert b"visualisasi.js?v=5006" in landing.data
-    assert b"app.js?v=5008" in landing.data
+    assert b"aquatrace.css?v=5013" in landing.data
+    assert b"visualisasi.js?v=5007" in landing.data
+    assert b"app.js?v=5010" in landing.data
     assert b"live.js?v=5004" in landing.data
-    assert b"gsap/3.12.5/gsap.min.js" in landing.data
-    assert b"gsap/3.12.5/ScrollTrigger.min.js" in landing.data
-    assert b"Plus+Jakarta+Sans" in landing.data
+    assert b"cdnjs.cloudflare.com" not in landing.data
+    assert b"fonts.googleapis.com" not in landing.data
+    assert b"img/hero-water.png" in landing.data
+    assert client.get("/static/img/hero-water.png").status_code == 200
     assert b'id="fitur"' in landing.data and b'id="alur"' in landing.data
     assert b'data-visual="graph"' in landing.data
-    assert b'data-behind-scenes="landing-network-preview"' in landing.data
-    assert b"Lihat di balik layar" in landing.data
+    assert b"Cek Kualitas Air" in landing.data and b"Jelajahi Peta" in landing.data
+    assert b'href="#landing-map"' in landing.data
+    assert 'id="public-sources"' in public_page
     with app.app_context():
         assert f'data-value="{WaterSource.query.count()}"'.encode() in landing.data
         assert f'data-value="{Sample.query.count()}"'.encode() in landing.data
     stylesheet = client.get("/static/css/aquatrace.css")
     assert stylesheet.status_code == 200
-    assert b"--primary: #1597bb" in stylesheet.data
+    assert b"--primary: #06b6d4" in stylesheet.data
+    assert b"--primary-deep: #0284c7" in stylesheet.data
+    assert b"reveal-on-scroll" in stylesheet.data
     assert b"cubic-bezier(.22, 1, .36, 1)" in stylesheet.data
     assert client.get("/static/fonts/montserrat-v31-300.ttf").status_code == 200
     assert client.get("/static/fonts/jetbrains-mono-v24-400.ttf").status_code == 200
@@ -129,8 +139,6 @@ def test_public_routes_render_without_login(app):
     assert public_page.count("data-public-status-card") == 4
     assert "public-summary-panel" in public_page and "public-status-grid" in public_page
     assert 'id="public-network"' in public_page
-    assert 'data-behind-scenes="public-network"' in public_page
-    assert "Lihat di balik layar" in public_page
     assert 'data-source-filter' in public_page
     assert 'data-filter-toggle' in public_page and 'data-filter-advanced' in public_page
     assert "public-telemetry-details" not in public_page
@@ -174,9 +182,9 @@ def test_warga_routes_render_and_visual_apis_are_present(app):
     detail = client.get(f"/warga/sampel/{sample_id}").get_data(as_text=True)
     assert 'data-visual="queue"' in detail
     assert 'data-visual="linked-list"' in detail
-    assert 'data-behind-scenes="citizen-queue-' in detail
-    assert 'data-behind-scenes="citizen-history-' in detail
-    assert detail.count("Lihat di balik layar") == 2
+    assert "Lihat di balik layar" not in detail
+    assert 'data-sample-stepper' in detail
+    assert 'data-track-step=' in detail
 
 
 def test_staff_routes_render_with_api_backed_visualizations(app):
@@ -226,8 +234,7 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     assert response.status_code == 302
     diagnosis = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)
     assert 'data-visual="stack"' in diagnosis
-    assert f'data-behind-scenes="diagnosis-stack-{sample_id}"' in diagnosis
-    assert "Lihat di balik layar" in diagnosis
+    assert "Lihat di balik layar" not in diagnosis
     stack = client.get(f"/api/stack/diagnosis/{sample_id}")
     assert stack.status_code == 200
     assert stack.json["data"]["items"] == [{"field": "ph", "value": 7.0}]
@@ -252,7 +259,7 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
     assert "Perangkat IoT" not in admin_dashboard
     assert "Telemetri" not in admin_dashboard
     network_page = client.get("/admin/jaringan").get_data(as_text=True)
-    assert 'data-behind-scenes="network-graph"' in network_page
+    assert "Lihat di balik layar" not in network_page
     assert 'data-stat="sources"' in admin_dashboard
     assert 'data-stat="users"' in admin_dashboard
     assert 'data-stat="regions"' in admin_dashboard
@@ -263,7 +270,7 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
     assert "STATUS PERANGKAT" in admin_dashboard
     assert "Audit aktivitas" in admin_dashboard
     assert "Sumber per wilayah" in admin_dashboard
-    assert 'data-behind-scenes="region-tree"' in admin_dashboard
+    assert "Lihat di balik layar" not in admin_dashboard
     assert "Sampel terbaru" in admin_dashboard
     assert 'data-visual="ika-analytics"' in admin_dashboard
     assert 'data-analytics-filters' in admin_dashboard
@@ -277,7 +284,7 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
         "graph",
     ):
         assert f'data-visual="{visual}"' in styleguide
-    assert styleguide.count("Lihat di balik layar") == 6
+    assert "Lihat di balik layar" not in styleguide
 
 
 def test_styleguide_is_role_protected(app):

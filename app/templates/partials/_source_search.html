@@ -3,10 +3,12 @@
 <form class="{% if public_mode %}public-filter{% else %}source-filter-form{% endif %}" method="get" action="{{ search_action }}"
   {% if public_mode %}data-source-filter role="search" aria-label="Filter sumber air"{% endif %}>
   <label class="source-search">
-    {% if public_mode %}<span class="material-symbols-outlined" aria-hidden="true">search</span>{% endif %}
     <span class="visually-hidden">Cari nama sumber</span>
-    <input type="search" name="q" value="{{ filters.get('q', '') }}" placeholder="Cari nama sumber…" autocomplete="off"
-      {% if public_mode %}data-source-query{% endif %}>
+    <span class="source-search-control{% if public_mode %} has-search-icon{% endif %}">
+      {% if public_mode %}<span class="material-symbols-outlined" aria-hidden="true">search</span>{% endif %}
+      <input type="search" name="q" value="{{ filters.get('q', '') }}" placeholder="Cari nama sumber…" autocomplete="off"
+        {% if public_mode %}data-source-query{% endif %}>
+    </span>
   </label>
   <label class="source-status-filter">
     <span class="visually-hidden">Filter berdasarkan status kualitas</span>
@@ -29,12 +31,17 @@
   </label>
   {% endif %}
   {% if public_mode %}
+  <div class="status-filter-pills" role="group" aria-label="Filter cepat status kualitas" data-source-quick-filters>
+    {% for value, label in (("", "Semua"), ("BERSIH", "Bersih"), ("WASPADA", "Waspada"), ("TIDAK_LAYAK", "Tidak layak")) %}
+    <button class="filter-pill {% if filters.get('status', '')|upper == value %}is-active{% endif %}" type="button" data-source-quick-status="{{ value }}" aria-pressed="{{ 'true' if filters.get('status', '')|upper == value else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </div>
   <div class="public-filter-actions" role="group" aria-label="Aksi filter">
     <button class="button button-secondary public-filter-toggle" type="button" data-filter-toggle aria-expanded="false" aria-controls="public-filter-advanced">
       Filter lanjutan <span class="material-symbols-outlined public-filter-chevron" data-filter-chevron aria-hidden="true">expand_more</span>
     </button>
     <button class="button button-core" type="submit">Terapkan</button>
-    <a class="button button-ghost" href="{{ search_action }}">Reset</a>
+    <a class="button button-ghost" href="{{ search_action }}" data-source-reset>Reset</a>
   </div>
   <div class="public-filter-advanced" id="public-filter-advanced" data-filter-advanced
     {% if not (filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to')) %}hidden{% endif %}>

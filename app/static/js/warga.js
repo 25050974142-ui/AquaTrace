@@ -88,18 +88,21 @@
     }
 
     const map = window.L.map(mapElement, { scrollWheelZoom: false });
-    const tiles = window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: "&copy; OpenStreetMap contributors"
-    });
-    tiles.addTo(map);
-    tiles.on("tileerror", () => {
-      status.textContent = "Peta dasar tidak termuat. Data lokasi sumber tetap dapat dibuka dari daftar.";
-    });
     const markers = new Map();
     let userPosition = null;
     let userMarker = null;
     let selectedSource = null;
+    const sortCardsByDistance = () => {
+      if (!userPosition || !listView) return;
+      const sortedCards = cards.map((card, index) => {
+        const source = sources.find((item) => item.id === Number(card.dataset.sourceId));
+        const distance = source && safeCoordinates(source)
+          ? distanceKm(userPosition, { lat: Number(source.lat), lng: Number(source.lng) })
+          : Number.POSITIVE_INFINITY;
+        return { card, distance, index };
+      }).sort((first, second) => first.distance - second.distance || first.index - second.index);
+      sortedCards.forEach(({ card }) => listView.append(card));
+    };
     const fitMarkers = () => {
       if (coords.length === 1) {
         const source = coords[0];
@@ -223,7 +226,7 @@
     });
     fitMarkers();
     status.textContent = coords.length
-      ? `${coords.length} sumber dengan koordinat ditampilkan.`
+      ? `${coords.length} sumber ditampilkan di peta koordinat lokal.`
       : "Belum ada koordinat sumber yang tersedia untuk marker.";
     mapElement.setAttribute("aria-busy", "false");
 
@@ -278,13 +281,20 @@
           cards.forEach((card) => {
             const source = sources.find((item) => item.id === Number(card.dataset.sourceId));
             const distanceNode = card.querySelector("[data-source-distance]");
-            if (!source || !safeCoordinates(source) || !distanceNode) return;
+            if (!distanceNode) return;
+            if (!source || !safeCoordinates(source)) {
+              distanceNode.textContent = "Jarak tidak tersedia · koordinat belum tercatat";
+              return;
+            }
             const km = distanceKm(userPosition, {
               lat: Number(source.lat),
               lng: Number(source.lng)
             });
-            distanceNode.textContent = `Jarak garis lurus: ${km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}`;
+            card.dataset.distanceKm = String(km);
+            distanceNode.textContent = `Jarak garis lurus: ${km.toFixed(1)} km`;
           });
+          sortCardsByDistance();
+          locationStatus.textContent = "Sumber pada daftar diurutkan berdasarkan jarak garis lurus.";
           map.setView([userPosition.lat, userPosition.lng], Math.max(map.getZoom(), 11));
           if (selectedSource) selectSource(selectedSource, false);
         },
@@ -329,6 +339,34 @@
     timeline.replaceChildren(...items);
   }
 
+  function syncSampleStepper(root, status) {
+    const stepper = root.querySelector("[data-sample-stepper]");
+    if (!stepper) return;
+    const currentStep = { menunggu: 1, diproses: 2, selesai: 3 }[status];
+    if (currentStep === undefined) return;
+    stepper.dataset.currentStep = String(currentStep);
+    const labels = [
+      "Pengajuan sampel diterima AquaTrace.",
+      "Sampel menunggu giliran pemeriksaan di antrean.",
+      "Petugas laboratorium sedang menangani sampel.",
+      "Tahap pemeriksaan selesai. Lihat hasil yang tercatat pada kartu hasil."
+    ];
+    stepper.querySelectorAll("[data-track-step]").forEach((button) => {
+      const index = Number(button.dataset.trackStep);
+      const item = button.closest(".sample-stepper-item");
+      item.classList.toggle("is-complete", index < currentStep);
+      item.classList.toggle("is-current", index === currentStep);
+      button.classList.toggle("is-selected", index === currentStep);
+      button.setAttribute("aria-pressed", String(index === currentStep));
+      if (index === currentStep) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      const number = button.querySelector(".sample-step-number");
+      if (number) number.textContent = index < currentStep ? "✓" : String(index + 1);
+    });
+    const detail = root.querySelector("[data-track-step-detail]");
+    if (detail) detail.textContent = labels[currentStep];
+  }
+
   function setupSampleTracking() {
     document.querySelectorAll("[data-sample-track][data-sample-status-url]").forEach((root) => {
       let active = true;
@@ -347,6 +385,15 @@
           const payload = (await response.json()).data;
           const statusNode = root.querySelector("[data-sample-status]");
           if (statusNode) statusNode.textContent = payload.status_label;
+          const filterItem = root.closest("[data-live-filter-item]");
+          if (filterItem) {
+            filterItem.dataset.liveStatus = payload.status;
+            document.dispatchEvent(new CustomEvent("aquatrace:live-filter-refresh"));
+          }
+          if (root.dataset.sampleStatus !== payload.status) {
+            root.dataset.sampleStatus = payload.status;
+            syncSampleStepper(root, payload.status);
+          }
           const updatedNode = root.querySelector("[data-sample-updated]");
           if (updatedNode) {
             updatedNode.dateTime = payload.updated_at;

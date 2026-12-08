@@ -1,35 +1,43 @@
 {% extends "layout_warga.html" %}
 {% block title %}Pengajuan sampel saya — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard">
+<section class="dashboard" data-live-filter>
   <p class="eyebrow">WARGA · PELACAKAN SAMPEL</p>
   <div class="section-heading">
     <div><h1>Pengajuan sampel saya</h1><p class="lead">Status diperbarui dari antrean dan log aktivitas laboratorium.</p></div>
     <a class="button button-core" href="{{ url_for('warga.sampel_baru') }}">Ajukan pemeriksaan</a>
   </div>
-  <form method="get" class="sample-filter-form" aria-label="Filter pengajuan sampel">
+  <div class="sample-filter-tools">
+  <form method="get" class="sample-filter-form" aria-label="Filter pengajuan sampel" data-live-filter-form>
     <label for="sample-search">ID atau sumber</label>
-    <input id="sample-search" name="q" value="{{ filters.q }}" maxlength="160" placeholder="Contoh: #12 atau nama sumber">
+    <input id="sample-search" name="q" value="{{ filters.q }}" maxlength="160" type="search" data-live-search placeholder="Contoh: #12 atau nama sumber">
     <label for="sample-status-filter">Status</label>
-    <select id="sample-status-filter" name="status">
+    <select id="sample-status-filter" name="status" data-live-status-select>
       <option value="">Semua status</option>
       {% for value, label in sample_status_labels.items() %}
       <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
     <label for="sample-date-from">Diajukan dari</label>
-    <input id="sample-date-from" type="date" name="date_from" value="{{ filters.date_from }}">
+    <input id="sample-date-from" type="date" name="date_from" data-live-date-from value="{{ filters.date_from }}">
     <label for="sample-date-to">sampai</label>
-    <input id="sample-date-to" type="date" name="date_to" value="{{ filters.date_to }}">
+    <input id="sample-date-to" type="date" name="date_to" data-live-date-to value="{{ filters.date_to }}">
     <button class="button button-core" type="submit">Terapkan</button>
-    <a class="button button-outline" href="{{ url_for('warga.daftar_sampel') }}">Reset</a>
+    <a class="button button-outline" href="{{ url_for('warga.daftar_sampel') }}" data-live-reset>Reset</a>
   </form>
+  <div class="filter-pills" role="group" aria-label="Filter cepat status pengajuan">
+    <button class="filter-pill {% if not filters.status %}is-active{% endif %}" type="button" data-live-value="" aria-pressed="{{ 'true' if not filters.status else 'false' }}">Semua</button>
+    {% for value, label in sample_status_labels.items() %}
+    <button class="filter-pill {% if filters.status == value %}is-active{% endif %}" type="button" data-live-value="{{ value }}" aria-pressed="{{ 'true' if filters.status == value else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+  </div>
 
-  <p class="muted">{{ total }} pengajuan ditemukan.</p>
+  <p class="muted live-filter-count" data-live-count data-live-total="{{ samples|length }}">{{ samples|length }} dari {{ total }} pengajuan di halaman ini.</p>
   <div class="sample-tracking-list">
     {% for sample in samples %}
     {% set result = latest_results.get(sample.id) %}
-    <article class="card sample-tracking-card" data-sample-track data-sample-status-url="{{ url_for('api.warga_sample_status', sample_id=sample.id) }}">
+    <article class="card sample-tracking-card live-filter-item" data-live-filter-item data-live-search-text="#{{ sample.id }} {{ sample.source.nama }} {{ sample.source.tipe }} {{ sample_status_labels.get(sample.status, sample.status) }}" data-live-status="{{ sample.status }}" data-live-date="{{ sample.created_at.strftime('%Y-%m-%d') }}" data-sample-track data-sample-status="{{ sample.status }}" data-sample-status-url="{{ url_for('api.warga_sample_status', sample_id=sample.id) }}">
       <div class="section-heading">
         <div><p class="eyebrow">PENGAJUAN #{{ sample.id }}</p><h2>{{ sample.source.nama }}</h2></div>
         <span class="status-badge" data-sample-status>{{ sample_status_labels.get(sample.status, sample.status) }}</span>
@@ -56,6 +64,7 @@
       {% if not (filters.q or filters.status or filters.date_from or filters.date_to) %}<a class="button button-core" href="{{ url_for('warga.sampel_baru') }}">Ajukan pemeriksaan</a>{% endif %}
     </div>
     {% endfor %}
+    <p class="live-filter-empty" data-live-empty hidden>Tidak ada pengajuan yang cocok pada halaman ini.</p>
   </div>
   {% if total > 20 %}
   <nav class="pagination" aria-label="Halaman pengajuan">

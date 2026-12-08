@@ -16,56 +16,102 @@
 {% endfor %}
 <section class="dashboard">
   <header class="hero public-hero">
-    <span class="public-hero-orb public-hero-orb-one" aria-hidden="true"></span>
-    <span class="public-hero-orb public-hero-orb-two" aria-hidden="true"></span>
-    <div class="public-bubbles" aria-hidden="true">
-      <span></span><span></span><span></span><span></span><span></span><span></span>
-      <span></span><span></span><span></span><span></span>
-    </div>
-    <svg class="public-hero-waves" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true">
-      <path class="public-wave public-wave-back" d="M0,160 C180,230 280,70 480,145 C680,220 800,270 1020,150 C1220,42 1330,125 1440,85 L1440,320 L0,320 Z"></path>
-      <path class="public-wave public-wave-mid" d="M0,205 C160,130 330,260 520,190 C730,112 850,145 1020,205 C1190,265 1320,170 1440,190 L1440,320 L0,320 Z"></path>
-      <path class="public-wave public-wave-front" d="M0,235 C210,285 330,170 540,225 C750,280 900,210 1060,240 C1220,272 1340,215 1440,230 L1440,320 L0,320 Z"></path>
-    </svg>
+    <img class="public-hero-photo" src="{{ url_for('static', filename='img/publik-water.png') }}" alt="" aria-hidden="true">
     <div class="public-hero-copy">
       <div class="public-hero-topline">
         <p class="eyebrow">DATA SUMBER · HASIL UJI LAB</p>
-        <span class="system-live"><span class="status-pulse" aria-hidden="true"></span>Sistem publik aktif</span>
       </div>
-      <h1>Kondisi sumber air<span class="public-hero-period">.</span></h1>
-      <p class="lead">Pantau status dan telusuri jaringan sumber air di satu tempat. Indikator screening bukan sertifikasi kelayakan air.</p>
-      {% include "partials/_threshold_notice.html" %}
-      <a class="button button-core public-hero-action" href="#public-network">
-        Jelajahi jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
-      </a>
+      <h1>Pantau <span class="public-hero-highlight">kualitas air</span><span class="public-hero-period">.</span></h1>
+      <p class="lead">Jelajahi kondisi sumber, parameter pemeriksaan, dan koneksi jaringan dalam satu ruang data yang transparan.</p>
+      <div class="actions public-hero-actions">
+        <a class="button button-core public-hero-action" href="#public-network">
+          Jelajahi jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+        </a>
+        <a class="button button-outline public-hero-secondary" href="#public-sources">Cari sumber air</a>
+      </div>
+      <p class="public-hero-disclaimer"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><span>Angka ambang adalah konfigurasi screening AquaTrace; perlu verifikasi dan bukan sertifikasi mutu air.</span></p>
     </div>
   </header>
   <section class="public-summary-panel" aria-labelledby="public-summary-title">
     <div class="public-summary-heading">
       <div>
-        <p class="eyebrow">RINGKASAN PUBLIK</p>
+        <p class="eyebrow">RINGKASAN &amp; INDIKATOR</p>
         <h2 id="public-summary-title">Status titik pantau</h2>
       </div>
       <span class="public-summary-total"><strong data-count-up="{{ source_count }}">{{ source_count }}</strong> titik pantau</span>
     </div>
     <div class="public-status-grid">
-      <article class="public-status-card is-clean" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Bersih</span><strong class="public-status-value" data-count-up="{{ status_totals.clean }}">{{ status_totals.clean }}</strong><span class="public-status-card-note">titik pantau</span></article>
-      <article class="public-status-card is-warning" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Waspada</span><strong class="public-status-value" data-count-up="{{ status_totals.warning }}">{{ status_totals.warning }}</strong><span class="public-status-card-note">titik pantau</span></article>
-      <article class="public-status-card is-critical" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Tidak layak</span><strong class="public-status-value" data-count-up="{{ status_totals.critical }}">{{ status_totals.critical }}</strong><span class="public-status-card-note">titik pantau</span></article>
-      <article class="public-status-card is-neutral" data-public-status-card><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Belum diuji</span><strong class="public-status-value" data-count-up="{{ status_totals.untested }}">{{ status_totals.untested }}</strong><span class="public-status-card-note">titik pantau</span></article>
+      <article class="public-status-card bento-card is-clean" data-public-status-card data-status-progress="{{ (status_totals.clean * 100 / source_count)|round(1) if source_count else 0 }}">
+        <div class="public-status-card-top"><span class="metric-icon"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span></span><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Bersih</span></div>
+        <strong class="public-status-value" data-count-up="{{ status_totals.clean }}">{{ status_totals.clean }}</strong><span class="public-status-card-note">titik pantau</span>
+        <span class="status-progress-track" aria-hidden="true"><span data-status-progress-fill></span></span>
+      </article>
+      <article class="public-status-card bento-card is-warning" data-public-status-card data-status-progress="{{ (status_totals.warning * 100 / source_count)|round(1) if source_count else 0 }}">
+        <div class="public-status-card-top"><span class="metric-icon"><span class="material-symbols-outlined" aria-hidden="true">water</span></span><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Waspada</span></div>
+        <strong class="public-status-value" data-count-up="{{ status_totals.warning }}">{{ status_totals.warning }}</strong><span class="public-status-card-note">titik pantau</span>
+        <span class="status-progress-track" aria-hidden="true"><span data-status-progress-fill></span></span>
+      </article>
+      <article class="public-status-card bento-card is-critical" data-public-status-card data-status-progress="{{ (status_totals.critical * 100 / source_count)|round(1) if source_count else 0 }}">
+        <div class="public-status-card-top"><span class="metric-icon"><span class="material-symbols-outlined" aria-hidden="true">warning</span></span><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Tidak layak</span></div>
+        <strong class="public-status-value" data-count-up="{{ status_totals.critical }}">{{ status_totals.critical }}</strong><span class="public-status-card-note">titik pantau</span>
+        <span class="status-progress-track" aria-hidden="true"><span data-status-progress-fill></span></span>
+      </article>
+      <article class="public-status-card bento-card is-neutral" data-public-status-card data-status-progress="{{ (status_totals.untested * 100 / source_count)|round(1) if source_count else 0 }}">
+        <div class="public-status-card-top"><span class="metric-icon"><span class="material-symbols-outlined" aria-hidden="true">pending</span></span><span class="public-status-card-label"><span class="public-status-marker" aria-hidden="true"></span>Belum diuji</span></div>
+        <strong class="public-status-value" data-count-up="{{ status_totals.untested }}">{{ status_totals.untested }}</strong><span class="public-status-card-note">titik pantau</span>
+        <span class="status-progress-track" aria-hidden="true"><span data-status-progress-fill></span></span>
+      </article>
     </div>
-    <div class="ika-public-summary" aria-label="Ringkasan skor IKA AquaTrace">
-      <span>Skor IKA AquaTrace · 30 hari terakhir</span>
-      {% if ika_summary.average_score is not none %}
-      <strong>{{ ika_summary.average_score }} / 100 · {{ ika_summary.category }}</strong>
-      <small>{{ ika_summary.result_count }} hasil uji · indikator screening, bukan sertifikasi resmi</small>
-      {% else %}
-      <strong>Belum ada hasil uji pada periode ini</strong>
-      <small>Skor IKA merupakan indikator screening AquaTrace.</small>
-      {% endif %}
+    <div class="public-indicators-grid">
+      <aside class="hero-telemetry" data-water-telemetry aria-label="Panel parameter air">
+        <div class="hero-telemetry-heading">
+          <div><p class="eyebrow">AQUATRACE · MONITORING</p><h2>Parameter air</h2></div>
+          <span class="telemetry-live"><span class="status-pulse" aria-hidden="true"></span>Status terkini</span>
+        </div>
+        <div class="telemetry-network-summary">
+          <div><span class="telemetry-summary-label">Sumber terpantau</span><strong data-count-up="{{ source_count }}">{{ source_count }}</strong></div>
+          <span class="telemetry-summary-divider" aria-hidden="true"></span>
+          <div><span class="telemetry-summary-label">Hasil terverifikasi</span><strong data-count-up="{{ measured_count }}">{{ measured_count }}</strong></div>
+        </div>
+        <div class="telemetry-tabs" role="tablist" aria-label="Pilih parameter air">
+          <span class="telemetry-tab-indicator" aria-hidden="true"></span>
+          <button id="public-telemetry-tab-ph" class="telemetry-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="public-telemetry-panel" data-telemetry-tab data-telemetry-title="pH" data-telemetry-range="{{ telemetry_thresholds['PH_MIN']|round(1) }}–{{ telemetry_thresholds['PH_MAX']|round(1) }}" data-telemetry-description="Rentang pH pada konfigurasi screening aktif AquaTrace." data-telemetry-scale="Skala ilustratif · 0–14" data-telemetry-fill="{{ (telemetry_thresholds['PH_MAX'] * 100 / 14)|round(1) }}">pH</button>
+          <button id="public-telemetry-tab-turbidity" class="telemetry-tab" type="button" role="tab" aria-selected="false" aria-controls="public-telemetry-panel" data-telemetry-tab data-telemetry-title="Kekeruhan" data-telemetry-range="≤ {{ telemetry_thresholds['KEKERUHAN_MAX_NTU']|round(1) }} NTU" data-telemetry-description="Ambang kekeruhan yang tersimpan dalam konfigurasi screening aktif." data-telemetry-scale="Skala ilustratif · 0–1000 NTU" data-telemetry-fill="{{ (telemetry_thresholds['KEKERUHAN_MAX_NTU'] * 100 / 1000)|round(1) }}">Kekeruhan</button>
+          <button id="public-telemetry-tab-tds" class="telemetry-tab" type="button" role="tab" aria-selected="false" aria-controls="public-telemetry-panel" data-telemetry-tab data-telemetry-title="TDS" data-telemetry-range="≤ {{ telemetry_thresholds['TDS_MAX_MGL']|round(1) }} mg/L" data-telemetry-description="Ambang TDS yang tersimpan dalam konfigurasi screening aktif." data-telemetry-scale="Skala ilustratif · 0–5000 mg/L" data-telemetry-fill="{{ (telemetry_thresholds['TDS_MAX_MGL'] * 100 / 5000)|round(1) }}">TDS</button>
+          <button id="public-telemetry-tab-ika" class="telemetry-tab" type="button" role="tab" aria-selected="false" aria-controls="public-telemetry-panel" data-telemetry-tab data-telemetry-title="Skor IKA" data-telemetry-range="{% if ika_summary.average_score is not none %}{{ ika_summary.average_score }} / 100{% else %}0–100{% endif %}" data-telemetry-description="IKA adalah indikator screening internal AquaTrace dari pH, TDS, dan kekeruhan; bukan sertifikasi." data-telemetry-scale="{% if ika_summary.average_score is not none %}Rerata hasil · 30 hari{% else %}Skala indikator · belum ada hasil{% endif %}" data-telemetry-fill="{{ ika_summary.average_score if ika_summary.average_score is not none else 0 }}">Skor IKA</button>
+        </div>
+        <div class="telemetry-readout" id="public-telemetry-panel" role="tabpanel" aria-labelledby="public-telemetry-tab-ph" aria-live="polite">
+          <div class="telemetry-readout-heading"><span data-telemetry-title>pH</span><span class="telemetry-readout-tag">Rentang aktif</span></div>
+          <strong class="telemetry-range" data-telemetry-range>{{ telemetry_thresholds['PH_MIN']|round(1) }}–{{ telemetry_thresholds['PH_MAX']|round(1) }}</strong>
+          <div class="telemetry-meter" aria-hidden="true"><span data-telemetry-gauge style="--telemetry-fill: {{ (telemetry_thresholds['PH_MAX'] * 100 / 14)|round(1) }}%"></span></div>
+          <div class="telemetry-scale"><span>0</span><span data-telemetry-scale>Skala ilustratif · 0–14</span><span>14</span></div>
+          <p data-telemetry-description>Rentang pH pada konfigurasi screening aktif AquaTrace.</p>
+          <small>Visualisasi ambang, bukan pengukuran real-time atau pernyataan baku mutu.</small>
+        </div>
+      </aside>
+    <div class="ika-public-summary bento-card" aria-label="Ringkasan skor IKA AquaTrace">
+      <div class="ika-summary-copy">
+        <span class="eyebrow">INDIKATOR SCREENING · 30 HARI</span>
+        <h3>Skor IKA AquaTrace</h3>
+        {% if ika_summary.average_score is not none %}
+        <strong class="ika-score"><span data-count-up="{{ ika_summary.average_score }}" data-count-decimals="1">{{ ika_summary.average_score }}</span><small>/ 100</small></strong>
+        <p>{{ ika_summary.category }} · dari {{ ika_summary.result_count }} hasil yang dapat dihitung</p>
+        <small>Indikator internal AquaTrace, bukan sertifikasi resmi.</small>
+        {% else %}
+        <strong class="ika-score"><span>0</span><small>/ 100</small></strong>
+        <p>Belum ada skor terhitung dalam 30 hari terakhir.</p>
+        <small>Skala 0–100 · indikator internal, bukan sertifikasi resmi.</small>
+        {% endif %}
+        <a class="button button-secondary btn-sm ika-empty-action" href="{{ url_for('auth.login') }}">Masuk untuk ajukan sampel <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      </div>
+      <div class="ika-summary-photo">
+        <img src="{{ url_for('static', filename='img/lab-water.png') }}" alt="Sampel air yang sedang dianalisis di laboratorium" loading="lazy">
+        <span class="ika-summary-photo-caption">Visual laboratorium · bukan hasil uji</span>
+      </div>
+      </div>
     </div>
   </section>
-  <section class="public-source-list" aria-labelledby="public-network-title">
+  <section class="public-source-list" id="public-sources" aria-labelledby="public-network-title">
     {% set search_action = url_for("pages.publik") %}{% set public_search = true %}
     {% include "partials/_source_search.html" %}
     <p class="source-result-count public-filter-result-count" data-source-result-count>{{ sources|length }} sumber ditampilkan</p>
@@ -76,7 +122,7 @@
       {% for source in sources %}
       {% set latest = latest_results.get(source.id) %}
       {% set filter_status = latest.vonis if latest and latest.vonis else "BELUM_DIUJI" %}
-      <article class="card public-source-card" data-source-card data-source-id="{{ source.id }}" data-source-name="{{ source.nama|lower }}" data-source-status="{{ filter_status }}">
+      <article class="card public-source-card" data-source-card data-source-id="{{ source.id }}" data-source-name="{{ source.nama|lower }}" data-source-status="{{ filter_status }}" data-source-lat="{{ source.lat if source.lat is not none else '' }}" data-source-lng="{{ source.lng if source.lng is not none else '' }}" data-compare-ika="{{ source_ika_scores.get(source.id, '') }}" data-compare-ph="{{ latest.ph if latest else '' }}" data-compare-turbidity="{{ latest.kekeruhan_ntu if latest and latest.kekeruhan_ntu is not none else '' }}" data-compare-tds="{{ latest.tds_mgl if latest else '' }}">
         {% include "partials/_source_photo.html" %}
         <h3>{{ source.nama }}</h3>
         {% set provenance_source = source.sumber_data|upper %}
@@ -101,6 +147,7 @@
         {% else %}
           <p class="source-reading muted">Belum ada hasil pengukuran</p>
         {% endif %}
+        <p class="source-distance" data-source-distance></p>
         {% set source_impacts = potential_impacts.get(source.id, []) %}
         {% if source_impacts %}
         <aside class="pollution-warning" role="status" data-pollution-warning>
@@ -109,11 +156,23 @@
           <span>Indikasi berdasarkan jaringan dan status uji terakhir, bukan konfirmasi pencemaran.</span>
         </aside>
         {% endif %}
+        <div class="actions">
+          <button class="button button-secondary btn-sm" type="button" data-compare-source aria-pressed="false">Bandingkan</button>
+        </div>
       </article>
       {% else %}
       <div class="empty-card source-filter-empty"><h3>Tidak ada sumber yang cocok</h3><p>Ubah atau reset kriteria pencarian untuk melihat sumber lainnya.</p></div>
       {% endfor %}
     </div>
+    <section class="public-source-compare" data-source-compare aria-labelledby="source-compare-title" hidden>
+      <div class="section-heading-inline">
+        <div><p class="eyebrow">PERBANDINGAN SUMBER</p><h2 id="source-compare-title">Bandingkan sumber air</h2></div>
+        <button class="button button-ghost btn-sm" type="button" data-compare-reset>Hapus pilihan</button>
+      </div>
+      <p class="muted" data-compare-feedback role="status" aria-live="polite">Pilih hingga dua sumber untuk membandingkan.</p>
+      <div data-compare-table-container></div>
+      <p class="muted">Skor IKA adalah indikator screening internal dan hanya ditampilkan bila parameter pembentuknya tersedia; bukan sertifikasi atau jaminan keamanan air.</p>
+    </section>
     <p class="source-filter-empty" data-source-empty hidden>Tidak ada sumber yang cocok dengan filter ini.</p>
   </section>
 </section>

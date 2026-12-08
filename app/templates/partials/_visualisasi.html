@@ -1,4 +1,4 @@
-<section class="visual-card{% if visual_extra_class|default('') %} {{ visual_extra_class }}{% endif %}" id="{{ visual_key }}" aria-labelledby="{{ visual_key }}-title" data-visual="{{ visual_type }}" data-api-url="{{ visual_api_url }}" data-metadata-key="{{ visual_key }}" data-visual-id="{{ visual_key }}">
+<section class="visual-card{% if visual_extra_class|default('') %} {{ visual_extra_class }}{% endif %}" id="{{ visual_key }}" aria-labelledby="{{ visual_key }}-title" data-visual="{{ visual_type }}" data-api-url="{{ visual_api_url }}" data-visual-id="{{ visual_key }}">
   <div class="visual-heading">
     <div>
       {% if visual_eyebrow|default('') %}<p class="eyebrow">{{ visual_eyebrow }}</p>{% endif %}
@@ -10,8 +10,4 @@
   <div class="visual-content" aria-live="polite" aria-busy="true">
     <div class="visual-loading" role="status">Memuat data visualisasi…</div>
   </div>
-  {% if visual_metadata|default(true) %}
-    {% set panel_key = visual_key %}
-    {% include "partials/_di_balik_layar.html" %}
-  {% endif %}
 </section>

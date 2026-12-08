@@ -2,52 +2,57 @@
 
 ## Identitas visual
 
-Antarmuka menggunakan komposisi minimalis berbasis whitespace, kartu putih,
-hairline border, dan aksen ocean blue ke teal. Landing, ringkasan publik,
-dashboard, formulir, serta visualisasi berbagi sistem permukaan dan motion yang
-sama. Ilustrasi landing dan autentikasi dibuat sebagai SVG lokal.
+Antarmuka memakai komposisi jernih dengan ruang lega, permukaan putih dan es,
+batas ocean-blue yang tipis, serta gradasi cyan-teal. Landing, ringkasan
+publik, dashboard, formulir, serta visualisasi berbagi sistem permukaan dan
+motion yang sama. Foto air hero disajikan dari aset lokal
+`app/static/img/hero-water.png`; ikon dan ilustrasi antarmuka lain tetap lokal.
+Tidak ada font, skrip, gambar, atau pustaka animasi yang dimuat dari CDN.
 
 ## Token warna
 
 | Token | Nilai | Aturan penggunaan |
 |---|---|---|
-| `canvas` | `#F5F8FA` | Latar utama |
+| `canvas` | `#FFFFFF` | Latar utama |
 | `surface` | `#FFFFFF` | Kartu dan permukaan |
-| `surface-soft` | `#EDF3F6` | Permukaan lembut |
-| `ink-deep` | `#172B3A` | Judul dan teks utama |
-| `ink` | `#263D4D` | Teks isi |
-| `slate` | `#637480` | Teks sekunder |
-| `hairline` | `#DCE6EC` | Batas kartu dan input |
-| `primary-deep` | `#0B3B60` | Ocean blue untuk aksi dan fokus |
-| `primary-action` | `#0E7188` | Aksi berteks putih dan aksen teks teal |
-| `primary` | `#1597BB` | Aksen biru air |
-| `teal` | `#38C6D9` | Aksen cyan |
-| `success` | `#16A37A` | Status aman / bersih |
-| `warning` | `#E9A23B` | Status waspada |
-| `critical` | `#DC5B62` | Status tercemar / error |
-| `critical-strong` | `#AD333B` | Tombol destructive berteks putih |
-| `success-soft` | `#d1fae5` | Latar status aman |
-| `warning-soft` | `#fef3c7` | Latar status waspada |
-| `critical-soft` | `#ffe4e6` | Latar status tercemar |
+| `surface-soft` | `#F4FAFD` | Permukaan es lembut |
+| `ink-deep` | `#0A1F33` | Judul dan teks utama |
+| `ink` | `#47627A` | Teks isi |
+| `slate` | `#60798E` | Teks sekunder |
+| `hairline` | `rgba(2, 132, 199, .13)` | Batas kartu dan input |
+| `primary-deep` | `#0284C7` | Ocean blue untuk aksi dan fokus |
+| `primary-action` | `#0284C7` | Aksi berteks putih |
+| `primary` | `#06B6D4` | Pure cyan |
+| `teal` | `#0D9488` | Mineral teal |
+| `success` | `#059669` | Status bersih |
+| `warning` | `#D97706` | Status waspada |
+| `critical` | `#DC2626` | Status tidak layak / error |
+| `critical-strong` | `#B91C1C` | Tombol destructive berteks putih |
+| `success-soft` | `#ECFDF5` | Latar status bersih |
+| `warning-soft` | `#FFFBEB` | Latar status waspada |
+| `critical-soft` | `#FEF2F2` | Latar status tidak layak |
 
-Warna status badge memakai pasangan foreground gelap dan tint yang lembut;
-warna saja tidak menjadi satu-satunya penanda. Aksi berteks putih memakai
-warna ocean/teal yang lebih gelap. Fokus keyboard memakai ring 3px ocean blue dengan offset, dan semua aksi tetap
-memiliki indikator fokus terlihat.
+Warna status badge memakai pasangan foreground dan tint lembut: bersih
+`#ECFDF5`, waspada `#FFFBEB`, dan tidak layak `#FEF2F2`. Warna saja tidak
+menjadi satu-satunya penanda. Aksi berteks putih memakai ocean blue yang
+memadai untuk kontras. Fokus keyboard memakai ring 3px ocean blue dengan
+offset, dan semua aksi tetap memiliki indikator fokus terlihat.
 
 ## Tipografi dan bentuk
 
-- Plus Jakarta Sans dimuat dari Google Fonts; system sans menjadi fallback.
-  JetBrains Mono lokal digunakan untuk nilai pengukuran dan data teknis. Material
+- System sans digunakan tanpa permintaan font eksternal. JetBrains Mono lokal
+  digunakan untuk nilai pengukuran dan data teknis. Material
   Symbols Outlined lokal dipakai untuk ikon.
 - Hierarki tipografi mengutamakan judul ringkas dan kontras nyaman, dengan
   skala fluid pada viewport sempit.
+- Judul hero memakai bobot 800, tracking rapat, dan aksen gradasi ocean-cyan-teal
+  pada frasa kunci; CTA dibatasi dua tombol sejajar dengan tautan teks sekunder.
 - Kartu putih, border tipis, layered soft shadow, dan radius 12–22px menjaga
   hierarki tanpa dekorasi berat. Target sentuh minimal 44px.
 - Dashboard memakai tabel yang dapat digulir, kartu responsif, sidebar staf,
   tab warga, dan navigasi bawah pada layar kecil.
-- Navbar memakai floating glass surface; navigasi staf dan warga menyesuaikan
-  ke drawer serta bottom navigation pada viewport mobile.
+- Navbar menutup lebar area atas dengan latar solid/frosted tanpa celah; navigasi
+  staf dan warga menyesuaikan ke drawer serta bottom navigation pada viewport mobile.
 - Beranda dan dashboard menyajikan hitungan langsung dari basis data. Data
   simulasi/seed diberi provenance badge; tidak ada statistik contoh yang
   ditampilkan sebagai data produksi.
@@ -63,9 +68,10 @@ memiliki indikator fokus terlihat.
   untuk tidak layak, selalu disertai label dan ikon.
 - Visualisasi jaringan dan antrean tetap memakai payload API; state
   loading/error/kosong dipertahankan dan data tetap dirender dengan `textContent`.
-- Transisi hover/fokus singkat menghormati `prefers-reduced-motion`.
-- Halaman publik menyediakan diagram jaringan dan plot koordinat lokal tanpa
-  peta dasar eksternal. Node dapat dipilih dengan pointer atau keyboard untuk
+- Reveal-on-scroll, count-up metrik saat terlihat, transisi hover, dan ripple
+  tombol memakai browser-native APIs serta menghormati `prefers-reduced-motion`.
+- Halaman publik menyediakan diagram jaringan dan peta koordinat dengan latar
+  aqua lokal, tanpa permintaan gambar peta eksternal. Node dapat dipilih dengan pointer atau keyboard untuk
   melihat status, pH, TDS, dan waktu pengukuran terbaru; filter sumber
   menyinkronkan kartu, node, dan koneksi yang terlihat.
 - Aliran pipa menggunakan animasi stroke yang dapat dijeda.
@@ -76,5 +82,5 @@ memiliki indikator fokus terlihat.
 
 Tailwind CDN tidak digunakan. Runtime memakai CSS dan JavaScript lokal.
 `app/static/js/tailwind-config.js` menyimpan padanan token untuk pipeline build
-opsional; file tersebut tidak memuat runtime Tailwind. Plus Jakarta Sans
-memerlukan jaringan; system sans tetap tersedia sebagai fallback.
+opsional; file tersebut tidak memuat runtime Tailwind. Font isi memakai system
+sans, sementara font teknis dan ikon tersedia sebagai berkas lokal.

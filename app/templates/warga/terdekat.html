@@ -50,7 +50,7 @@
       <p class="eyebrow">DETAIL SUMBER TERPILIH</p>
       <div data-source-map-detail-content></div>
     </div>
-    <p class="muted">Peta dasar memerlukan koneksi ke OpenStreetMap. Koordinat sumber berasal dari data tersimpan; jarak hanya dihitung setelah Anda membagikan lokasi.</p>
+    <p class="muted">Peta menampilkan koordinat tersimpan pada latar lokal tanpa peta dasar eksternal. Jarak hanya dihitung setelah Anda membagikan lokasi.</p>
   </section>
 
   <section class="source-map-list" data-source-map-list-view hidden aria-label="Daftar sumber air">
@@ -69,6 +69,18 @@
       <p>Kualitas air: <strong>{{ item.quality_status|replace("_", " ")|title }}</strong></p>
       <p>Status hasil: {{ review_status_labels.get(item.review_status, item.review_status|replace("_", " ")|title) }}</p>
       <p>Pemeriksaan terakhir: {{ item.latest_test_at|replace("T", " ") }}</p>
+      <div class="nearest-quality-grid" aria-label="Parameter hasil pemeriksaan terbaru">
+        {% for parameter in item.quality_parameters %}
+        <div class="nearest-quality-reading">
+          <span>{{ parameter.name }}</span><strong>{{ parameter.value if parameter.value is not none else "—" }} {{ parameter.unit }}</strong>
+          {% if parameter.value is not none %}
+          <span class="quality-gauge quality-gauge-{{ item.quality_status|lower }}" role="meter" aria-label="Skala visual {{ parameter.name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ parameter.gauge_percent }}" aria-valuetext="{{ parameter.value }} {{ parameter.unit }}">
+            <span class="quality-gauge-track"><span class="quality-gauge-fill" style="--gauge-width: {{ parameter.gauge_percent }}%"></span></span>
+          </span>
+          {% else %}<small>Belum tersedia pada hasil ini</small>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
       {% if item.result_url %}<a class="text-link" href="{{ item.result_url }}">Detail hasil pemeriksaan</a>{% endif %}
       {% else %}
       <p>Kualitas air: <strong>Belum pernah diperiksa</strong></p>

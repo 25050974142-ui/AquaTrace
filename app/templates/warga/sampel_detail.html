@@ -1,11 +1,15 @@
 {% extends "layout_warga.html" %}
 {% block title %}Status sampel #{{ sample.id }} — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard" data-sample-track data-sample-status-url="{{ url_for('api.warga_sample_status', sample_id=sample.id) }}">
+<section class="dashboard" data-sample-track data-sample-status="{{ sample.status }}" data-sample-status-url="{{ url_for('api.warga_sample_status', sample_id=sample.id) }}">
   <p class="eyebrow">WARGA · PELACAKAN SAMPEL</p>
   <div class="section-heading">
     <div><h1>Pengajuan #{{ sample.id }}</h1><p class="lead">{{ sample.source.nama }}</p></div>
-    <a class="button button-outline" href="{{ url_for('warga.daftar_sampel') }}">Semua pengajuan</a>
+    <div class="actions">
+      <button class="button button-secondary btn-sm" type="button" data-copy-sample-id data-copy-text="#{{ sample.id }}">Salin Kode Sampel</button>
+      <a class="button button-outline" href="{{ url_for('warga.daftar_sampel') }}">Semua pengajuan</a>
+      <span data-copy-feedback role="status" aria-live="polite"></span>
+    </div>
   </div>
   <article class="card sample-status-card">
     {% set source = sample.source %}{% include "partials/_source_photo.html" %}
@@ -26,6 +30,26 @@
     {% endif %}
     <p>Jenis pengujian: tidak dicatat secara terpisah pada sistem pengajuan ini.</p>
   </article>
+
+  {% set track_current = 1 if sample.status == "menunggu" else 2 if sample.status == "diproses" else 3 %}
+  <section class="sample-progress" aria-labelledby="sample-progress-title">
+    <div class="section-heading">
+      <div><p class="eyebrow">PROGRES PENGAJUAN</p><h2 id="sample-progress-title">Perjalanan sampel</h2></div>
+    </div>
+    <ol class="sample-stepper" data-sample-stepper data-current-step="{{ track_current }}">
+      {% for label in ["Dikirim", "Menunggu", "Diperiksa", "Selesai"] %}
+      <li class="sample-stepper-item {% if loop.index0 < track_current %}is-complete{% elif loop.index0 == track_current %}is-current{% endif %}">
+        <button class="sample-step-button {% if loop.index0 == track_current %}is-selected{% endif %}" type="button" data-track-step="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.index0 == track_current else 'false' }}" {% if loop.index0 == track_current %}aria-current="step"{% endif %}>
+          <span class="sample-step-number" aria-hidden="true">{% if loop.index0 < track_current %}✓{% else %}{{ loop.index }}{% endif %}</span>
+          <span>{{ label }}</span>
+        </button>
+      </li>
+      {% endfor %}
+    </ol>
+    <p class="sample-step-detail" data-track-step-detail aria-live="polite">
+      {% if sample.status == "menunggu" %}Pengajuan diterima dan berada dalam antrean pemeriksaan.{% elif sample.status == "diproses" %}Petugas laboratorium sedang menangani sampel ini.{% else %}Tahap antrean selesai. Buka hasil pemeriksaan di bawah untuk melihat parameter yang tercatat.{% endif %}
+    </p>
+  </section>
 
   <section class="sample-timeline" aria-labelledby="sample-timeline-title">
     <h2 id="sample-timeline-title">Riwayat status</h2>
@@ -56,11 +80,26 @@
     <div class="result-parameter-grid">
       {% for parameter in result_context.parameters %}
       <div class="result-parameter-card"><strong>{{ parameter.name }}</strong><p>{{ parameter.value }} {{ parameter.unit or "" }}</p>
+        {% set gauge_state = "is-within-range" if parameter.matches else "is-outside-range" if parameter.matches is not none else "is-unclassified" %}
+        <div class="quality-gauge {{ gauge_state }}" role="meter" aria-label="Skala visual {{ parameter.name }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ parameter.gauge_percent }}" aria-valuetext="{{ parameter.value }} {{ parameter.unit }}">
+          <span class="quality-gauge-track"><span class="quality-gauge-fill" style="--gauge-width: {{ parameter.gauge_percent }}%"></span></span>
+          <small>Skala visual · bukan baku mutu</small>
+        </div>
         {% if parameter.matches is not none %}<p>{{ "Dalam rentang screening" if parameter.matches else "Di luar rentang screening" }} ({{ parameter.comparison }})</p>
         {% else %}<p>Belum dapat diklasifikasikan berdasarkan standar</p>{% endif %}
       </div>
       {% endfor %}
     </div>
+    <aside class="recommendation-note" aria-label="Panduan penggunaan berdasarkan screening">
+      <strong>Panduan penggunaan</strong>
+      {% if not result_context.comparison_available %}
+      <p>Pembanding screening belum tersedia. Keamanan penggunaan domestik belum dapat disimpulkan; minta arahan petugas atau laboratorium sebelum menggunakan air untuk minum dan memasak.</p>
+      {% elif result_context.parameters|selectattr("matches", "equalto", false)|list %}
+      <p>Ada parameter di luar rentang screening. Hindari penggunaan untuk minum atau memasak sampai memperoleh arahan petugas atau hasil uji tervalidasi. Perebusan atau penyaringan tidak selalu menghilangkan semua jenis kontaminan.</p>
+      {% else %}
+      <p>Parameter yang dapat dibandingkan berada dalam rentang screening, tetapi ini bukan jaminan keamanan penggunaan domestik. Ikuti hasil validasi laboratorium dan panduan otoritas kesehatan setempat.</p>
+      {% endif %}
+    </aside>
     {% if result_context.comparison_available %}
     <p class="muted">Konfigurasi screening tersimpan: {{ result_context.reference }}. Bukan klaim baku mutu resmi.</p>
     {% else %}

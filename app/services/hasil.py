@@ -8,6 +8,20 @@ PUBLIC_RESULT_REVIEW_STATUSES = {
     "tervalidasi_internal",
     "tidak_perlu_telaah",
 }
+GAUGE_DISPLAY_MAXIMA = {
+    "ph": 14,
+    "kekeruhan_ntu": 1000,
+    "tds_mgl": 5000,
+    "sisa_klorin_mgl": 5,
+}
+
+
+def quality_gauge_percent(key, value):
+    """Scale a reading against its display range, not a quality threshold."""
+    if value is None:
+        return 0
+    maximum = GAUGE_DISPLAY_MAXIMA[key]
+    return round(max(0, min(100, float(value) / maximum * 100)), 1)
 
 
 def warga_can_view_result(result, user_id):
@@ -39,6 +53,7 @@ def result_parameter_context(result):
             "name": "pH",
             "value": result.ph,
             "unit": "",
+            "gauge_percent": quality_gauge_percent("ph", result.ph),
             "matches": (
                 config.ph_min <= result.ph <= config.ph_max
                 if comparison_available
@@ -55,6 +70,7 @@ def result_parameter_context(result):
             "name": "TDS",
             "value": result.tds_mgl,
             "unit": "mg/L",
+            "gauge_percent": quality_gauge_percent("tds_mgl", result.tds_mgl),
             "matches": (
                 result.tds_mgl <= config.tds_max_mgl
                 if comparison_available
@@ -74,6 +90,9 @@ def result_parameter_context(result):
                 "name": "Kekeruhan",
                 "value": result.kekeruhan_ntu,
                 "unit": "NTU",
+                "gauge_percent": quality_gauge_percent(
+                    "kekeruhan_ntu", result.kekeruhan_ntu
+                ),
                 "matches": (
                     result.kekeruhan_ntu <= config.kekeruhan_max_ntu
                     if comparison_available
@@ -93,6 +112,9 @@ def result_parameter_context(result):
                 "name": "Sisa klorin",
                 "value": result.sisa_klorin_mgl,
                 "unit": "mg/L",
+                "gauge_percent": quality_gauge_percent(
+                    "sisa_klorin_mgl", result.sisa_klorin_mgl
+                ),
                 "matches": (
                     config.sisa_klorin_min_mgl
                     <= result.sisa_klorin_mgl

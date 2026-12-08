@@ -55,20 +55,6 @@
     return node;
   }
 
-  function setMetadata(root, payload) {
-    const key = root.dataset.metadataKey;
-    if (!key) return;
-    const panel = document.querySelector(`[data-behind-scenes="${CSS.escape(key)}"]`);
-    if (!panel) return;
-    const operation = panel.querySelector("[data-operation]");
-    const complexity = panel.querySelector("[data-complexity]");
-    if (operation) operation.textContent = payload.last_operation || "Tidak tersedia";
-    if (complexity) {
-      const value = payload.complexity || {};
-      complexity.textContent = `Waktu ${value.time || "—"} · Ruang ${value.space || "—"}`;
-    }
-  }
-
   function showError(root, retry, detail) {
     const content = root.querySelector(".visual-content");
     content.replaceChildren();
@@ -473,6 +459,26 @@
     scroll.setAttribute("role", "region");
     scroll.setAttribute("aria-label", "Diagram jaringan sumber air. Geser untuk melihat seluruh diagram.");
     const toolbar = element("div", "graph-toolbar");
+    const graphStatusFilters = element("div", "graph-status-filters");
+    graphStatusFilters.setAttribute("role", "group");
+    graphStatusFilters.setAttribute("aria-label", "Filter status jaringan");
+    const graphStatusIndicator = element("span", "graph-status-indicator");
+    graphStatusIndicator.setAttribute("aria-hidden", "true");
+    graphStatusFilters.append(graphStatusIndicator);
+    const graphStatusButtons = new Map();
+    [
+      ["", "Semua"],
+      ["BERSIH", "Bersih"],
+      ["WASPADA", "Waspada"],
+      ["TIDAK_LAYAK", "Tidak layak"]
+    ].forEach(([status, label]) => {
+      const button = element("button", "graph-status-filter", label);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(!status));
+      button.dataset.graphStatus = status;
+      graphStatusFilters.append(button);
+      graphStatusButtons.set(status, button);
+    });
     const viewSwitch = element("div", "graph-view-switch");
     viewSwitch.setAttribute("role", "tablist");
     viewSwitch.setAttribute("aria-label", "Tampilan jaringan");
@@ -728,7 +734,7 @@
     diagramPane.append(toolbar, scroll);
     const mapCanvas = element("div", "leaflet-map");
     mapCanvas.setAttribute("role", "application");
-    mapCanvas.setAttribute("aria-label", "Peta lokasi sumber air OpenStreetMap");
+    mapCanvas.setAttribute("aria-label",     "Peta koordinat sumber air");
     const locatedNodes = nodes.filter((node) => (
       node.lat !== null && node.lat !== undefined
       && node.lng !== null && node.lng !== undefined
@@ -738,16 +744,104 @@
     const mapMarkers = new Map();
     const mapEdgeLayers = [];
     let leafletMap = null;
-    let graphFilter = { query: "", status: "" };
+    let graphFilter = { query: "", status: "", quickStatus: "" };
     let graphVisibleIds = new Set(nodes.map((node) => String(node.id)));
     let selectedNodeId = null;
     let showRiverPaths = true;
     const mapNote = element(
       "p",
       "map-note",
-      `${locatedNodes.length} titik memiliki koordinat; peta dasar © OpenStreetMap contributors.`
+      `${locatedNodes.length} titik berkoordinat ditampilkan pada peta lokal.`
     );
     const mapControls = element("div", "map-floating-controls");
+    const mapLocationStatus = element("p", "map-location-status");
+    mapLocationStatus.setAttribute("role", "status");
+    mapLocationStatus.setAttribute("aria-live", "polite");
+    const locateButton = element("button", "button button-secondary map-control-button", "Gunakan Lokasi Saya");
+    locateButton.type = "button";
+    let userLocationMarker = null;
+    const distanceBetween = (first, second) => {
+      const radians = (value) => value * Math.PI / 180;
+      const latDelta = radians(second.lat - first.lat);
+      const lngDelta = radians(second.lng - first.lng);
+      const value = Math.sin(latDelta / 2) ** 2
+        + Math.cos(radians(first.lat)) * Math.cos(radians(second.lat))
+        * Math.sin(lngDelta / 2) ** 2;
+      return 6371 * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
+    };
+    const sortPublicSourceCards = (position) => {
+      const grid = document.querySelector(".public-source-list .card-grid");
+      if (!grid) return;
+      const cards = [...grid.querySelectorAll("[data-source-card]")];
+      const ranked = cards.map((card, index) => {
+        const lat = Number(card.dataset.sourceLat);
+        const lng = Number(card.dataset.sourceLng);
+        const hasCoordinates = card.dataset.sourceLat !== ""
+          && card.dataset.sourceLng !== ""
+          && Number.isFinite(lat)
+          && Number.isFinite(lng);
+        const distance = hasCoordinates
+          ? distanceBetween(position, { lat, lng })
+          : Number.POSITIVE_INFINITY;
+        const distanceText = card.querySelector("[data-source-distance]");
+        if (distanceText) {
+          distanceText.textContent = hasCoordinates
+            ? `Jarak garis lurus: ${distance.toFixed(1)} km`
+            : "Jarak tidak tersedia · koordinat belum tercatat";
+        }
+        return { card, distance, index };
+      }).sort((first, second) => first.distance - second.distance || first.index - second.index);
+      ranked.forEach(({ card }) => grid.append(card));
+    };
+    locateButton.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        mapLocationStatus.textContent = "Browser ini tidak menyediakan geolokasi. Anda tetap dapat memakai filter dan peta.";
+        return;
+      }
+      locateButton.disabled = true;
+      mapLocationStatus.textContent = "Meminta izin lokasi…";
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const userPosition = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          };
+          if (
+            !Number.isFinite(userPosition.lat)
+            || !Number.isFinite(userPosition.lng)
+            || userPosition.lat < -90
+            || userPosition.lat > 90
+            || userPosition.lng < -180
+            || userPosition.lng > 180
+          ) {
+            mapLocationStatus.textContent = "Koordinat lokasi tidak valid.";
+            locateButton.disabled = false;
+            return;
+          }
+          if (userLocationMarker) leafletMap.removeLayer(userLocationMarker);
+          userLocationMarker = window.L.circleMarker(
+            [userPosition.lat, userPosition.lng],
+            { radius: 8, color: "#0284c7", fillColor: "#06b6d4", fillOpacity: .95 }
+          ).addTo(leafletMap);
+          userLocationMarker.bindTooltip("Lokasi Anda");
+          sortPublicSourceCards(userPosition);
+          mapLocationStatus.textContent = "Lokasi ditampilkan; kartu sumber diurutkan menurut jarak garis lurus.";
+          leafletMap.flyTo(
+            [userPosition.lat, userPosition.lng],
+            Math.max(leafletMap.getZoom(), 11),
+            { duration: .55 }
+          );
+          locateButton.disabled = false;
+        },
+        (error) => {
+          mapLocationStatus.textContent = error.code === error.PERMISSION_DENIED
+            ? "Izin lokasi ditolak. Anda tetap dapat memakai filter dan peta."
+            : "Lokasi tidak dapat diperoleh. Periksa izin dan pengaturan lokasi perangkat.";
+          locateButton.disabled = false;
+        },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+      );
+    });
     const resetMapButton = element("button", "button button-secondary map-control-button", "Reset tampilan");
     resetMapButton.type = "button";
     resetMapButton.addEventListener("click", () => {
@@ -772,7 +866,7 @@
       });
       focusGraphPath(selectedNodeId);
     });
-    mapControls.append(resetMapButton, riverToggle);
+    mapControls.append(resetMapButton, riverToggle, locateButton);
     const legend = element("div", "graph-legend");
     ["BERSIH", "WASPADA", "TIDAK_LAYAK", "belum_diuji"].forEach((status) => {
       legend.append(statusBadge(status));
@@ -780,7 +874,7 @@
     const riskLegend = element("span", "map-legend-risk");
     riskLegend.append(element("span", "map-legend-risk-line"), document.createTextNode("Jalur berisiko"));
     legend.append(riskLegend);
-    mapPane.append(mapCanvas, mapControls, legend, mapNote);
+    mapPane.append(mapCanvas, mapControls, mapLocationStatus, legend, mapNote);
     const formatReading = (value, unit = "") => (
       value === null || value === undefined ? "Belum tersedia" : `${value}${unit}`
     );
@@ -799,19 +893,10 @@
         detailPanel.hidden = true;
         if (restoreFocus && detailTrigger && document.contains(detailTrigger)) detailTrigger.focus();
         detailTrigger = null;
+        detailCloseTimer = null;
       };
-      if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        window.gsap.to(detailPanel, {
-          xPercent: 100,
-          autoAlpha: 0,
-          duration: .3,
-          ease: "power2.in",
-          onComplete: finishClose
-        });
-        window.gsap.to(detailBackdrop, { autoAlpha: 0, duration: .2 });
-      } else {
-        detailCloseTimer = window.setTimeout(finishClose, 320);
-      }
+      const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 390;
+      detailCloseTimer = window.setTimeout(finishClose, duration);
     };
     const incomingNodes = new Map(nodes.map((node) => [node.id, []]));
     const outgoingNodes = new Map(nodes.map((node) => [node.id, []]));
@@ -890,29 +975,20 @@
       selectedNodeId = node.id;
       focusGraphPath(node.id);
       const opening = detailPanel.hidden;
+      if (detailCloseTimer) {
+        window.clearTimeout(detailCloseTimer);
+        detailCloseTimer = null;
+      }
       if (opening) {
         detailTrigger = trigger || document.activeElement;
         detailPanel.hidden = false;
         detailBackdrop.hidden = false;
-        requestAnimationFrame(() => {
-          detailBackdrop.classList.add("is-visible");
-          detailPanel.classList.add("is-open");
-          detailClose.focus();
-        });
-        if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          window.gsap.fromTo(detailPanel, { xPercent: 100, autoAlpha: 0 }, {
-            xPercent: 0,
-            autoAlpha: 1,
-            duration: .42,
-            ease: "power3.out"
-          });
-          window.gsap.fromTo(detailBackdrop, { autoAlpha: 0 }, {
-            autoAlpha: 1,
-            duration: .25,
-            ease: "power2.out"
-          });
-        }
       }
+      requestAnimationFrame(() => {
+        detailBackdrop.classList.add("is-visible");
+        detailPanel.classList.add("is-open");
+        if (opening) detailClose.focus();
+      });
       const detailItems = [
         element("p", "eyebrow", "DETAIL TITIK PANTAU"),
         element("h3", "", node.name || "Sumber tanpa nama"),
@@ -923,6 +999,33 @@
       ];
       if (node.review_status_label) {
         detailItems.push(element("p", "muted", `Status hasil: ${node.review_status_label}`));
+      }
+      if (mapNodeById.has(node.id)) {
+        const mapAction = element("button", "button button-primary btn-sm", "Lihat di Peta");
+        mapAction.type = "button";
+        mapAction.addEventListener("click", () => {
+          closeDetail(false);
+          const closeDelay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 410;
+          window.setTimeout(() => {
+            mapTab.click();
+            window.setTimeout(() => {
+              const marker = mapMarkers.get(node.id);
+              if (!leafletMap || !marker) {
+                mapLocationStatus.textContent = "Titik ini belum dapat ditampilkan pada peta.";
+                return;
+              }
+              leafletMap.flyTo(
+                marker.getLatLng(),
+                Math.max(leafletMap.getZoom(), 13),
+                { duration: .55 }
+              );
+              marker.openPopup();
+            }, 80);
+          }, closeDelay);
+        });
+        const mapActionGroup = element("div", "graph-detail-actions");
+        mapActionGroup.append(mapAction);
+        detailItems.push(mapActionGroup);
       }
       const relationList = (label, adjacency) => {
         const section = element("section", "graph-detail-relations");
@@ -1023,14 +1126,6 @@
         return;
       }
       leafletMap = window.L.map(mapCanvas, { scrollWheelZoom: true });
-      window.L.tileLayer(
-        "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-        {
-          maxZoom: 19,
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-        }
-      ).addTo(leafletMap);
-
       const edgeColors = {
         BERSIH: "#0f766e",
         WASPADA: "#d97706",
@@ -1066,7 +1161,7 @@
         leafletMap.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
       } else {
         leafletMap.setView([-7.25, 112.75], 7);
-        mapNote.textContent = "Koordinat sumber air belum tersedia. Peta dasar © OpenStreetMap contributors.";
+        mapNote.textContent = "Koordinat sumber air belum tersedia untuk ditampilkan.";
       }
 
       mapEdgeLayers.forEach((layer) => {
@@ -1158,12 +1253,14 @@
     const applyGraphFilter = (filters = {}) => {
       graphFilter = {
         query: filters.query || "",
-        status: filters.status || ""
+        status: filters.status || "",
+        quickStatus: filters.quickStatus ?? graphFilter.quickStatus ?? ""
       };
+      const selectedStatus = graphFilter.quickStatus || graphFilter.status;
       const visibleIds = new Set();
       nodes.forEach((node) => {
         const matches = String(node.name || "").toLocaleLowerCase("id").includes(graphFilter.query)
-          && (!graphFilter.status || (node.filter_status || node.status) === graphFilter.status);
+          && (!selectedStatus || (node.filter_status || node.status) === selectedStatus);
         const group = nodeGroups.get(node.id);
         if (group) group.toggleAttribute("hidden", !matches);
         const mapMarker = mapMarkers.get(node.id);
@@ -1190,17 +1287,41 @@
       });
       focusGraphPath(selectedNodeId);
     };
+    graphStatusButtons.forEach((button, status) => {
+      button.addEventListener("click", () => {
+        applyGraphFilterWithButtons({ ...graphFilter, quickStatus: status });
+      });
+    });
+    const updateGraphStatusButtons = () => {
+      const selectedStatus = graphFilter.quickStatus || graphFilter.status;
+      const activeButton = graphStatusButtons.get(selectedStatus) || graphStatusButtons.get("");
+      graphStatusButtons.forEach((button, status) => {
+        const selected = status === selectedStatus;
+        button.classList.toggle("is-active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+      });
+      if (activeButton && graphStatusFilters.isConnected) {
+        graphStatusFilters.style.setProperty("--filter-indicator-x", `${activeButton.offsetLeft}px`);
+        graphStatusFilters.style.setProperty("--filter-indicator-width", `${activeButton.offsetWidth}px`);
+      }
+    };
+    const applyGraphFilterWithButtons = (filters = {}) => {
+      applyGraphFilter(filters);
+      updateGraphStatusButtons();
+    };
     if (root._sourceFilterHandler) {
       document.removeEventListener("aquatrace:source-filter", root._sourceFilterHandler);
     }
-    root._sourceFilterHandler = (event) => applyGraphFilter(event.detail);
+    root._sourceFilterHandler = (event) => applyGraphFilterWithButtons(event.detail);
     document.addEventListener("aquatrace:source-filter", root._sourceFilterHandler);
     const activeFilter = document.querySelector("[data-source-filter]");
     if (activeFilter) {
-      applyGraphFilter({
+      applyGraphFilterWithButtons({
         query: activeFilter.querySelector("[data-source-query]")?.value.trim().toLocaleLowerCase("id") || "",
         status: activeFilter.querySelector("[data-source-status]")?.value || ""
       });
+    } else {
+      updateGraphStatusButtons();
     }
     let zoom = 1;
     let dx = 0;
@@ -1258,7 +1379,6 @@
       flowToggle.title = paused ? "Aktifkan animasi aliran" : "Matikan animasi aliran";
     });
     toolbar.append(flowToggle);
-    let activePane = diagramPane;
     const setActiveView = (showMap) => {
       root.dataset.activeGraphView = showMap ? "map" : "diagram";
       viewSwitch.classList.toggle("is-map-active", showMap);
@@ -1266,23 +1386,8 @@
       mapTab.classList.toggle("is-active", showMap);
       diagramTab.setAttribute("aria-selected", String(!showMap));
       mapTab.setAttribute("aria-selected", String(showMap));
-      const nextPane = showMap ? mapPane : diagramPane;
-      const previousPane = activePane;
-      activePane = nextPane;
-      if (nextPane !== previousPane && window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        window.gsap.killTweensOf([previousPane, nextPane]);
-        nextPane.hidden = false;
-        window.gsap.fromTo(nextPane, { autoAlpha: 0, y: 12 }, {
-          autoAlpha: 1,
-          y: 0,
-          duration: .34,
-          ease: "power3.out",
-          onComplete: () => { previousPane.hidden = true; }
-        });
-      } else {
-        diagramPane.hidden = showMap;
-        mapPane.hidden = !showMap;
-      }
+      diagramPane.hidden = showMap;
+      mapPane.hidden = !showMap;
       if (showMap) {
         requestAnimationFrame(() => {
           initializeLeafletMap();
@@ -1349,7 +1454,8 @@
       resultPanel.append(element("h3", "", `Sumber bersih terdekat: ${result.name}`));
       resultPanel.append(element("p", "muted", `${result.distance_km} km · rute ${result.route.join(" → ")}`));
     }
-    content.replaceChildren(diagramPane, mapPane, tooltip);
+    content.replaceChildren(graphStatusFilters, diagramPane, mapPane, tooltip);
+    requestAnimationFrame(updateGraphStatusButtons);
     if (!viewSwitchHost) content.prepend(viewSwitch);
     document.body.append(detailBackdrop, detailPanel);
     if (result && (result.impacted || result.name)) content.append(resultPanel);
@@ -1490,7 +1596,6 @@
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
       if (!payload || !payload.data) throw new Error("Format data API tidak sesuai.");
-      setMetadata(root, payload);
       renderer(root, payload.data);
     } catch (error) {
       const detail = error.message || "Kesalahan tidak diketahui";

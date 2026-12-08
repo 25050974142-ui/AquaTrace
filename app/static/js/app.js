@@ -1,5 +1,78 @@
 (() => {
   document.addEventListener("DOMContentLoaded", () => {
+    const topbar = document.querySelector(".topbar");
+    if (topbar) {
+      let scrollUpdateScheduled = false;
+      const updateTopbar = () => {
+        topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+        scrollUpdateScheduled = false;
+      };
+      const scheduleTopbarUpdate = () => {
+        if (scrollUpdateScheduled) return;
+        scrollUpdateScheduled = true;
+        window.requestAnimationFrame(updateTopbar);
+      };
+      updateTopbar();
+      window.addEventListener("scroll", scheduleTopbarUpdate, { passive: true });
+    }
+
+    document.querySelectorAll("[data-status-progress]").forEach((card) => {
+      const progress = Number(card.dataset.statusProgress);
+      const fill = card.querySelector("[data-status-progress-fill]");
+      if (!fill || !Number.isFinite(progress)) return;
+      fill.style.width = `${Math.max(0, Math.min(100, progress))}%`;
+    });
+    document.querySelectorAll("[data-water-telemetry]").forEach((telemetry) => {
+      const tabs = Array.from(telemetry.querySelectorAll("[data-telemetry-tab]"));
+      const tabList = telemetry.querySelector(".telemetry-tabs");
+      const panel = telemetry.querySelector("[role='tabpanel']");
+      const readout = telemetry.querySelector(".telemetry-readout");
+      const title = readout?.querySelector("[data-telemetry-title]");
+      const range = readout?.querySelector("[data-telemetry-range]");
+      const description = readout?.querySelector("[data-telemetry-description]");
+      const scale = readout?.querySelector("[data-telemetry-scale]");
+      const gauge = readout?.querySelector("[data-telemetry-gauge]");
+      if (!tabs.length || !tabList || !title || !range || !description || !scale || !gauge) return;
+
+      const activateTab = (tab, moveFocus) => {
+        tabs.forEach((item) => {
+          const active = item === tab;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-selected", String(active));
+          item.tabIndex = active ? 0 : -1;
+        });
+        const progress = Number(tab.dataset.telemetryFill);
+        panel?.setAttribute("aria-labelledby", tab.id);
+        title.textContent = tab.dataset.telemetryTitle || tab.textContent.trim();
+        range.textContent = tab.dataset.telemetryRange || "Belum tersedia";
+        description.textContent = tab.dataset.telemetryDescription || "";
+        scale.textContent = tab.dataset.telemetryScale || "";
+        gauge.style.setProperty(
+          "--telemetry-fill",
+          `${Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : 0}%`
+        );
+        tabList.style.setProperty("--telemetry-offset", `${tab.offsetLeft}px`);
+        tabList.style.setProperty("--telemetry-width", `${tab.offsetWidth}px`);
+        if (moveFocus) tab.focus();
+      };
+
+      tabs.forEach((tab, index) => {
+        tab.addEventListener("click", () => activateTab(tab, false));
+        tab.addEventListener("keydown", (event) => {
+          let nextIndex = index;
+          if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+          else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+          else if (event.key === "Home") nextIndex = 0;
+          else if (event.key === "End") nextIndex = tabs.length - 1;
+          else return;
+          event.preventDefault();
+          activateTab(tabs[nextIndex], true);
+        });
+      });
+      const activeTab = tabs.find((tab) => tab.getAttribute("aria-selected") === "true") || tabs[0];
+      window.requestAnimationFrame(() => activateTab(activeTab, false));
+    });
+
     const thresholdPreset = document.querySelector("[data-threshold-preset]");
     const thresholdPresetId = document.getElementById("threshold-preset-id");
     if (thresholdPreset && thresholdPresetId) {
@@ -139,10 +212,6 @@
     };
     if (sourceLocationMap && window.L) {
       locationMap = window.L.map(sourceLocationMap).setView([-2.5, 118], 5);
-      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19,
-        attribution: "&copy; OpenStreetMap contributors",
-      }).addTo(locationMap);
       locationMap.on("click", (event) => {
         latitudeInput.value = event.latlng.lat.toFixed(7);
         longitudeInput.value = event.latlng.lng.toFixed(7);
@@ -351,6 +420,8 @@
       const status = sourceFilter.querySelector("[data-source-status]");
       const filterToggle = sourceFilter.querySelector("[data-filter-toggle]");
       const advancedFilters = sourceFilter.querySelector("[data-filter-advanced]");
+      const quickStatusButtons = Array.from(sourceFilter.querySelectorAll("[data-source-quick-status]"));
+      const resetLink = sourceFilter.querySelector("[data-source-reset]");
       const cards = Array.from(document.querySelectorAll("[data-source-card]"));
       const emptyState = document.querySelector("[data-source-empty]");
       const resultCount = document.querySelector("[data-source-result-count]");
@@ -362,29 +433,11 @@
           if (opening) {
             advancedFilters.hidden = false;
             advancedFilters.classList.add("is-open");
-            if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-              window.gsap.fromTo(advancedFilters, { height: 0, autoAlpha: 0 }, {
-                height: "auto",
-                autoAlpha: 1,
-                duration: .32,
-                ease: "power3.out",
-                clearProps: "height,opacity,visibility"
-              });
-            }
           } else {
             advancedFilters.classList.remove("is-open");
-            const finishClose = () => { advancedFilters.hidden = true; };
-            if (window.gsap && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-              window.gsap.to(advancedFilters, {
-                height: 0,
-                autoAlpha: 0,
-                duration: .24,
-                ease: "power2.in",
-                onComplete: finishClose
-              });
-            } else {
-              window.setTimeout(finishClose, 280);
-            }
+            window.setTimeout(() => {
+              if (!advancedFilters.classList.contains("is-open")) advancedFilters.hidden = true;
+            }, 280);
           }
         });
       }
@@ -409,93 +462,342 @@
           }
         });
         if (emptyState) emptyState.hidden = visibleCount > 0;
-        if (resultCount) resultCount.textContent = `${visibleCount} sumber`;
+        if (resultCount) resultCount.textContent = `${visibleCount} sumber ditampilkan`;
+        quickStatusButtons.forEach((button) => {
+          const selected = button.dataset.sourceQuickStatus === selectedStatus;
+          button.classList.toggle("is-active", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
         document.dispatchEvent(new CustomEvent("aquatrace:source-filter", {
           detail: { query: searchTerm, status: selectedStatus }
         }));
       };
       sourceFilter.addEventListener("input", applySourceFilter);
       sourceFilter.addEventListener("change", applySourceFilter);
+      sourceFilter.addEventListener("submit", (event) => {
+        const serverFilters = Array.from(sourceFilter.querySelectorAll("[name]"))
+          .filter((input) => !["q", "status"].includes(input.name))
+          .some((input) => input.value);
+        if (serverFilters) return;
+        event.preventDefault();
+        applySourceFilter();
+      });
       sourceFilter.addEventListener("reset", () => window.setTimeout(applySourceFilter, 0));
+      quickStatusButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          if (status) status.value = button.dataset.sourceQuickStatus;
+          applySourceFilter();
+        });
+      });
+      if (resetLink) {
+        resetLink.addEventListener("click", (event) => {
+          if (window.location.search) return;
+          event.preventDefault();
+          sourceFilter.querySelectorAll("input").forEach((input) => { input.value = ""; });
+          sourceFilter.querySelectorAll("select").forEach((select) => { select.value = ""; });
+          if (advancedFilters) {
+            advancedFilters.classList.remove("is-open");
+            advancedFilters.hidden = true;
+          }
+          if (filterToggle) filterToggle.setAttribute("aria-expanded", "false");
+          applySourceFilter();
+        });
+      }
+      applySourceFilter();
+    }
+
+    const liveFilterRoots = Array.from(document.querySelectorAll("[data-live-filter]"));
+    liveFilterRoots.forEach((root) => {
+      const form = root.querySelector("[data-live-filter-form]");
+      const query = root.querySelector("[data-live-search]");
+      const statusSelect = root.querySelector("[data-live-status-select]");
+      const quickStatusButtons = Array.from(root.querySelectorAll("[data-live-value]"));
+      const fromDate = root.querySelector("[data-live-date-from]");
+      const toDate = root.querySelector("[data-live-date-to]");
+      const items = Array.from(root.querySelectorAll("[data-live-filter-item]"));
+      const count = root.querySelector("[data-live-count]");
+      const empty = root.querySelector("[data-live-empty]");
+      const reset = root.querySelector("[data-live-reset]");
+      const hideTimers = new WeakMap();
+
+      const selectedStatus = () => statusSelect
+        ? statusSelect.value
+        : quickStatusButtons.find((button) => button.getAttribute("aria-pressed") === "true")?.dataset.liveValue || "";
+
+      const applyLiveFilter = () => {
+        const searchTerm = query ? query.value.trim().toLocaleLowerCase("id") : "";
+        const currentStatus = selectedStatus();
+        const startDate = fromDate ? fromDate.value : "";
+        const endDate = toDate ? toDate.value : "";
+        let visibleCount = 0;
+        items.forEach((item) => {
+          const itemText = (item.dataset.liveSearchText || item.textContent).toLocaleLowerCase("id");
+          const itemDate = item.dataset.liveDate || "";
+          const matches = itemText.includes(searchTerm)
+            && (!currentStatus || item.dataset.liveStatus === currentStatus)
+            && (!startDate || (itemDate && itemDate >= startDate))
+            && (!endDate || (itemDate && itemDate <= endDate));
+          const previousTimer = hideTimers.get(item);
+          if (previousTimer) window.clearTimeout(previousTimer);
+          if (matches) {
+            item.hidden = false;
+            window.requestAnimationFrame(() => item.classList.remove("is-filtering-out"));
+            visibleCount += 1;
+          } else {
+            item.classList.add("is-filtering-out");
+            hideTimers.set(item, window.setTimeout(() => { item.hidden = true; }, 160));
+          }
+        });
+        if (count) count.textContent = `${visibleCount} dari ${items.length} ditampilkan`;
+        if (empty) empty.hidden = visibleCount > 0;
+        quickStatusButtons.forEach((button) => {
+          const selected = button.dataset.liveValue === currentStatus;
+          button.classList.toggle("is-active", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
+      };
+      root._applyLiveFilter = applyLiveFilter;
+      form?.addEventListener("submit", (event) => {
+        event.preventDefault();
+        applyLiveFilter();
+      });
+      query?.addEventListener("input", applyLiveFilter);
+      statusSelect?.addEventListener("change", applyLiveFilter);
+      fromDate?.addEventListener("input", applyLiveFilter);
+      toDate?.addEventListener("input", applyLiveFilter);
+      fromDate?.addEventListener("change", applyLiveFilter);
+      toDate?.addEventListener("change", applyLiveFilter);
+      quickStatusButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          if (statusSelect) statusSelect.value = button.dataset.liveValue;
+          quickStatusButtons.forEach((item) => {
+            const selected = item === button;
+            item.classList.toggle("is-active", selected);
+            item.setAttribute("aria-pressed", String(selected));
+          });
+          applyLiveFilter();
+        });
+      });
+      reset?.addEventListener("click", (event) => {
+        if (window.location.search) return;
+        event.preventDefault();
+        form?.querySelectorAll("input").forEach((input) => { input.value = ""; });
+        form?.querySelectorAll("select").forEach((select) => { select.value = ""; });
+        quickStatusButtons.forEach((button) => {
+          const selected = button.dataset.liveValue === "";
+          button.classList.toggle("is-active", selected);
+          button.setAttribute("aria-pressed", String(selected));
+        });
+        applyLiveFilter();
+      });
+      applyLiveFilter();
+    });
+
+    document.addEventListener("aquatrace:live-filter-refresh", () => {
+      liveFilterRoots.forEach((root) => root._applyLiveFilter?.());
+    });
+
+    const comparePanel = document.querySelector("[data-source-compare]");
+    if (comparePanel) {
+      const compareButtons = Array.from(document.querySelectorAll("[data-compare-source]"));
+      const feedback = comparePanel.querySelector("[data-compare-feedback]");
+      const tableContainer = comparePanel.querySelector("[data-compare-table-container]");
+      const resetCompare = comparePanel.querySelector("[data-compare-reset]");
+      const selectedCards = new Set();
+      const statusLabels = {
+        BERSIH: "Bersih",
+        WASPADA: "Waspada",
+        TIDAK_LAYAK: "Tidak layak",
+        BELUM_DIUJI: "Belum diuji"
+      };
+      const createCompareTable = () => {
+        if (!tableContainer || selectedCards.size !== 2) {
+          tableContainer?.replaceChildren();
+          return;
+        }
+        const cards = [...selectedCards];
+        const table = document.createElement("table");
+        table.className = "source-compare-table";
+        const head = document.createElement("thead");
+        const headingRow = document.createElement("tr");
+        const parameterHeading = document.createElement("th");
+        parameterHeading.scope = "col";
+        parameterHeading.textContent = "Parameter";
+        headingRow.append(parameterHeading);
+        cards.forEach((card) => {
+          const heading = document.createElement("th");
+          heading.scope = "col";
+          heading.textContent = card.querySelector("h3")?.textContent.trim() || "Sumber air";
+          headingRow.append(heading);
+        });
+        head.append(headingRow);
+        const body = document.createElement("tbody");
+        const rows = [
+          ["Skor IKA AquaTrace", (card) => card.dataset.compareIka ? `${card.dataset.compareIka} / 100` : "Belum tersedia (turbiditas tidak lengkap)"],
+          ["Status kualitas", (card) => statusLabels[card.dataset.sourceStatus] || "Belum diklasifikasikan"],
+          ["pH", (card) => card.dataset.comparePh || "Belum tersedia"],
+          ["Kekeruhan", (card) => card.dataset.compareTurbidity ? `${card.dataset.compareTurbidity} NTU` : "Belum tersedia"],
+          ["TDS", (card) => card.dataset.compareTds ? `${card.dataset.compareTds} mg/L` : "Belum tersedia"]
+        ];
+        rows.forEach(([label, readValue]) => {
+          const row = document.createElement("tr");
+          const rowHeading = document.createElement("th");
+          rowHeading.scope = "row";
+          rowHeading.textContent = label;
+          row.append(rowHeading);
+          cards.forEach((card) => {
+            const cell = document.createElement("td");
+            cell.textContent = readValue(card);
+            row.append(cell);
+          });
+          body.append(row);
+        });
+        table.append(head, body);
+        tableContainer.replaceChildren(table);
+      };
+      const updateCompare = () => {
+        const selectedCount = selectedCards.size;
+        comparePanel.hidden = selectedCount === 0;
+        compareButtons.forEach((button) => {
+          const selected = selectedCards.has(button.closest("[data-source-card]"));
+          button.setAttribute("aria-pressed", String(selected));
+          button.textContent = selected ? "Dipilih" : "Bandingkan";
+          button.disabled = selectedCount === 2 && !selected;
+        });
+        if (feedback) {
+          feedback.textContent = selectedCount === 2
+            ? "Perbandingan dua sumber siap."
+            : `${selectedCount}/2 sumber dipilih. Pilih satu sumber lagi untuk membandingkan.`;
+        }
+        createCompareTable();
+      };
+      compareButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const card = button.closest("[data-source-card]");
+          if (!card) return;
+          if (selectedCards.has(card)) selectedCards.delete(card);
+          else if (selectedCards.size < 2) selectedCards.add(card);
+          else if (feedback) feedback.textContent = "Maksimal dua sumber dapat dibandingkan sekaligus.";
+          updateCompare();
+        });
+      });
+      resetCompare?.addEventListener("click", () => {
+        selectedCards.clear();
+        updateCompare();
+      });
+    }
+
+    const clientToast = (message, type) => {
+      let region = document.querySelector(".client-toast-region");
+      if (!region) {
+        region = document.createElement("section");
+        region.className = "toast-region client-toast-region";
+        region.setAttribute("aria-label", "Notifikasi");
+        region.setAttribute("aria-live", "polite");
+        document.body.append(region);
+      }
+      const toast = document.createElement("p");
+      toast.className = `toast toast-${type}`;
+      toast.setAttribute("role", type === "error" ? "alert" : "status");
+      toast.textContent = message;
+      region.replaceChildren(toast);
+      window.setTimeout(() => toast.remove(), 4200);
+    };
+    document.querySelectorAll("[data-copy-sample-id]").forEach((button) => {
+      button.addEventListener("click", async () => {
+        const value = button.dataset.copyText;
+        const feedback = button.parentElement?.querySelector("[data-copy-feedback]")
+          || document.querySelector("[data-copy-feedback]");
+        if (!value) {
+          const errorMessage = "Kode sampel tidak tersedia untuk disalin.";
+          if (feedback) feedback.textContent = errorMessage;
+          clientToast(errorMessage, "error");
+          return;
+        }
+        button.disabled = true;
+        try {
+          if (navigator.clipboard?.writeText && window.isSecureContext) {
+            await navigator.clipboard.writeText(value);
+          } else {
+            const temporaryInput = document.createElement("textarea");
+            temporaryInput.value = value;
+            temporaryInput.setAttribute("readonly", "");
+            temporaryInput.style.position = "fixed";
+            temporaryInput.style.opacity = "0";
+            document.body.append(temporaryInput);
+            temporaryInput.select();
+            const copied = document.execCommand("copy");
+            temporaryInput.remove();
+            if (!copied) throw new Error("Browser tidak mengizinkan penyalinan otomatis.");
+          }
+          if (feedback) feedback.textContent = `Kode sampel ${value} berhasil disalin.`;
+          clientToast(`Kode sampel ${value} disalin.`, "success");
+        } catch (error) {
+          const errorMessage = error.message || "Kode sampel gagal disalin.";
+          if (feedback) feedback.textContent = errorMessage;
+          clientToast(errorMessage, "error");
+        } finally {
+          button.disabled = false;
+        }
+      });
+    });
+
+    const sampleStepper = document.querySelector("[data-sample-stepper]");
+    if (sampleStepper) {
+      const stepDetail = document.querySelector("[data-track-step-detail]");
+      const currentStep = Number(sampleStepper.dataset.currentStep);
+      const summaries = [
+        "Pengajuan sampel diterima AquaTrace.",
+        "Sampel menunggu giliran pemeriksaan di antrean.",
+        "Petugas laboratorium sedang menangani sampel.",
+        "Tahap pemeriksaan selesai. Lihat hasil yang tercatat pada kartu hasil."
+      ];
+      sampleStepper.querySelectorAll("[data-track-step]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const selectedStep = Number(button.dataset.trackStep);
+          sampleStepper.querySelectorAll("[data-track-step]").forEach((item) => {
+            const selected = item === button;
+            item.classList.toggle("is-selected", selected);
+            item.setAttribute("aria-pressed", String(selected));
+          });
+          if (stepDetail) {
+            stepDetail.textContent = selectedStep <= currentStep
+              ? summaries[selectedStep]
+              : "Tahap ini belum dimulai. Progres akan diperbarui saat status sampel berubah.";
+          }
+        });
+      });
     }
 
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const gsap = window.gsap;
-    if (gsap) document.documentElement.classList.add("gsap-ready");
-    if (gsap && !prefersReducedMotion) {
-      if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger);
+    const revealTargets = [...document.querySelectorAll(
+      ".landing-hero, .landing-section, .landing-cta, .dashboard-intro, .metric-card, .visual-card, .public-status-card, .public-source-card, .form-card, .auth-aside, .workspace-activity .panel"
+    )];
+    revealTargets.forEach((target, index) => {
+      target.classList.add("reveal-on-scroll");
+      target.style.setProperty("--reveal-delay", `${Math.min(index % 5, 4) * 65}ms`);
+    });
 
-      const pageIntros = gsap.utils.toArray(
-        ".staff-main .dashboard-intro, .citizen-content .dashboard-intro, .auth-aside, .auth-card, .workspace-metrics .metric-card, .citizen-metrics .metric-card"
-      );
-      if (pageIntros.length) {
-        gsap.fromTo(pageIntros, { autoAlpha: 0, y: 22 }, {
-          autoAlpha: 1,
-          y: 0,
-          duration: .6,
-          stagger: .08,
-          ease: "power3.out",
-          clearProps: "opacity,visibility,transform"
-        });
-      }
+    const animateCounter = (element) => {
+      const target = Number(element.dataset.countUp);
+      if (!Number.isFinite(target)) return;
+      const decimals = Number(element.dataset.countDecimals || 0);
+      const suffix = element.dataset.countSuffix || "";
+      const startedAt = performance.now();
+      const render = (now) => {
+        const progress = Math.min((now - startedAt) / 1050, 1);
+        const eased = 1 - (1 - progress) ** 3;
+        const value = target * eased;
+        element.textContent = `${value.toFixed(decimals)}${suffix}`;
+        if (progress < 1) window.requestAnimationFrame(render);
+      };
+      element.textContent = `${(0).toFixed(decimals)}${suffix}`;
+      window.requestAnimationFrame(render);
+    };
 
-      const publicHero = document.querySelector(".public-hero");
-      const statusCards = gsap.utils.toArray("[data-public-status-card]");
-      if (publicHero) {
-        const intro = gsap.timeline({ defaults: { duration: .6, ease: "power3.out" } });
-        intro
-          .from(".public-hero-copy .public-hero-topline", { autoAlpha: 0, y: 18 })
-          .from(".public-hero h1", { autoAlpha: 0, y: 28, scale: .97 }, "-=.36")
-          .from(".public-hero .lead", { autoAlpha: 0, y: 22 }, "-=.36")
-          .from(".public-hero-action", { autoAlpha: 0, y: 16, scale: .96 }, "-=.32")
-          .from(statusCards, { autoAlpha: 0, y: 30, scale: .94, stagger: .11 }, "-=.12");
-      }
-
-      gsap.utils.toArray("[data-count-up]").forEach((element) => {
-        const target = Number(element.dataset.countUp);
-        if (!Number.isFinite(target)) return;
-        const decimals = Number(element.dataset.countDecimals || 0);
-        const suffix = element.dataset.countSuffix || "";
-        const counter = { value: 0 };
-        gsap.to(counter, {
-          value: target,
-          duration: 1.15,
-          delay: publicHero ? .75 : .1,
-          ease: "power3.out",
-          onUpdate: () => { element.textContent = `${counter.value.toFixed(decimals)}${suffix}`; }
-        });
-      });
-
-      if (window.ScrollTrigger) {
-        gsap.utils.toArray(".visual-card, .public-source-card, .workspace-activity .panel").forEach((element) => {
-          gsap.from(element, {
-            autoAlpha: 0,
-            y: 26,
-            duration: .6,
-            ease: "power3.out",
-            immediateRender: false,
-            scrollTrigger: { trigger: element, start: "top bottom", once: true }
-          });
-        });
-      }
-
-      gsap.utils.toArray(".public-bubbles span").forEach((bubble) => {
-        const duration = gsap.utils.random(8, 15);
-        gsap.fromTo(bubble, {
-          y: "14vh",
-          x: gsap.utils.random(-14, 14),
-          autoAlpha: 0
-        }, {
-          y: "-115vh",
-          x: `+=${gsap.utils.random(-20, 20)}`,
-          autoAlpha: gsap.utils.random(.35, .8),
-          duration,
-          delay: gsap.utils.random(0, duration),
-          repeat: -1,
-          ease: "none"
-        });
-      });
-    } else if (!prefersReducedMotion && "IntersectionObserver" in window) {
+    if (prefersReducedMotion || !("IntersectionObserver" in window)) {
+      revealTargets.forEach((target) => target.classList.add("is-revealed"));
+    } else {
       const revealObserver = new IntersectionObserver((entries, observer) => {
         entries.forEach((entry) => {
           if (!entry.isIntersecting) return;
@@ -503,28 +805,16 @@
           observer.unobserve(entry.target);
         });
       }, { threshold: 0.08, rootMargin: "0px 0px -24px 0px" });
-      document.querySelectorAll(".dashboard-intro, .metric-card, .visual-card, .public-status-card, .public-source-card, .form-card, .auth-aside").forEach((target) => {
-        target.classList.add("fallback-reveal");
-        revealObserver.observe(target);
-      });
-    }
-
-    if (!gsap && !prefersReducedMotion) {
-      document.querySelectorAll("[data-count-up]").forEach((element) => {
-        const target = Number(element.dataset.countUp);
-        if (!Number.isFinite(target)) return;
-        const suffix = element.dataset.countSuffix || "";
-        const decimals = Number(element.dataset.countDecimals || 0);
-        const startedAt = performance.now();
-        const animate = (now) => {
-          const progress = Math.min((now - startedAt) / 850, 1);
-          const eased = 1 - (1 - progress) ** 3;
-          const current = Math.round(target * eased * (10 ** decimals)) / (10 ** decimals);
-          element.textContent = `${current.toFixed(decimals)}${suffix}`;
-          if (progress < 1) window.requestAnimationFrame(animate);
-        };
-        element.textContent = `${(0).toFixed(decimals)}${suffix}`;
-        window.requestAnimationFrame(animate);
+      revealTargets.forEach((target) => revealObserver.observe(target));
+      const counterObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          animateCounter(entry.target);
+          observer.unobserve(entry.target);
+        });
+      }, { threshold: 0.45 });
+      document.querySelectorAll("[data-count-up]").forEach((counter) => {
+        counterObserver.observe(counter);
       });
     }
 
@@ -532,12 +822,14 @@
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
       window.matchMedia("(hover: hover) and (pointer: fine)").matches
     ) {
-      document.querySelectorAll(".metric-card, .highlight-card, .visual-card, .public-kpi-card, .public-filter, .public-source-card").forEach((card) => {
+      document.querySelectorAll(".bento-card, .feature-card, .metric-card, .highlight-card, .visual-card, .public-kpi-card, .public-filter, .public-source-card").forEach((card) => {
         card.classList.add("has-tilt");
         card.addEventListener("pointermove", (event) => {
           const bounds = card.getBoundingClientRect();
           const x = (event.clientX - bounds.left) / bounds.width;
           const y = (event.clientY - bounds.top) / bounds.height;
+          card.style.setProperty("--mouse-x", `${x * 100}%`);
+          card.style.setProperty("--mouse-y", `${y * 100}%`);
           card.style.setProperty("--tilt-x", `${(0.5 - y) * 7}deg`);
           card.style.setProperty("--tilt-y", `${(x - 0.5) * 9}deg`);
           card.style.setProperty("--glare-x", `${x * 100}%`);
@@ -546,24 +838,29 @@
         card.addEventListener("pointerleave", () => {
           card.style.setProperty("--tilt-x", "0deg");
           card.style.setProperty("--tilt-y", "0deg");
+          card.style.setProperty("--mouse-x", "50%");
+          card.style.setProperty("--mouse-y", "50%");
         });
       });
 
-      document.querySelectorAll("[data-water-orb]").forEach((orb) => {
-        const visual = orb.closest(".auth-visual");
-        if (!visual) return;
-        visual.addEventListener("pointermove", (event) => {
-          const bounds = visual.getBoundingClientRect();
-          const x = (event.clientX - bounds.left) / bounds.width;
-          const y = (event.clientY - bounds.top) / bounds.height;
-          orb.style.setProperty("--orb-tilt-x", `${(0.5 - y) * 12}deg`);
-          orb.style.setProperty("--orb-tilt-y", `${(x - 0.5) * 14}deg`);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        document.querySelectorAll("[data-water-orb]").forEach((visual) => {
+          const panel = visual.closest(".auth-aside");
+          if (!panel) return;
+          panel.addEventListener("pointermove", (event) => {
+            if (event.pointerType !== "mouse") return;
+            const bounds = panel.getBoundingClientRect();
+            const x = (event.clientX - bounds.left) / bounds.width;
+            const y = (event.clientY - bounds.top) / bounds.height;
+            panel.style.setProperty("--auth-photo-x", `${50 + (x - 0.5) * 3}%`);
+            panel.style.setProperty("--auth-photo-y", `${55 + (y - 0.5) * 3}%`);
+          });
+          panel.addEventListener("pointerleave", () => {
+            panel.style.setProperty("--auth-photo-x", "50%");
+            panel.style.setProperty("--auth-photo-y", "55%");
+          });
         });
-        visual.addEventListener("pointerleave", () => {
-          orb.style.setProperty("--orb-tilt-x", "0deg");
-          orb.style.setProperty("--orb-tilt-y", "0deg");
-        });
-      });
+      }
     }
 
     const dialog = document.getElementById("confirm-dialog");
