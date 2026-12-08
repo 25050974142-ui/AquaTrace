@@ -118,6 +118,9 @@ def _migrate_sqlite_tables(connection):
                 for check in checks
             )
         ):
+            from app.models import DiagnosisThresholdConfig
+
+            DiagnosisThresholdConfig.__table__.create(bind=connection, checkfirst=True)
             _rebuild_sqlite_table(connection, TestResult, "test_results")
 
 

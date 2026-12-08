@@ -1,7 +1,8 @@
 from app import db
 from app.ds.linked_list import LinkedList
 from app.models import Sample, TestResult, WaterSource
-from app.services.diagnosis import evaluate_measurements
+from app.services.diagnosis import evaluate_measurements, get_active_thresholds
+from app.services.lab_activity import record_lab_activity
 from app.services.undo import (
     recalculate_source_status,
     record_action,
@@ -67,6 +68,15 @@ def delete_history_entry(source_id, result_id, user_id=None):
             sample.status = "menunggu"
         db.session.flush()
         recalculate_source_status(source)
+        record_lab_activity(
+            "hasil_dihapus",
+            (
+                f"Hasil #{persisted.id} dari {source.nama} dihapus; "
+                "sampel dikembalikan ke antrean."
+            ),
+            actor_id=user_id,
+            sample_id=sample.id if sample is not None else persisted.sample_id,
+        )
         db.session.commit()
         return result
     except Exception:
@@ -94,13 +104,19 @@ def correct_history_entry(source_id, result_id, measurements, user_id=None):
         if persisted.sumber_data == "publikasi":
             raise ValueError("Hasil publikasi tidak dapat dikoreksi dengan ambang contoh.")
         before = snapshot_test_result(persisted)
-        verdict, trace = evaluate_measurements(measurements)
+        active_thresholds = get_active_thresholds()
+        verdict, trace = evaluate_measurements(measurements, active_thresholds)
         persisted.ph = float(measurements["ph"])
         persisted.kekeruhan_ntu = float(measurements["kekeruhan_ntu"])
         persisted.tds_mgl = float(measurements["tds_mgl"])
         persisted.sisa_klorin_mgl = float(measurements["sisa_klorin_mgl"])
         persisted.vonis = verdict
         persisted.jejak_keputusan = " → ".join(trace)
+        persisted.threshold_config_id = active_thresholds["CONFIG_ID"]
+        persisted.review_status = "menunggu_telaah"
+        persisted.reviewed_by = None
+        persisted.reviewed_at = None
+        persisted.review_note = None
         if user_id is not None:
             record_action(
                 user_id,
@@ -113,6 +129,16 @@ def correct_history_entry(source_id, result_id, measurements, user_id=None):
             )
         db.session.flush()
         recalculate_source_status(source)
+        record_lab_activity(
+            "hasil_dikoreksi",
+            (
+                f"Hasil #{persisted.id} dari {source.nama} dikoreksi; "
+                "telaah internal diatur ulang."
+            ),
+            actor_id=user_id,
+            sample_id=persisted.sample_id,
+            test_result_id=persisted.id,
+        )
         db.session.commit()
         return persisted
     except Exception:

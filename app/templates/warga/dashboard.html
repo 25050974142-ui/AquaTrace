@@ -30,9 +30,20 @@
         <div class="record-heading"><span class="record-icon material-symbols-outlined" aria-hidden="true">water_drop</span><h3>{{ source.nama }}</h3></div>
         <p class="muted">{{ source.tipe|replace("_", " ")|capitalize }}</p>
         {% set provenance_source = source.sumber_data|upper %}{% set provenance_simulated = source.is_simulated %}{% include "partials/_provenance_badge.html" %}
-        {% if source.status_verifikasi == "menunggu" %}{% set status = "menunggu_verifikasi" %}{% include "partials/_status_badge.html" %}
-        {% elif source.status_verifikasi == "ditolak" %}{% set status = "ditolak" %}{% include "partials/_status_badge.html" %}{% endif %}
-        {% set status = source.status_terakhir %}{% include "partials/_status_badge.html" %}
+        {% if source.status_verifikasi == "menunggu" %}
+        {% set status = "menunggu_verifikasi" %}{% include "partials/_status_badge.html" %}
+        {% elif source.status_verifikasi == "ditolak" %}
+        {% set status = "ditolak" %}{% include "partials/_status_badge.html" %}
+        {% else %}
+        <p>Status verifikasi: <strong>{{ source.status_verifikasi|replace("_", " ")|title }}</strong></p>
+        {% endif %}
+        {% set latest_result = latest_results.get(source.id) %}
+        {% if latest_result %}
+        <p>Status kualitas: <strong>{{ latest_result.vonis or "Belum diklasifikasikan" }}</strong></p>
+        <p>Status hasil: {{ review_status_labels.get(latest_result.review_status, latest_result.review_status|replace("_", " ")|title) }}</p>
+        {% else %}
+        <p class="muted">Belum ada hasil pemeriksaan yang dapat diakses.</p>
+        {% endif %}
         <a class="text-link" href="{{ url_for('warga.riwayat_sumber', source_id=source.id) }}">Detail dan riwayat <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
       </article>
       {% else %}
@@ -44,7 +55,7 @@
   <section class="dashboard-list-section" aria-labelledby="my-samples-title">
     <div class="panel-heading">
       <div><p class="eyebrow">PEMERIKSAAN</p><h2 id="my-samples-title">Sampel saya</h2></div>
-      <a class="text-link" href="{{ url_for('warga.sampel_baru') }}">Ajukan sampel <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <a class="text-link" href="{{ url_for('warga.daftar_sampel') }}">Lihat semua pengajuan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
     </div>
     <div class="card-grid">
       {% for sample in samples %}

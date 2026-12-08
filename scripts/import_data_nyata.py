@@ -667,6 +667,7 @@ def import_publication_results(path):
                         "contoh AquaTrace."
                     ),
                     sumber_data="publikasi",
+                    review_status="tidak_perlu_telaah",
                     referensi=result_ref,
                     tanggal_pengambilan=row["date"],
                 )

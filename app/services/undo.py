@@ -5,6 +5,7 @@ from datetime import date, datetime
 from app import db
 from app.ds.stack import Stack
 from app.models import EntryAction, Sample, TestResult, WaterSource
+from app.services.lab_activity import record_lab_activity
 
 ACTION_LABELS = {
     "simpan_hasil": "Simpan hasil uji",
@@ -69,6 +70,11 @@ def snapshot_test_result(result):
             else None
         ),
         "diuji_oleh": result.diuji_oleh,
+        "review_status": result.review_status,
+        "reviewed_by": result.reviewed_by,
+        "reviewed_at": result.reviewed_at.isoformat() if result.reviewed_at else None,
+        "review_note": result.review_note,
+        "threshold_config_id": result.threshold_config_id,
         "created_at": result.created_at.isoformat(),
     }
 
@@ -90,6 +96,8 @@ def _result_from_snapshot(snapshot):
         values["tanggal_pengambilan"] = date.fromisoformat(
             values["tanggal_pengambilan"]
         )
+    if values.get("reviewed_at"):
+        values["reviewed_at"] = datetime.fromisoformat(values["reviewed_at"])
     values["created_at"] = datetime.fromisoformat(values["created_at"])
     return TestResult(**values)
 
@@ -146,8 +154,22 @@ def _undo_action(action):
                 "sisa_klorin_mgl",
                 "vonis",
                 "jejak_keputusan",
+                "review_status",
+                "reviewed_by",
+                "review_note",
             ):
-                setattr(result, field, before[field])
+                setattr(
+                    result,
+                    field,
+                    before.get(field, "menunggu_telaah" if field == "review_status" else None),
+                )
+                if field == "reviewed_by" and before.get("reviewed_by") is not None:
+                    result.reviewed_by = before["reviewed_by"]
+            result.reviewed_at = (
+                datetime.fromisoformat(before["reviewed_at"])
+                if before.get("reviewed_at")
+                else None
+            )
             sample_id_outcome = result.sample_id
         elif action.aksi == "hapus_hasil":
             before = payload["result"]
@@ -181,6 +203,25 @@ def _undo_action(action):
 
         db.session.flush()
         recalculate_source_status(source)
+        if action.aksi == "simpan_hasil":
+            summary = (
+                f"Undo menghapus hasil #{result_id} untuk sampel "
+                f"#{sample_id_outcome}; sampel kembali menunggu."
+            )
+            activity_result_id = None
+        elif action.aksi == "koreksi_hasil":
+            summary = f"Undo memulihkan nilai sebelumnya pada hasil #{result_id}."
+            activity_result_id = result_id
+        else:
+            summary = f"Undo memulihkan hasil #{result_id} yang sebelumnya dihapus."
+            activity_result_id = result_id
+        record_lab_activity(
+            "hasil_diurungkan",
+            summary,
+            actor_id=action.user_id,
+            sample_id=sample_id_outcome,
+            test_result_id=activity_result_id,
+        )
         db.session.delete(action)
         db.session.commit()
         return UndoOutcome(action.aksi, result_id, sample_id_outcome)

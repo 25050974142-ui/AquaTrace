@@ -1,0 +1,212 @@
+{% extends "layout_staf.html" %}
+{% block title %}Simulasi IoT — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">ADMIN / PETUGAS LAB · SIMULASI SENSOR</p>
+  <h1>Simulasi pembacaan IoT</h1>
+  <p class="lead">Uji parameter pembacaan sensor melalui pohon diagnosis aktif. Pembacaan ini tidak disimpan dan tidak mengubah status sumber air.</p>
+  {% include "partials/_threshold_notice.html" %}
+
+  <article class="iot-simulation-card" data-iot-simulation{% if verdict %} data-verdict="{{ verdict }}"{% endif %}>
+    <div class="iot-simulation-heading">
+      <div>
+        <p class="eyebrow">ALUR PERANGKAT</p>
+        <h2>Sensor → ESP8266 → AquaTrace</h2>
+      </div>
+      <span class="iot-status-light" data-iot-status><span></span><b data-iot-status-text>{% if verdict %}Pembacaan selesai{% else %}Siap menerima{% endif %}</b></span>
+    </div>
+
+    <div class="iot-circuit-scroll">
+      <svg class="iot-circuit-svg" viewBox="0 0 1120 430" role="img" aria-labelledby="iot-diagram-title iot-diagram-description">
+        <title id="iot-diagram-title">Ilustrasi rangkaian simulasi pemantauan air AquaTrace</title>
+        <desc id="iot-diagram-description">Probe sensor membaca sampel air, Arduino meneruskan data ke modul ESP8266, lalu server AquaTrace menampilkan hasil screening.</desc>
+        <defs>
+          <linearGradient id="iot-water" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#56d6dc" stop-opacity=".82"/>
+            <stop offset="1" stop-color="#1488a5" stop-opacity=".94"/>
+          </linearGradient>
+          <linearGradient id="iot-board" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#278d83"/>
+            <stop offset="1" stop-color="#155f65"/>
+          </linearGradient>
+          <linearGradient id="iot-uno" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3f86b0"/>
+            <stop offset="1" stop-color="#17618b"/>
+          </linearGradient>
+          <filter id="iot-shadow" x="-20%" y="-20%" width="140%" height="150%">
+            <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#173f50" flood-opacity=".14"/>
+          </filter>
+        </defs>
+
+        <rect x="8" y="8" width="1104" height="414" rx="22" fill="#f3f8f8" stroke="#dbe8e9"/>
+        <path d="M24 64H1096" stroke="#e1ebeb"/>
+        <text x="36" y="42" class="iot-svg-kicker">SIMULASI ALUR PEMBACAAN · BUKAN KONEKSI HARDWARE AKTUAL</text>
+
+        <g data-iot-stage="sensor">
+          <text x="46" y="94" class="iot-svg-heading">1 · SAMPEL &amp; SENSOR</text>
+          <g filter="url(#iot-shadow)">
+            <path d="M40 166h185l-17 186q-2 17-20 17H77q-18 0-20-17z" fill="#fff" fill-opacity=".72" stroke="#93b9c3" stroke-width="3"/>
+            <path d="M57 249q32-11 65 0t66 0l-9 101q-2 10-13 10H80q-11 0-13-10z" fill="url(#iot-water)"/>
+            <path d="M57 249q32-11 65 0t66 0" fill="none" stroke="#a9f4ed" stroke-width="4"/>
+            <path d="M86 190v125" stroke="#293945" stroke-width="12" stroke-linecap="round"/>
+            <path d="M86 192v111" stroke="#ecf1f3" stroke-width="5" stroke-linecap="round"/>
+            <path d="M86 314v20" stroke="#2d4955" stroke-width="12" stroke-linecap="round"/>
+            <path d="M130 182v132" stroke="#344856" stroke-width="10" stroke-linecap="round"/>
+            <path d="M130 188v62" stroke="#f4fbfc" stroke-width="4"/>
+            <path d="M130 255v58" stroke="#71d2cb" stroke-width="6"/>
+            <path d="M174 192v121" stroke="#4d5964" stroke-width="10" stroke-linecap="round"/>
+            <path d="M174 199v50" stroke="#d9e3e7" stroke-width="4"/>
+            <path d="M174 258v55" stroke="#f7c66a" stroke-width="6"/>
+          </g>
+          <text x="45" y="391" class="iot-svg-label">Probe pH · kekeruhan · TDS · Cl₂</text>
+          <text x="45" y="407" class="iot-svg-muted">Nilai uji ditampilkan langsung di bawah</text>
+          <path d="M83 183C83 138 250 137 295 177" class="iot-wire-line wire-red"/>
+          <path d="M130 178C156 135 252 145 300 185" class="iot-wire-line wire-green"/>
+          <path d="M174 188C212 163 255 170 306 194" class="iot-wire-line wire-yellow"/>
+        </g>
+
+        <path d="M268 238H311" class="iot-wire-line wire-blue"/>
+        <path d="M268 248H311" class="iot-wire-line wire-black"/>
+
+        <g data-iot-stage="controller" filter="url(#iot-shadow)">
+          <text x="311" y="94" class="iot-svg-heading">2 · KONTROLER</text>
+          <rect x="308" y="151" width="326" height="186" rx="24" fill="url(#iot-uno)" stroke="#154d6e" stroke-width="3"/>
+          <rect x="280" y="211" width="42" height="65" rx="5" fill="#b9c4c7" stroke="#69777e" stroke-width="3"/>
+          <rect x="283" y="220" width="22" height="47" rx="3" fill="#4a555a"/>
+          <rect x="328" y="163" width="28" height="28" rx="4" fill="#d2dee0" stroke="#56707a" stroke-width="2"/>
+          <circle cx="337" cy="177" r="5" fill="#5a6d74"/>
+          <rect x="374" y="190" width="98" height="72" rx="5" fill="#173c53" stroke="#8db1bc" stroke-width="3"/>
+          <text x="389" y="220" fill="#cfe5e7" font-size="12" font-weight="800" class="iot-svg-board-text">ATmega328P</text>
+          <path d="M386 233h70M386 242h52" stroke="#7398a5" stroke-width="3"/>
+          <rect x="495" y="174" width="45" height="34" rx="5" fill="#d4e0df" stroke="#244d64" stroke-width="3"/>
+          <rect x="552" y="183" width="54" height="48" rx="7" fill="#183f54" stroke="#8cb2bd" stroke-width="2"/>
+          <circle cx="579" cy="207" r="12" fill="#223f4c" stroke="#d3a949" stroke-width="3"/>
+          <g fill="#e5c55e">
+            <circle cx="332" cy="325" r="5"/><circle cx="352" cy="325" r="5"/><circle cx="372" cy="325" r="5"/><circle cx="392" cy="325" r="5"/>
+            <circle cx="412" cy="325" r="5"/><circle cx="432" cy="325" r="5"/><circle cx="452" cy="325" r="5"/><circle cx="472" cy="325" r="5"/>
+            <circle cx="492" cy="325" r="5"/><circle cx="512" cy="325" r="5"/><circle cx="532" cy="325" r="5"/><circle cx="552" cy="325" r="5"/>
+            <circle cx="572" cy="325" r="5"/><circle cx="592" cy="325" r="5"/>
+          </g>
+          <text x="404" y="291" fill="#edf8f7" font-size="17" font-weight="800" class="iot-svg-board-text">ARDUINO UNO</text>
+          <text x="383" y="372" class="iot-svg-label">Konversi &amp; kirim pembacaan</text>
+        </g>
+
+        <path d="M635 223H684" class="iot-wire-line wire-orange"/>
+        <path d="M635 234H684" class="iot-wire-line wire-green"/>
+        <path d="M635 245H684" class="iot-wire-line wire-black"/>
+
+        <g data-iot-stage="controller">
+          <text x="675" y="94" class="iot-svg-heading">3 · KONEKSI WI-FI</text>
+          <g filter="url(#iot-shadow)">
+            <rect x="682" y="184" width="170" height="118" rx="15" fill="url(#iot-board)" stroke="#174c52" stroke-width="3"/>
+            <rect x="698" y="200" width="40" height="37" rx="5" fill="#152d35" stroke="#adbec0" stroke-width="2"/>
+            <path d="M704 225q14-18 28 0M710 225q8-10 16 0M717 225h2" fill="none" stroke="#d7e2dc" stroke-width="2"/>
+            <rect x="753" y="203" width="64" height="55" rx="4" fill="#253b3c" stroke="#89a5a1" stroke-width="2"/>
+            <path d="M744 195v-10m11 10v-10m11 10v-10m11 10v-10m11 10v-10m11 10v-10m11 10v-10m11 10v-10" stroke="#d9bd6c" stroke-width="3"/>
+            <path d="M744 291v10m11-10v10m11-10v10m11-10v10m11-10v10m11-10v10m11-10v10m11-10v10" stroke="#d9bd6c" stroke-width="3"/>
+            <circle cx="832" cy="276" r="5" fill="#e5c55e"/>
+          </g>
+          <text x="729" y="279" fill="#e8f4ef" font-size="13" font-weight="800" class="iot-svg-board-text">ESP8266</text>
+          <path d="M792 176q18-20 36 0M799 183q11-12 22 0M808 189q3-4 6 0" fill="none" stroke="#1287a0" stroke-width="3" stroke-linecap="round"/>
+          <text x="695" y="345" class="iot-svg-label">Paket data dikirim</text>
+        </g>
+
+        <path d="M852 241C887 241 884 178 917 178" class="iot-wire-line wire-wifi"/>
+        <g class="iot-wifi-pulse" aria-hidden="true">
+          <path d="M874 199q18-18 36 0M880 207q12-12 24 0M888 214q4-4 8 0" fill="none" stroke="#1597bb" stroke-width="3" stroke-linecap="round"/>
+        </g>
+
+        <g data-iot-stage="server">
+          <text x="903" y="94" class="iot-svg-heading">4 · HASIL DI AQUATRACE</text>
+          <g filter="url(#iot-shadow)">
+            <rect x="908" y="132" width="172" height="209" rx="18" fill="#fff" stroke="#cfdee3" stroke-width="2"/>
+            <rect x="920" y="145" width="148" height="29" rx="8" fill="#102c42"/>
+            <circle cx="933" cy="159" r="4" fill="#58d5b1"/>
+            <text x="946" y="163" fill="#eaf7fa" font-size="10" font-weight="700">AQUATRACE / SCREENING</text>
+            <rect x="922" y="188" width="144" height="93" rx="10" fill="#eff8f8"/>
+            <text x="934" y="208" class="iot-svg-muted">STATUS AIR</text>
+            <text x="934" y="237" class="iot-outcome-text" data-iot-result>{% if verdict %}{{ verdict|replace("_", " ") }}{% else %}MENUNGGU{% endif %}</text>
+            <path d="M934 253h113" stroke="#d5e5e8" stroke-width="3"/>
+            <circle cx="938" cy="299" r="5" fill="#32b890"/>
+            <text x="950" y="303" class="iot-svg-small">Ambang diagnosis aktif</text>
+            <text x="922" y="326" class="iot-svg-muted">Nilai simulasi · tidak tersimpan</text>
+          </g>
+        </g>
+
+        <g class="iot-data-packet" aria-hidden="true">
+          <circle r="6" fill="#ffb648"><animateMotion dur="1.5s" repeatCount="indefinite" path="M84 183C83 138 250 137 295 177L635 234L684 234"/></circle>
+          <circle r="5" fill="#17a7bc"><animateMotion dur="1.7s" repeatCount="indefinite" path="M852 241C887 241 884 178 917 178"/></circle>
+        </g>
+      </svg>
+    </div>
+    <div class="iot-readout-strip" aria-label="Nilai sensor simulasi">
+      <span><b>pH</b><strong data-iot-readout="ph">{{ measurements.ph if measurements else "—" }}</strong></span>
+      <span><b>Kekeruhan</b><strong data-iot-readout="kekeruhan_ntu">{{ measurements.kekeruhan_ntu if measurements else "—" }} NTU</strong></span>
+      <span><b>TDS</b><strong data-iot-readout="tds_mgl">{{ measurements.tds_mgl if measurements else "—" }} mg/L</strong></span>
+      <span><b>Sisa klorin</b><strong data-iot-readout="sisa_klorin_mgl">{{ measurements.sisa_klorin_mgl if measurements else "—" }} mg/L</strong></span>
+    </div>
+
+    <div class="iot-process" aria-label="Tahapan proses">
+      <span data-iot-step="1" class="is-active"><b>1</b>Sensor membaca</span>
+      <span data-iot-step="2"><b>2</b>ESP8266 mengirim</span>
+      <span data-iot-step="3"><b>3</b>Server memvalidasi</span>
+      <span data-iot-step="4"><b>4</b>Hasil diagnosis</span>
+    </div>
+  </article>
+
+  <article class="empty-card">
+    <h2>Masukkan pembacaan</h2>
+    <div class="iot-scenarios" aria-label="Contoh skenario simulasi">
+      <button type="button" class="iot-scenario" data-iot-scenario="clean" data-values="7.2,1.5,180,0.3"><span class="status-badge status-clean">BERSIH</span><small>Nilai dalam rentang</small></button>
+      <button type="button" class="iot-scenario" data-iot-scenario="warning" data-values="7.0,8,350,0.1"><span class="status-badge status-warning">WASPADA</span><small>Kekeruhan/TDS tinggi</small></button>
+      <button type="button" class="iot-scenario" data-iot-scenario="unsafe" data-values="5.5,2,180,0.3"><span class="status-badge status-critical">TIDAK_LAYAK</span><small>pH di luar rentang</small></button>
+    </div>
+    <form method="post" data-iot-form>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="iot-ph">pH (0–14)</label>
+      <input id="iot-ph" name="ph" type="number" step="any" min="0" max="14" value="{{ measurements.ph if measurements else '' }}" required>
+
+      <label for="iot-turbidity">Kekeruhan (0–1000 NTU)</label>
+      <input id="iot-turbidity" name="kekeruhan_ntu" type="number" step="any" min="0" max="1000" value="{{ measurements.kekeruhan_ntu if measurements else '' }}" required>
+
+      <label for="iot-tds">TDS (0–5000 mg/L)</label>
+      <input id="iot-tds" name="tds_mgl" type="number" step="any" min="0" max="5000" value="{{ measurements.tds_mgl if measurements else '' }}" required>
+
+      <label for="iot-chlorine">Sisa klorin (0–5 mg/L)</label>
+      <input id="iot-chlorine" name="sisa_klorin_mgl" type="number" step="any" min="0" max="5" value="{{ measurements.sisa_klorin_mgl if measurements else '' }}" required>
+
+      <button class="button button-core" type="submit">
+        <span class="material-symbols-outlined" aria-hidden="true">science</span>
+        Periksa pembacaan
+      </button>
+    </form>
+  </article>
+
+  {% if verdict %}
+  <article class="visual-card" aria-live="polite">
+    <div class="visual-heading">
+      <div>
+        <p class="eyebrow">HASIL DRY-RUN · TIDAK TERSIMPAN</p>
+        <h2>Indikasi screening: {{ verdict }}</h2>
+      </div>
+      {% set status = verdict %}
+      {% include "partials/_status_badge.html" %}
+    </div>
+    {% if trace %}
+    <h3>Jejak keputusan</h3>
+    <ol>
+      {% for step in trace %}
+      <li>{{ step }}</li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </article>
+  {% endif %}
+
+  <article class="empty-card">
+    <h2>Ambang aktif saat ini</h2>
+    <p>pH {{ active.PH_MIN }}–{{ active.PH_MAX }} · Kekeruhan ≤ {{ active.KEKERUHAN_MAX_NTU }} NTU · TDS ≤ {{ active.TDS_MAX_MGL }} mg/L · Sisa klorin {{ active.SISA_KLORIN_MIN_MGL }}–{{ active.SISA_KLORIN_MAX_MGL }} mg/L</p>
+    <p class="muted">Nilai ini berasal dari konfigurasi Parameter Diagnosis dan tetap memerlukan verifikasi manusia.</p>
+  </article>
+</section>
+{% endblock %}

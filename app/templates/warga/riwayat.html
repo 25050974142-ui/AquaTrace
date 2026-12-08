@@ -2,7 +2,6 @@
 {% block title %}Riwayat kualitas air — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard"><p class="eyebrow">RIWAYAT SUMBER</p><h1>{{ source.nama }}</h1>
-  {% include "partials/_threshold_notice.html" %}
   {% set provenance_source = source.sumber_data|upper %}
   {% set provenance_simulated = source.is_simulated %}
   {% include "partials/_provenance_badge.html" %}
@@ -10,8 +9,15 @@
   {% elif source.status_verifikasi == "ditolak" %}{% set status = "ditolak" %}{% include "partials/_status_badge.html" %}{% endif %}
   <article class="card">
     {% include "partials/_source_photo.html" %}
-    <h2>Kondisi sumber</h2>
-    {% set status = source.status_terakhir %}{% include "partials/_status_badge.html" %}
+    <h2>Informasi sumber dan hasil terbaru yang dapat diakses</h2>
+    <p>Status verifikasi lokasi: <strong>{{ source.status_verifikasi|replace("_", " ")|title }}</strong></p>
+    {% if entries %}
+    {% set latest_result = entries[-1] %}
+    <p>Status kualitas air: <strong>{{ latest_result.vonis or "Belum diklasifikasikan" }}</strong></p>
+    <p>Status hasil: {{ review_status_labels.get(latest_result.review_status, latest_result.review_status|replace("_", " ")|title) }} · {{ (latest_result.tanggal_pengambilan or latest_result.created_at).strftime("%d %b %Y") }}</p>
+    {% else %}
+    <p class="muted">Belum ada hasil pemeriksaan yang dapat diakses untuk sumber ini.</p>
+    {% endif %}
     {% if potential_impacts %}
     <aside class="pollution-warning" role="status" data-pollution-warning>
       <strong>Potensi terdampak pencemaran dari hulu</strong>
@@ -22,6 +28,33 @@
     <p class="muted">Tidak ada sumber hulu yang saat ini berstatus Waspada atau Tidak layak pada jaringan tercatat.</p>
     {% endif %}
   </article>
+  <section class="source-result-history" aria-labelledby="source-results-title">
+    <h2 id="source-results-title">Hasil pemeriksaan yang dapat diakses</h2>
+    <p class="muted">Status validasi hasil dan status verifikasi sumber adalah informasi yang berbeda.</p>
+    {% for result in entries|reverse %}
+    {% set result_context = result_contexts[result.id] %}
+    <article class="card">
+      <div class="section-heading">
+        <h3>Hasil #{{ result.id }} · {{ (result.tanggal_pengambilan or result.created_at).strftime("%d %b %Y") }}</h3>
+        <strong>{{ review_status_labels.get(result.review_status, result.review_status|replace("_", " ")|title) }}</strong>
+      </div>
+      {% if result.review_status not in ("tervalidasi_internal", "tidak_perlu_telaah") %}
+      <p role="status">Hasil ini belum tervalidasi sebagai hasil final.</p>
+      {% endif %}
+      <p>Indikasi screening: {{ result.vonis or "Belum diklasifikasikan" }}</p>
+      <div class="result-parameter-grid">
+        {% for parameter in result_context.parameters %}
+        <div class="result-parameter-card"><strong>{{ parameter.name }}</strong><p>{{ parameter.value }} {{ parameter.unit or "" }}</p>
+          <p>{{ "Dalam rentang screening" if parameter.matches is sameas true else "Di luar rentang screening" if parameter.matches is sameas false else "Belum dapat diklasifikasikan berdasarkan standar" }}</p>
+        </div>
+        {% endfor %}
+      </div>
+      <a class="text-link" href="{{ url_for('warga.hasil_detail', result_id=result.id) }}">Buka detail hasil</a>
+    </article>
+    {% else %}
+    <div class="empty-card"><h3>Belum ada hasil yang dapat ditampilkan</h3><p>Hasil belum tersedia atau belum dapat diakses untuk sumber ini.</p></div>
+    {% endfor %}
+  </section>
   {% set visual_key = "citizen-source-history-" ~ source.id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "HEAD ke TAIL mengikuti kronologi dari API." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source.id) %}
   {% include "partials/_visualisasi.html" %}
 </section>

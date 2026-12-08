@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -8,6 +9,8 @@ from app.models import (
     DiagnosisThresholdConfig,
     Region,
     RiverEdge,
+    Sample,
+    SystemAuditLog,
     User,
     WaterSource,
 )
@@ -55,6 +58,45 @@ def _csrf(client, path):
     )
     assert match
     return match.group(1)
+
+
+def test_admin_iot_simulation_evaluates_without_persisting(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    page = client.get("/admin/simulasi-iot")
+    assert page.status_code == 200
+    page_html = page.get_data(as_text=True)
+    assert "Simulasi pembacaan IoT" in page_html
+    assert "ARDUINO UNO" in page_html
+    assert "ESP8266" in page_html
+    assert "BUKAN KONEKSI HARDWARE AKTUAL" in page_html
+
+    token = _csrf(client, "/admin/simulasi-iot")
+    checked = client.post(
+        "/admin/simulasi-iot",
+        data={
+            "csrf_token": token,
+            "ph": "7.2",
+            "kekeruhan_ntu": "1.5",
+            "tds_mgl": "180",
+            "sisa_klorin_mgl": "0.3",
+        },
+    )
+    assert checked.status_code == 200
+    assert "BERSIH" in checked.get_data(as_text=True)
+
+    invalid = client.post(
+        "/admin/simulasi-iot",
+        data={
+            "csrf_token": token,
+            "ph": "15",
+            "kekeruhan_ntu": "1",
+            "tds_mgl": "180",
+            "sisa_klorin_mgl": "0.3",
+        },
+    )
+    assert invalid.status_code == 200
+    assert "Nilai harus antara" in invalid.get_data(as_text=True)
 
 
 def test_admin_user_management_enforces_self_and_last_admin_protection(app):
@@ -231,6 +273,94 @@ def test_admin_source_crud_validates_coordinates_and_restricts_referenced_delete
     assert "berhasil dihapus" in removed.get_data(as_text=True)
     with app.app_context():
         assert db.session.get(WaterSource, source_id) is None
+
+
+def test_admin_dashboard_shows_global_counts_and_source_verification_monitor(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        expected = {
+            "users": User.query.count(),
+            "regions": Region.query.count(),
+            "sources": WaterSource.query.count(),
+            "samples": Sample.query.count(),
+        }
+
+    page = client.get("/admin/dashboard")
+    assert page.status_code == 200
+    page_html = page.get_data(as_text=True)
+    for metric, count in expected.items():
+        assert f'data-stat="{metric}" data-value="{count}"' in page_html
+    assert "Notifikasi belum dibaca" in page_html
+    assert "Verifikasi sumber air" in page_html
+    assert "Ingest perangkat nyata belum aktif" in page_html
+
+
+def test_admin_audit_records_source_location_origin_and_verification_changes(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        region_id = Region.query.filter_by(level="provinsi").first().id
+        source = WaterSource(
+            nama="Sumber OSM menunggu",
+            tipe="sungai",
+            region_id=region_id,
+            lat=-7.2,
+            lng=112.7,
+            status_verifikasi="menunggu",
+            status_terakhir="belum_diuji",
+            sumber_data="osm",
+            referensi="way/12345",
+        )
+        db.session.add(source)
+        db.session.commit()
+        source_id = source.id
+
+    token = _csrf(client, "/admin/sumber-air")
+    updated = client.post(
+        f"/admin/sumber-air/{source_id}/ubah",
+        data={
+            "csrf_token": token,
+            "nama": "Sumber OSM terkoreksi",
+            "tipe": "sungai",
+            "region_id": str(region_id),
+            "lat": "-7.25",
+            "lng": "112.75",
+            "status_terakhir": "belum_diuji",
+            "sumber_data": "osm",
+            "referensi": "way/12345; diperiksa admin",
+        },
+        follow_redirects=True,
+    )
+    assert updated.status_code == 200
+    verified = client.post(
+        f"/admin/sumber-air/{source_id}/verifikasi",
+        data={"csrf_token": token, "aksi": "verifikasi"},
+        follow_redirects=True,
+    )
+    assert verified.status_code == 200
+
+    with app.app_context():
+        entries = (
+            SystemAuditLog.query.filter_by(
+                entity_type="sumber_air", entity_id=str(source_id)
+            )
+            .order_by(SystemAuditLog.id)
+            .all()
+        )
+        assert len(entries) == 2
+        before = json.loads(entries[0].before_json)
+        after = json.loads(entries[0].after_json)
+        assert before["lat"] == -7.2
+        assert after["lat"] == -7.25
+        assert after["referensi"] == "way/12345; diperiksa admin"
+        assert entries[1].before_json == '{"status_verifikasi": "menunggu"}'
+        assert entries[1].after_json == '{"status_verifikasi": "terverifikasi"}'
+
+    audit_page = client.get("/admin/audit")
+    assert audit_page.status_code == 200
+    assert "Sumber OSM terkoreksi" in audit_page.get_data(as_text=True)
+    assert "way/12345; diperiksa admin" in audit_page.get_data(as_text=True)
 
 
 def test_admin_threshold_updates_are_versioned_and_used_by_diagnosis_and_api(app):

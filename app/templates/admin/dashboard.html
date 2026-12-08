@@ -6,13 +6,99 @@
     <div><p class="eyebrow">ADMINISTRATOR · RINGKASAN</p><h1 id="page-title">Dashboard wilayah</h1><p class="lead">Ikhtisar sumber, pemeriksaan, dan tindak lanjut; struktur wilayah di bawah mengikuti data yang tersedia.</p></div>
     <div class="actions dashboard-actions">
       <a class="button button-secondary" href="{{ url_for('admin.jaringan') }}">Kelola jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <a class="button button-secondary" href="{{ url_for('admin.audit') }}">Audit aktivitas</a>
     </div>
   </header>
-  {% include "partials/_workspace_metrics.html" %}
+  <div class="admin-overview-grid" aria-label="Ringkasan sistem">
+    <article class="metric-card" data-stat="users" data-value="{{ admin_stats.users }}">
+      <p class="metric-label">Total pengguna</p>
+      <p class="metric-value" data-count-up="{{ admin_stats.users }}">{{ admin_stats.users }}</p>
+      <p class="metric-caption">akun terdaftar</p>
+    </article>
+    <article class="metric-card" data-stat="regions" data-value="{{ admin_stats.regions }}">
+      <p class="metric-label">Wilayah terdaftar</p>
+      <p class="metric-value" data-count-up="{{ admin_stats.regions }}">{{ admin_stats.regions }}</p>
+      <p class="metric-caption">simpul hierarki wilayah</p>
+    </article>
+    <article class="metric-card" data-stat="sources" data-value="{{ admin_stats.sources }}">
+      <p class="metric-label">Sumber air</p>
+      <p class="metric-value" data-count-up="{{ admin_stats.sources }}">{{ admin_stats.sources }}</p>
+      <p class="metric-caption">{{ pending_sources }} menunggu verifikasi</p>
+    </article>
+    <article class="metric-card" data-stat="samples" data-value="{{ admin_stats.samples }}">
+      <p class="metric-label">Sampel masuk</p>
+      <p class="metric-value" data-count-up="{{ admin_stats.samples }}">{{ admin_stats.samples }}</p>
+      <p class="metric-caption">seluruh sampel terdaftar</p>
+    </article>
+    <article class="metric-card" data-stat="completed" data-value="{{ admin_stats.completed }}">
+      <p class="metric-label">Pemeriksaan selesai</p>
+      <p class="metric-value" data-count-up="{{ admin_stats.completed }}">{{ admin_stats.completed }}</p>
+      <p class="metric-caption">sampel berstatus selesai</p>
+    </article>
+    <article class="metric-card" data-stat="alerts" data-value="{{ admin_stats.unread_notifications }}">
+      <p class="metric-label">Notifikasi belum dibaca</p>
+      <p class="metric-value" data-count-up="{{ admin_stats.unread_notifications }}">{{ admin_stats.unread_notifications }}</p>
+      <p class="metric-caption">perlu ditinjau oleh penerima</p>
+    </article>
+  </div>
   <div class="dashboard-note">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
     <p>{{ contaminated_count }} sumber tercatat berstatus tidak layak; status screening ini bukan sertifikasi kualitas air.</p>
   </div>
+  <div class="admin-monitor-grid">
+    <section class="card admin-monitor-card" aria-labelledby="verification-monitor-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">ASAL &amp; LOKASI</p><h2 id="verification-monitor-title">Verifikasi sumber air</h2></div>
+        <a class="text-link" href="{{ url_for('admin.sumber_air') }}">Kelola sumber</a>
+      </div>
+      <div class="admin-monitor-stats">
+        <div><strong>{{ source_verification_counts.get("menunggu", 0) }}</strong><span>Menunggu</span></div>
+        <div><strong>{{ source_verification_counts.get("terverifikasi", 0) }}</strong><span>Terverifikasi</span></div>
+        <div><strong>{{ source_verification_counts.get("ditolak", 0) }}</strong><span>Ditolak</span></div>
+      </div>
+      <p class="muted">{{ pending_sources_without_coordinates }} sumber menunggu belum memiliki koordinat lengkap.</p>
+      <div class="admin-source-origins" aria-label="Jumlah sumber menurut asal data">
+        {% for origin, count in source_origin_counts.items() %}
+        <span>{{ origin|replace("_", " ")|upper }} <strong>{{ count }}</strong></span>
+        {% else %}<span>Belum ada data asal sumber.</span>{% endfor %}
+      </div>
+      <p class="muted">Periksa asal data dan referensinya sebelum menyetujui sumber. Koordinat dan wilayah dapat dikoreksi dari halaman pengelolaan sumber.</p>
+    </section>
+    <section class="card admin-monitor-card" aria-labelledby="iot-monitor-title">
+      <div class="panel-heading">
+        <div><p class="eyebrow">STATUS PERANGKAT</p><h2 id="iot-monitor-title">Sensor IoT</h2></div>
+        <a class="text-link" href="{{ url_for('admin.simulasi_iot') }}">Buka simulasi</a>
+      </div>
+      <div class="admin-monitor-stats">
+        <div><strong>{{ iot_status.registered }}</strong><span>Terdaftar</span></div>
+        <div><strong>{{ iot_status.enabled }}</strong><span>Aktif di konfigurasi</span></div>
+        <div><strong>{{ iot_status.recently_seen }}</strong><span>Terlihat ≤ 15 menit</span></div>
+      </div>
+      <p class="muted">
+        {% if iot_status.last_ingested_at %}Pembacaan terakhir tercatat {{ iot_status.last_ingested_at.strftime("%d %b %Y, %H:%M") }}.{% else %}Belum ada waktu ingest sensor yang tercatat.{% endif %}
+        Ingest perangkat nyata belum aktif; simulasi tidak menghasilkan data perangkat.
+      </p>
+    </section>
+  </div>
+  <section class="card admin-lab-activity" aria-labelledby="admin-lab-activity-title">
+    <div class="panel-heading">
+      <div><p class="eyebrow">AKTIVITAS OPERASIONAL</p><h2 id="admin-lab-activity-title">Aktivitas laboratorium terbaru</h2></div>
+      <a class="text-link" href="{{ url_for('petugas.riwayat_pemeriksaan') }}">Riwayat pemeriksaan</a>
+    </div>
+    {% if recent_lab_activities %}
+    <ul class="activity-list">
+      {% for activity in recent_lab_activities %}
+      <li>
+        <div class="activity-copy">
+          <strong>{{ activity.summary }}</strong>
+          <span>{{ activity.actor.nama if activity.actor else "Akun tidak tersedia" }} · {{ activity.created_at.strftime("%d %b %Y, %H:%M") }}{% if activity.sample_id %} · Sampel #{{ activity.sample_id }}{% endif %}</span>
+        </div>
+        <span class="status-badge status-neutral">{{ activity.event_type|replace("_", " ")|title }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}<p class="muted activity-empty">Belum ada aktivitas laboratorium yang tercatat.</p>{% endif %}
+  </section>
   <section class="visual-card" data-visual="ika-analytics" data-api-url="{{ url_for('api.ika_analytics') }}" aria-labelledby="ika-analytics-title">
     <div class="visual-heading">
       <div>

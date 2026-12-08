@@ -1,22 +1,89 @@
 {% extends "layout_warga.html" %}
-{% block title %}Status sampel — AquaTrace{% endblock %}
+{% block title %}Status sampel #{{ sample.id }} — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard">
-  <p class="eyebrow">WARGA · STATUS</p><h1>Sampel #{{ sample.id }}</h1>
-  <div class="card">{% set source = sample.source %}{% include "partials/_source_photo.html" %}<p>Sumber: <strong>{{ sample.source.nama }}</strong></p><p>{% set status = sample.status %}{% include "partials/_status_badge.html" %}</p>
-  {% if sample.status == "menunggu" %}<p>Posisi antrean: {{ position }}</p>{% elif sample.status == "diproses" %}<p>Sampel sedang diproses petugas.</p>{% else %}<p>Pengujian selesai.</p>{% endif %}</div>
-  {% for result in sample.test_results %}
-  <article class="card">
-    <h2>Hasil uji · {{ result.created_at.strftime("%d %b %Y, %H:%M") }}</h2>
-    {% if result.sumber_data != "publikasi" %}{% include "partials/_threshold_notice.html" %}{% endif %}
-    <p>pH {{ result.ph }} · TDS {{ result.tds_mgl }} mg/L · Kekeruhan {{ result.kekeruhan_ntu if result.kekeruhan_ntu is not none else "—" }} NTU · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
-    <p>Diagnosis: {{ result.vonis or "Belum diklasifikasikan" }} · {{ result.jejak_keputusan }}</p>
-    <a class="button button-core" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>
+<section class="dashboard" data-sample-track data-sample-status-url="{{ url_for('api.warga_sample_status', sample_id=sample.id) }}">
+  <p class="eyebrow">WARGA · PELACAKAN SAMPEL</p>
+  <div class="section-heading">
+    <div><h1>Pengajuan #{{ sample.id }}</h1><p class="lead">{{ sample.source.nama }}</p></div>
+    <a class="button button-outline" href="{{ url_for('warga.daftar_sampel') }}">Semua pengajuan</a>
+  </div>
+  <article class="card sample-status-card">
+    {% set source = sample.source %}{% include "partials/_source_photo.html" %}
+    <p>Status pengajuan: <strong data-sample-status>{{ sample_status_labels.get(sample.status, sample.status) }}</strong></p>
+    <p>Status verifikasi sumber: <strong>{{ sample.source.status_verifikasi|replace("_", " ")|title }}</strong></p>
+    <p>Jenis sumber: {{ sample.source.tipe|replace("_", " ")|title }}</p>
+    <p>Wilayah: {{ sample.source.region.nama if sample.source.region else "Belum tersedia" }}</p>
+    <p>Koordinat: {% if sample.source.lat is not none and sample.source.lng is not none %}{{ sample.source.lat }}, {{ sample.source.lng }}{% else %}Belum tersedia{% endif %}</p>
+    <p>Waktu pengajuan: {{ sample.created_at.strftime("%d %b %Y, %H:%M") }}</p>
+    <p>Pembaruan terakhir: <time data-sample-updated datetime="{{ sample.created_at.isoformat() }}">{{ sample.created_at.strftime("%d %b %Y, %H:%M") }}</time></p>
+    <p class="status-update-error" data-sample-update-error role="status" aria-live="polite"></p>
+    {% if sample.status == "menunggu" %}
+    <p>Posisi antrean: <strong data-sample-queue-position>{{ position if position else "Menunggu pembaruan" }}</strong></p>
+    {% elif sample.status == "diproses" %}
+    <p>Sampel sedang diperiksa petugas laboratorium.</p>
+    {% else %}
+    <p>Pemeriksaan laboratorium telah selesai.</p>
+    {% endif %}
+    <p>Jenis pengujian: tidak dicatat secara terpisah pada sistem pengajuan ini.</p>
   </article>
-  {% endfor %}
-  {% set visual_key = "citizen-queue-" ~ sample.id %}{% set visual_type = "queue" %}{% set visual_title = "Posisi sampel dalam antrean" %}{% set visual_caption = "Sampel akun Anda ditampilkan sesuai posisi antrean global." %}{% set visual_api_url = url_for("api.queue_visualization") %}
+
+  <section class="sample-timeline" aria-labelledby="sample-timeline-title">
+    <h2 id="sample-timeline-title">Riwayat status</h2>
+    <ol class="timeline-list" data-sample-timeline>
+      {% for event in timeline %}
+      <li class="timeline-item">
+        <span class="timeline-marker" aria-hidden="true"></span>
+        <div><h3>{{ event.label }}</h3><time datetime="{{ event.at.isoformat() }}">{{ event.at.strftime("%d %b %Y, %H:%M") }}</time><p>{{ event.summary }}</p></div>
+      </li>
+      {% endfor %}
+      {% if sample.status == "menunggu" %}
+      <li class="timeline-item is-current"><span class="timeline-marker" aria-hidden="true"></span><div><h3>Menunggu pemeriksaan</h3><p>Pengajuan berada pada antrean pemeriksaan.</p></div></li>
+      {% elif sample.status == "diproses" %}
+      <li class="timeline-item is-current"><span class="timeline-marker" aria-hidden="true"></span><div><h3>Sedang diperiksa</h3><p>Petugas laboratorium sedang menangani sampel.</p></div></li>
+      {% elif sample.status == "selesai" %}
+      <li class="timeline-item is-current"><span class="timeline-marker" aria-hidden="true"></span><div><h3>Pemeriksaan selesai</h3><p>Status antrean telah ditutup oleh backend.</p></div></li>
+      {% endif %}
+    </ol>
+  </section>
+
+  {% if result %}
+  <article class="card sample-result-summary">
+    <h2>Hasil pemeriksaan #{{ result.id }}</h2>
+    <p class="result-review-label" data-sample-result-status>{{ review_status_labels.get(result.review_status, result.review_status|replace("_", " ")|title) }}</p>
+    {% if result.review_status not in ("tervalidasi_internal", "tidak_perlu_telaah") %}
+    <p role="status">Hasil belum divalidasi sebagai hasil final. Nilai berikut merupakan hasil sementara sampai telaah petugas selesai.</p>
+    {% endif %}
+    <div class="result-parameter-grid">
+      {% for parameter in result_context.parameters %}
+      <div class="result-parameter-card"><strong>{{ parameter.name }}</strong><p>{{ parameter.value }} {{ parameter.unit or "" }}</p>
+        {% if parameter.matches is not none %}<p>{{ "Dalam rentang screening" if parameter.matches else "Di luar rentang screening" }} ({{ parameter.comparison }})</p>
+        {% else %}<p>Belum dapat diklasifikasikan berdasarkan standar</p>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if result_context.comparison_available %}
+    <p class="muted">Konfigurasi screening tersimpan: {{ result_context.reference }}. Bukan klaim baku mutu resmi.</p>
+    {% else %}
+    <p class="muted">Pembanding standar belum tersedia untuk hasil ini; tidak ada klasifikasi berdasarkan standar.</p>
+    {% endif %}
+    <p data-sample-review-note {% if not result.review_note %}hidden{% endif %}>{% if result.review_note %}<strong>Catatan petugas:</strong> {{ result.review_note }}{% endif %}</p>
+    <p>Indikasi screening: {{ result.vonis or "Belum diklasifikasikan" }}</p>
+    <div class="actions">
+      <a class="button button-core" data-sample-result-link href="{{ url_for('warga.hasil_detail', result_id=result.id) }}">Detail hasil</a>
+      <a class="button button-outline" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh laporan PDF</a>
+    </div>
+  </article>
+  {% else %}
+  <div class="empty-card"><h2>Hasil belum tersedia</h2><p>Hasil pemeriksaan akan muncul setelah petugas menyimpan hasil.</p></div>
+  <p data-sample-result-notice hidden>Hasil baru tersedia. Buka detail hasil untuk melihat parameter dan status validasi.</p>
+  <p data-sample-review-note hidden></p>
+  <a class="button button-core" data-sample-result-link href="#" hidden>Detail hasil</a>
+  {% endif %}
+
+  {% set visual_key = "citizen-queue-" ~ sample.id %}{% set visual_type = "queue" %}{% set visual_title = "Posisi sampel dalam antrean" %}{% set visual_caption = "Sampel yang ditampilkan hanya milik akun Anda." %}{% set visual_api_url = url_for("api.queue_visualization") %}
   {% include "partials/_visualisasi.html" %}
-  {% set visual_key = "citizen-history-" ~ sample.source_id %}{% set visual_type = "linked-list" %}{% set visual_title = "Riwayat sumber" %}{% set visual_caption = "Riwayat hasil pengujian disusun dari HEAD ke TAIL." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=sample.source_id) %}
+  {% set visual_key = "citizen-history-" ~ sample.source_id %}{% set visual_type = "linked-list" %}{% set visual_title = "Riwayat sumber" %}{% set visual_caption = "Riwayat hanya menampilkan hasil yang dapat diakses akun Anda." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=sample.source_id) %}
   {% include "partials/_visualisasi.html" %}
+  <p><a class="text-link" href="{{ url_for('warga.riwayat_sumber', source_id=sample.source_id) }}">Lihat riwayat sumber</a></p>
 </section>
 {% endblock %}

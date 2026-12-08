@@ -19,4 +19,9 @@
     <p class="metric-value" data-count-up="{{ metrics.completed }}">{{ metrics.completed }}</p>
     <p class="metric-caption">sampel dengan status selesai</p>
   </article>
+  <article class="metric-card" data-stat="review-waiting" data-value="{{ metrics.review_waiting }}">
+    <p class="metric-label">Menunggu telaah</p>
+    <p class="metric-value" data-count-up="{{ metrics.review_waiting }}">{{ metrics.review_waiting }}</p>
+    <p class="metric-caption">review internal, bukan sertifikasi</p>
+  </article>
 </div>

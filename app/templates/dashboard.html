@@ -21,8 +21,36 @@
 
   <div class="dashboard-note">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
-    <p>Hasil uji dan dasar ambang screening tercatat pada riwayat entri; hasil bukan pengganti pemeriksaan laboratorium lengkap.</p>
+    <p>Status telaah adalah pemeriksaan internal AquaTrace, bukan sertifikasi atau penetapan mutu air. Ambang diagnosis tetap perlu diverifikasi; hasil screening bukan pengganti pemeriksaan laboratorium lengkap.</p>
   </div>
+
+  <section class="card lab-trend" aria-labelledby="lab-trend-title">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">AKTIVITAS 7 HARI</p>
+        <h2 id="lab-trend-title">Hasil pemeriksaan tersimpan</h2>
+      </div>
+      <a class="text-link" href="{{ url_for('petugas.hasil') }}">Buka hasil pengujian</a>
+    </div>
+    <div class="lab-trend-bars" role="list" aria-label="Jumlah hasil tersimpan per hari">
+      {% for day in lab_chart %}
+      <div class="lab-trend-row" role="listitem" aria-label="{{ day.date.strftime('%d-%m-%Y') }}: {{ day.count }} hasil">
+        <time datetime="{{ day.date.isoformat() }}">{{ day.label }}</time>
+        <div class="lab-trend-track" aria-hidden="true">
+          <span class="lab-trend-bar" style="width: {{ ((day.count / lab_chart_max * 100)|round(0)) if lab_chart_max else 0 }}%"></span>
+        </div>
+        <strong>{{ day.count }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <nav class="lab-quick-links" aria-label="Tindakan Petugas Lab">
+    <a class="button button-secondary" href="{{ url_for('petugas.pemeriksaan') }}">Pemeriksaan aktif</a>
+    <a class="button button-secondary" href="{{ url_for('petugas.hasil') }}">Hasil pengujian</a>
+    <a class="button button-secondary" href="{{ url_for('petugas.riwayat_pemeriksaan') }}">Riwayat pemeriksaan</a>
+    <a class="button button-secondary" href="{{ url_for('petugas.riwayat_entri') }}">Undo / riwayat entri</a>
+  </nav>
 
   {% include "partials/_workspace_activity.html" %}
 </section>

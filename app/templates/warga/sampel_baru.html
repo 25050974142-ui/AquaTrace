@@ -6,10 +6,12 @@
   {% if sources %}
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label for="source_id">Sumber air</label><select id="source_id" name="source_id" required>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select>
+    <input type="hidden" name="submission_key" value="{{ submission_key }}">
+    <label for="source_id">Sumber air</label><select id="source_id" name="source_id" required>{% for source in sources %}<option value="{{ source.id }}" {% if source.id == selected_source_id %}selected{% endif %}>{{ source.nama }}{% if source.status_verifikasi != "terverifikasi" %} · sumber Anda, menunggu verifikasi{% endif %}</option>{% endfor %}</select>
     <label class="option-card"><input name="prioritas" type="checkbox" value="yes"> Ada anggota keluarga sakit setelah memakai air ini</label>
     <p class="help">Gejala sakit membuat sampel didahulukan untuk verifikasi.</p>
     <button class="button button-core" type="submit">Ajukan sampel</button>
+    <a class="text-link" href="{{ url_for('warga.daftar_sampel') }}">Lacak pengajuan yang sudah dibuat</a>
   </form>
   {% else %}<p>Laporkan sumber air terlebih dahulu sebelum mengajukan sampel.</p><a class="button button-dark" href="{{ url_for('warga.sumber_baru') }}">Laporkan sumber</a>{% endif %}
 </section>

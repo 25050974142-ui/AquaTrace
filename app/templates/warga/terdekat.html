@@ -1,20 +1,122 @@
 {% extends "layout_warga.html" %}
-{% block title %}Sumber bersih terdekat — AquaTrace{% endblock %}
+{% block title %}Peta sumber air — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard"><p class="eyebrow">WARGA · GRAPH</p><h1>Cari sumber bersih terdekat</h1>
+<section class="dashboard source-map-page">
+  <p class="eyebrow">WARGA · PETA SUMBER AIR</p>
+  <h1>Temukan sumber air</h1>
+  <p class="lead">Lokasi dan status verifikasi dipisahkan dari status hasil kualitas air. Sumber tanpa koordinat tetap tersedia dalam tampilan daftar.</p>
+
+  <form method="get" class="source-map-filters" aria-label="Cari dan filter sumber air">
+    <label for="map-query">Nama sumber</label>
+    <input id="map-query" name="q" value="{{ map_filters.get('q', '') }}" maxlength="160" placeholder="Cari nama sumber">
+    <label for="map-region">Wilayah</label>
+    <select id="map-region" name="region_id">
+      <option value="">Semua wilayah</option>
+      {% for region in regions %}
+      <option value="{{ region.id }}" {% if map_filters.get('region_id', '')|string == region.id|string %}selected{% endif %}>{{ region.nama }} ({{ region.level }})</option>
+      {% endfor %}
+    </select>
+    <label for="map-type">Jenis sumber</label>
+    <select id="map-type" name="tipe">
+      <option value="">Semua jenis</option>
+      {% for value, label in [("sumur", "Sumur"), ("sungai", "Sungai"), ("pdam", "PDAM"), ("mata_air", "Mata air")] %}
+      <option value="{{ value }}" {% if map_filters.get('tipe', '') == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <label for="map-verification">Status verifikasi</label>
+    <select id="map-verification" name="status_verifikasi">
+      <option value="">Terverifikasi dan milik saya</option>
+      {% for value, label in [("terverifikasi", "Terverifikasi"), ("menunggu", "Menunggu verifikasi"), ("ditolak", "Ditolak")] %}
+      <option value="{{ value }}" {% if map_filters.get('status_verifikasi', '') == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <button class="button button-core" type="submit">Terapkan pencarian</button>
+    <a class="button button-outline" href="{{ url_for('pages.warga_terdekat') }}">Reset</a>
+  </form>
+
+  <div class="source-map-toolbar">
+    <div class="view-toggle" role="group" aria-label="Tampilan sumber">
+      <button class="button button-outline is-active" type="button" data-source-view="map" aria-pressed="true">Peta</button>
+      <button class="button button-outline" type="button" data-source-view="list" aria-pressed="false">Daftar ({{ map_sources|length }})</button>
+    </div>
+    <button class="button button-secondary" type="button" data-map-geolocation>Lokasi saya</button>
+    <p class="geolocation-status" data-map-location-status role="status" aria-live="polite"></p>
+  </div>
+
+  <section class="source-map-panel" data-source-map-map-view aria-label="Peta persebaran sumber air">
+    <div class="leaflet-map" id="citizen-source-map" data-citizen-source-map role="application" aria-label="Peta sumber air" aria-busy="true"></div>
+    <p class="muted" data-map-load-status role="status" aria-live="polite">Memuat peta…</p>
+    <div class="source-map-detail" data-source-map-detail aria-live="polite" hidden>
+      <p class="eyebrow">DETAIL SUMBER TERPILIH</p>
+      <div data-source-map-detail-content></div>
+    </div>
+    <p class="muted">Peta dasar memerlukan koneksi ke OpenStreetMap. Koordinat sumber berasal dari data tersimpan; jarak hanya dihitung setelah Anda membagikan lokasi.</p>
+  </section>
+
+  <section class="source-map-list" data-source-map-list-view hidden aria-label="Daftar sumber air">
+    {% for item in map_sources %}
+    <article class="card source-map-card" data-map-source-card
+      data-source-id="{{ item.id }}"
+      data-source-type="{{ item.type }}"
+      data-verification="{{ item.verification_status }}"
+      data-name="{{ item.name }}"
+      data-region="{{ item.region or '' }}"
+      data-has-coordinates="{{ 'true' if item.lat is not none and item.lng is not none else 'false' }}">
+      <h2>{{ item.name }}</h2>
+      <p>{{ item.type|replace("_", " ")|title }}{% if item.region %} · {{ item.region }}{% else %} · Wilayah belum tersedia{% endif %}</p>
+      <p>Status verifikasi: <strong>{{ item.verification_status|replace("_", " ")|title }}</strong></p>
+      {% if item.has_result %}
+      <p>Kualitas air: <strong>{{ item.quality_status|replace("_", " ")|title }}</strong></p>
+      <p>Status hasil: {{ review_status_labels.get(item.review_status, item.review_status|replace("_", " ")|title) }}</p>
+      <p>Pemeriksaan terakhir: {{ item.latest_test_at|replace("T", " ") }}</p>
+      {% if item.result_url %}<a class="text-link" href="{{ item.result_url }}">Detail hasil pemeriksaan</a>{% endif %}
+      {% else %}
+      <p>Kualitas air: <strong>Belum pernah diperiksa</strong></p>
+      {% endif %}
+      {% if item.lat is not none and item.lng is not none %}
+      <p>Koordinat: {{ item.lat }}, {{ item.lng }}</p>
+      {% else %}
+      <p class="muted">Koordinat belum tersedia; sumber tidak ditampilkan sebagai marker.</p>
+      {% endif %}
+      <p class="source-distance" data-source-distance></p>
+      <div class="actions">
+        {% if item.lat is not none and item.lng is not none %}
+        <button class="button button-outline" type="button" data-show-source-on-map>Tampilkan di peta</button>
+        {% endif %}
+        <a class="button button-outline" href="{{ item.source_url }}">Detail sumber</a>
+        <a class="button button-core" href="{{ item.sample_url }}">Ajukan sampel</a>
+      </div>
+    </article>
+    {% else %}
+    <div class="empty-card"><h2>Belum ada sumber yang cocok</h2><p>Ubah pencarian atau filter. Sumber yang belum terverifikasi hanya terlihat oleh pemiliknya.</p></div>
+    {% endfor %}
+  </section>
+  <script type="application/json" data-citizen-source-data>{{ map_sources|tojson }}</script>
+  <p class="muted">Kebijakan masa berlaku hasil belum dikonfigurasi. Tanggal pemeriksaan ditampilkan tanpa menyebut data kedaluwarsa.</p>
+</section>
+
+<section class="dashboard">
+  <p class="eyebrow">PENELUSURAN JARINGAN</p>
+  <h2>Cari sumber bersih terdekat melalui jaringan</h2>
+  <p class="lead">Rute ini memakai edge berarah yang tercatat dan hanya mempertimbangkan sumber terverifikasi dengan hasil bersih.</p>
   {% if sources %}
-  <form method="post" class="form-stack"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label for="source_id">Sumber asal</label><select id="source_id" name="source_id">{% for source in sources %}<option value="{{ source.id }}" {% if source.id == selected_source_id %}selected{% endif %}>{{ source.nama }}</option>{% endfor %}</select><button class="button button-core" type="submit">Kalkulasi rute</button></form>
+  <form method="post" class="form-stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="source_id">Sumber asal</label>
+    <select id="source_id" name="source_id">{% for source in sources %}<option value="{{ source.id }}" {% if source.id == selected_source_id %}selected{% endif %}>{{ source.nama }}</option>{% endfor %}</select>
+    <button class="button button-core" type="submit">Kalkulasi rute</button>
+  </form>
   {% if selected_source_id is not none %}
     {% if result %}
-    <div class="empty-card"><h2>{{ result.source.nama }}</h2><p>Sumber bersih terdekat yang dapat dicapai melalui jaringan berjarak {{ result.distance_km }} km.</p><p>Rute: {{ result.route_sources|map(attribute="nama")|join(" → ") }}</p></div>
+    <div class="empty-card"><h3>{{ result.source.nama }}</h3><p>Sumber bersih terdekat yang dapat dicapai melalui jaringan berjarak {{ result.distance_km }} km.</p><p>Rute: {{ result.route_sources|map(attribute="nama")|join(" → ") }}</p></div>
     {% else %}
-    <div class="empty-card"><h2>Tidak ditemukan jalur ke sumber bersih</h2><p>Belum ada sumber bersih yang dapat dicapai melalui edge berarah yang tercatat.</p></div>
+    <div class="empty-card"><h3>Tidak ditemukan jalur ke sumber bersih</h3><p>Belum ada sumber bersih yang dapat dicapai melalui edge berarah yang tercatat.</p></div>
     {% endif %}
     {% set visual_key = "nearest-graph-" ~ selected_source_id %}{% set visual_type = "graph" %}{% set visual_title = "Rute sumber bersih terdekat" %}{% set visual_caption = "Node dan rute terdekat dihitung ulang oleh API." %}{% set visual_api_url = url_for("api.graph_nearest_visualization", source_id=selected_source_id) %}
     {% include "partials/_visualisasi.html" %}
   {% endif %}
   {% else %}
-  <div class="empty-card"><h2>Belum ada sumber terverifikasi</h2><p>Belum ada sumber yang dapat dipilih untuk mencari rute terdekat.</p></div>
+  <div class="empty-card"><h3>Belum ada sumber terverifikasi</h3><p>Belum ada sumber yang dapat dipilih untuk mencari rute terdekat.</p></div>
   {% endif %}
 </section>
 {% endblock %}

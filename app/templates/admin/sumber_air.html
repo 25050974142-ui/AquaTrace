@@ -27,6 +27,10 @@
       <label for="new-source-status">Status terakhir</label><select id="new-source-status" name="status_terakhir" required>
         {% for status in source_statuses %}<option value="{{ status }}">{{ status|replace("_", " ")|title }}</option>{% endfor %}
       </select>
+      <label for="new-source-origin">Asal data</label><select id="new-source-origin" name="sumber_data" required>
+        {% for origin in source_data_types %}<option value="{{ origin }}" {% if origin == "laporan" %}selected{% endif %}>{{ origin|replace("_", " ")|upper }}</option>{% endfor %}
+      </select>
+      <label for="new-source-reference">Referensi asal data</label><textarea id="new-source-reference" name="referensi" maxlength="2000" rows="2"></textarea>
       <button class="button button-core" type="submit">Tambah sumber</button>
     </form>
   </article>
@@ -36,6 +40,13 @@
     {% if source.status_verifikasi == "menunggu" %}{% set status = "menunggu_verifikasi" %}
     {% else %}{% set status = source.status_verifikasi %}{% endif %}
     {% include "partials/_status_badge.html" %}
+    <p class="source-provenance">
+      Asal data:
+      {% set provenance_source = source.sumber_data|replace("_", " ")|upper %}
+      {% set provenance_simulated = source.is_simulated %}
+      {% include "partials/_provenance_badge.html" %}
+      {% if source.referensi %}<br>Referensi: <span class="mono">{{ source.referensi }}</span>{% else %}<br><span class="muted">Referensi belum dicatat.</span>{% endif %}
+    </p>
     {% if source.status_verifikasi == "menunggu" %}
     <div class="actions">
       <form method="post" action="{{ url_for('admin.verifikasi_sumber_air', source_id=source.id) }}">
@@ -65,6 +76,10 @@
       <label for="source-status-{{ source.id }}">Status terakhir</label><select id="source-status-{{ source.id }}" name="status_terakhir" required>
         {% for status in source_statuses %}<option value="{{ status }}" {% if source.status_terakhir == status %}selected{% endif %}>{{ status|replace("_", " ")|title }}</option>{% endfor %}
       </select>
+      <label for="source-origin-{{ source.id }}">Asal data</label><select id="source-origin-{{ source.id }}" name="sumber_data" required>
+        {% for origin in source_data_types %}<option value="{{ origin }}" {% if source.sumber_data == origin %}selected{% endif %}>{{ origin|replace("_", " ")|upper }}</option>{% endfor %}
+      </select>
+      <label for="source-reference-{{ source.id }}">Referensi asal data</label><textarea id="source-reference-{{ source.id }}" name="referensi" maxlength="2000" rows="2">{{ source.referensi or "" }}</textarea>
       <button class="button button-secondary" type="submit">Simpan perubahan</button>
     </form>
     <form method="post" action="{{ url_for('admin.hapus_sumber_air', source_id=source.id) }}" data-confirm="Hapus sumber air ini?">

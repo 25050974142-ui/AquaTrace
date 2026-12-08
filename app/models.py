@@ -135,6 +135,7 @@ class Sample(db.Model):
         ),
         Index("ix_samples_status_prioritas_created", "status", "prioritas", "created_at"),
         Index("ix_samples_source_status", "source_id", "status"),
+        UniqueConstraint("submission_key", name="uq_samples_submission_key"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -147,6 +148,7 @@ class Sample(db.Model):
     asal = db.Column(db.String(10), nullable=False, default="warga")
     prioritas = db.Column(db.Boolean, nullable=False, default=False)
     status = db.Column(db.String(20), nullable=False, default="menunggu")
+    submission_key = db.Column(db.String(36), nullable=True)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     source = db.relationship("WaterSource", back_populates="samples")
@@ -179,9 +181,17 @@ class TestResult(db.Model):
             "sumber_data IN ('publikasi', 'lab', 'sensor_demo', 'simulasi')",
             name="ck_test_results_sumber_data",
         ),
+        CheckConstraint(
+            "review_status IN "
+            "('menunggu_telaah', 'tervalidasi_internal', "
+            "'perlu_pemeriksaan_ulang', 'tidak_perlu_telaah')",
+            name="ck_test_results_review_status",
+        ),
         UniqueConstraint("sample_id", name="uq_test_results_sample"),
         Index("ix_test_results_source_created", "source_id", "created_at"),
         Index("ix_test_results_sample", "sample_id"),
+        Index("ix_test_results_review_created", "review_status", "created_at"),
+        Index("ix_test_results_threshold_config", "threshold_config_id"),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -205,11 +215,63 @@ class TestResult(db.Model):
     diuji_oleh = db.Column(
         db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
     )
+    review_status = db.Column(
+        db.String(32),
+        nullable=False,
+        default="menunggu_telaah",
+        server_default="menunggu_telaah",
+    )
+    reviewed_by = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    reviewed_at = db.Column(db.DateTime)
+    review_note = db.Column(db.Text)
+    threshold_config_id = db.Column(
+        db.Integer,
+        db.ForeignKey("diagnosis_threshold_configs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
 
     sample = db.relationship("Sample", back_populates="test_results")
     source = db.relationship("WaterSource", back_populates="test_results")
-    tester = db.relationship("User")
+    tester = db.relationship("User", foreign_keys=[diuji_oleh])
+    reviewer = db.relationship("User", foreign_keys=[reviewed_by])
+    threshold_config = db.relationship("DiagnosisThresholdConfig")
+
+
+class LabActivityLog(db.Model):
+    __tablename__ = "lab_activity_logs"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN "
+            "('sampel_diajukan', 'pemeriksaan_dimulai', 'hasil_disimpan', "
+            "'hasil_dikoreksi', 'hasil_dihapus', 'hasil_diurungkan', "
+            "'hasil_diteliti')",
+            name="ck_lab_activity_logs_event_type",
+        ),
+        Index("ix_lab_activity_logs_created", "created_at", "id"),
+        Index("ix_lab_activity_logs_sample_created", "sample_id", "created_at"),
+        Index("ix_lab_activity_logs_event_created", "event_type", "created_at"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    event_type = db.Column(db.String(40), nullable=False)
+    actor_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    sample_id = db.Column(
+        db.Integer, db.ForeignKey("samples.id", ondelete="SET NULL")
+    )
+    test_result_id = db.Column(
+        db.Integer, db.ForeignKey("test_results.id", ondelete="SET NULL")
+    )
+    summary = db.Column(db.Text, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    actor = db.relationship("User", foreign_keys=[actor_id])
+    sample = db.relationship("Sample")
+    test_result = db.relationship("TestResult")
 
 
 class RiverEdge(db.Model):
@@ -312,6 +374,29 @@ class IotAuditLog(db.Model):
     event_type = db.Column(db.String(40), nullable=False)
     detail = db.Column(db.Text)
     created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+
+class SystemAuditLog(db.Model):
+    __tablename__ = "system_audit_logs"
+    __table_args__ = (
+        Index("ix_system_audit_logs_created", "created_at", "id"),
+        Index("ix_system_audit_logs_actor_created", "actor_id", "created_at"),
+        Index("ix_system_audit_logs_entity", "entity_type", "entity_id"),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    actor_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    action = db.Column(db.String(40), nullable=False)
+    entity_type = db.Column(db.String(40), nullable=False)
+    entity_id = db.Column(db.String(80))
+    summary = db.Column(db.Text, nullable=False)
+    before_json = db.Column(db.Text)
+    after_json = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, nullable=False, default=utcnow)
+
+    actor = db.relationship("User")
 
 
 class SensorReading(db.Model):

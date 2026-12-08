@@ -1,0 +1,25 @@
+{% extends "layout_staf.html" %}
+{% block title %}Pemeriksaan aktif — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">PETUGAS LAB · SEDANG BERJALAN</p>
+  <h1>Pemeriksaan aktif</h1>
+  <p class="lead">Sampel yang sudah diklaim dari antrean. Buka kembali wizard untuk melanjutkan pengukuran yang tersimpan di sesi Anda.</p>
+  <section class="lab-record-list" aria-label="Sampel sedang diperiksa">
+    {% for sample in active_samples %}
+    <article class="card lab-record">
+      <div class="lab-record-heading">
+        <h2>Sampel #{{ sample.id }} · {{ sample.source.nama }}</h2>
+        <span class="status-badge status-info">Sedang diproses</span>
+      </div>
+      <p>{{ sample.source.tipe|replace("_", " ")|title }} · {{ sample.source.region.nama if sample.source.region else "Wilayah belum dicatat" }}</p>
+      <p>Mulai {{ started_at.get(sample.id).strftime("%d-%m-%Y %H:%M") if started_at.get(sample.id) else "Waktu mulai belum tercatat" }} · Petugas: {{ started_by.get(sample.id, "Belum tercatat") }}</p>
+      <a class="button button-core" href="{{ url_for('petugas.diagnosis', sample_id=sample.id) }}">Lanjutkan pemeriksaan</a>
+    </article>
+    {% else %}
+    <p class="muted">Belum ada sampel yang sedang diproses. Ambil sampel dari antrean untuk memulai.</p>
+    <a class="button button-secondary" href="{{ url_for('petugas.antrean') }}">Buka antrean sampel</a>
+    {% endfor %}
+  </section>
+</section>
+{% endblock %}

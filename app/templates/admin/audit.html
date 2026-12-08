@@ -1,0 +1,43 @@
+{% extends "layout_staf.html" %}
+{% block title %}Audit aktivitas — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard" aria-labelledby="audit-title">
+  <header class="dashboard-intro">
+    <div>
+      <p class="eyebrow">ADMINISTRATOR · AKUNTABILITAS</p>
+      <h1 id="audit-title">Audit aktivitas</h1>
+      <p class="lead">Perubahan administrasi, aktivitas laboratorium, dan catatan keamanan IoT terbaru.</p>
+    </div>
+  </header>
+  <p class="muted">Menampilkan hingga 100 aktivitas terbaru. Perubahan administrasi menyimpan nilai sebelum dan sesudah perubahan.</p>
+  <div class="audit-log-list">
+    {% for event in events %}
+    <article class="card audit-log-entry">
+      <div class="audit-log-heading">
+        <div>
+          <span class="status-badge status-neutral">{{ event.category }}</span>
+          <h2>{{ event.summary }}</h2>
+        </div>
+        <time datetime="{{ event.created_at.isoformat() }}">{{ event.created_at.strftime("%d %b %Y, %H:%M:%S") }}</time>
+      </div>
+      <p class="audit-log-meta"><strong>{{ event.actor }}</strong> · {{ event.entity }}{% if event.metadata %} · {{ event.metadata }}{% endif %}</p>
+      {% if event.before is not none or event.after is not none %}
+      <details>
+        <summary>Lihat data perubahan</summary>
+        <div class="audit-change-grid">
+          {% if event.before is not none %}
+          <section><h3>Sebelum</h3><pre>{{ event.before|tojson(indent=2) }}</pre></section>
+          {% endif %}
+          {% if event.after is not none %}
+          <section><h3>Sesudah</h3><pre>{{ event.after|tojson(indent=2) }}</pre></section>
+          {% endif %}
+        </div>
+      </details>
+      {% endif %}
+    </article>
+    {% else %}
+    <div class="empty-card"><h2>Belum ada aktivitas tercatat</h2><p>Perubahan dan aktivitas sistem akan muncul di sini.</p></div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

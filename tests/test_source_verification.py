@@ -144,6 +144,11 @@ def test_ika_statistics_only_include_verified_sources(app):
                     kekeruhan_ntu=1.0,
                     tds_mgl=100.0,
                     jejak_keputusan="uji verifikasi",
+                    review_status=(
+                        "tervalidasi_internal"
+                        if source_id == ids["verified"]
+                        else "menunggu_telaah"
+                    ),
                     created_at=datetime(2026, 12, 6, 10, 0),
                     tanggal_pengambilan=date(2026, 12, 6),
                 )

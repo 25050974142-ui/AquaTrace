@@ -14,6 +14,7 @@ from xml.sax.saxutils import escape
 
 from app.models import TestResult
 from app.routes.auth import role_required
+from app.services.hasil import REVIEW_STATUS_LABELS, result_parameter_context, warga_can_view_result
 from app.services.ika import calculate_ika
 
 reports_bp = Blueprint("reports", __name__, url_prefix="/reports")
@@ -38,12 +39,11 @@ def _register_pdf_font():
 @role_required("warga", "petugas_lab", "admin")
 def result_pdf(result_id):
     result = TestResult.query.filter_by(id=result_id).first_or_404()
-    if g.user.role == "warga" and (
-        result.sample is None or result.sample.diajukan_oleh != g.user.id
-    ):
+    if g.user.role == "warga" and not warga_can_view_result(result, g.user.id):
         abort(404)
 
     source = result.source
+    result_context = result_parameter_context(result)
     score = (
         calculate_ika(result.ph, result.tds_mgl, result.kekeruhan_ntu)
         if result.kekeruhan_ntu is not None
@@ -78,25 +78,40 @@ def result_pdf(result_id):
             f"Wilayah: {safe(source.region.nama if source.region else None)}",
             body_style,
         ),
+        Paragraph(f"ID hasil: #{safe(result.id)}", body_style),
+        Paragraph(
+            f"ID sampel: #{safe(result.sample_id)}"
+            if result.sample_id is not None
+            else "ID sampel: —",
+            body_style,
+        ),
         Spacer(1, 4 * mm),
         Paragraph("Hasil pengujian", heading_style),
     ]
     values = [
-        ["Parameter", "Hasil", "Satuan"],
-        ["pH", f"{result.ph:g}", "—"],
-        ["TDS", f"{result.tds_mgl:g}", "mg/L"],
-        [
-            "Kekeruhan",
-            f"{result.kekeruhan_ntu:g}" if result.kekeruhan_ntu is not None else "—",
-            "NTU",
-        ],
-        [
-            "Sisa klorin",
-            f"{result.sisa_klorin_mgl:g}" if result.sisa_klorin_mgl is not None else "—",
-            "mg/L",
-        ],
+        ["Parameter", "Hasil", "Satuan", "Pembanding", "Interpretasi"],
     ]
-    table = Table(values, colWidths=[60 * mm, 55 * mm, 45 * mm], repeatRows=1)
+    for parameter in result_context["parameters"]:
+        values.append(
+            [
+                parameter["name"],
+                f"{parameter['value']:g}",
+                parameter["unit"] or "—",
+                parameter["comparison"] or "Belum tersedia",
+                (
+                    "Dalam rentang screening"
+                    if parameter["matches"] is True
+                    else "Di luar rentang screening"
+                    if parameter["matches"] is False
+                    else "Belum diklasifikasikan"
+                ),
+            ]
+        )
+    table = Table(
+        values,
+        colWidths=[35 * mm, 25 * mm, 20 * mm, 42 * mm, 48 * mm],
+        repeatRows=1,
+    )
     table.setStyle(
         TableStyle(
             [
@@ -113,18 +128,24 @@ def result_pdf(result_id):
         [
             table,
             Spacer(1, 5 * mm),
-            Paragraph(f"Diagnosis: {safe(result.vonis)}", body_style),
-            *(
-                [
-                    Paragraph(
-                        "Nilai ambang diagnosis adalah nilai contoh/belum "
-                        "diverifikasi manusia. Diagnosis hanya untuk screening "
-                        "dan bukan pernyataan baku mutu resmi.",
-                        body_style,
-                    )
-                ]
-                if result.sumber_data != "publikasi"
-                else []
+            Paragraph(
+                f"Status telaah: {safe(REVIEW_STATUS_LABELS.get(result.review_status, result.review_status))}",
+                body_style,
+            ),
+            Paragraph(
+                f"Indikasi screening AquaTrace: {safe(result.vonis or 'Belum diklasifikasikan')}",
+                body_style,
+            ),
+            Paragraph(
+                (
+                    f"Pembanding yang tersimpan: {safe(result_context['reference'])}. "
+                    "Perbandingan ini adalah screening internal dan bukan "
+                    "pernyataan kepatuhan terhadap baku mutu resmi."
+                    if result_context["comparison_available"]
+                    else "Pembanding baku mutu tidak tersedia untuk hasil ini; "
+                    "hasil tidak diklasifikasikan berdasarkan standar."
+                ),
+                body_style,
             ),
             Paragraph(f"Alasan diagnosis: {safe(result.jejak_keputusan)}", body_style),
             Paragraph(
@@ -143,6 +164,10 @@ def result_pdf(result_id):
             ),
             Spacer(1, 4 * mm),
             Paragraph(f"Waktu pengujian: {safe(result.created_at)}", body_style),
+            Paragraph(
+                f"Petugas penelaah: {safe(result.reviewer.nama if result.reviewer else None)}",
+                body_style,
+            ),
             Paragraph(
                 f"Petugas penguji: {safe(result.tester.nama if result.tester else None)}",
                 body_style,

@@ -1,0 +1,98 @@
+{% extends "layout_warga.html" %}
+{% block title %}Hasil pemeriksaan #{{ result.id }} — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard result-detail-page">
+  <p class="eyebrow">HASIL PEMERIKSAAN · #{{ result.id }}</p>
+  <div class="section-heading">
+    <div><h1>{{ result.source.nama }}</h1><p class="lead">{{ result.source.tipe|replace("_", " ")|title }}{% if result.source.region %} · {{ result.source.region.nama }}{% endif %}</p></div>
+    <button class="button button-outline" type="button" data-print-report>Cetak halaman</button>
+  </div>
+  <div class="result-status-grid">
+    <article class="card">
+      <h2>Status validasi hasil</h2>
+      <p class="status-badge" data-review-status="{{ result.review_status }}">{{ review_status_labels.get(result.review_status, result.review_status|replace("_", " ")|title) }}</p>
+      {% if result.review_status in ("tervalidasi_internal", "tidak_perlu_telaah") %}
+      <p>Hasil dapat dibaca sesuai status telaah yang tercatat.</p>
+      {% else %}
+      <p role="status">Hasil ini belum merupakan hasil final tervalidasi. Interpretasi berikut bersifat sementara dan dapat berubah setelah telaah petugas.</p>
+      {% endif %}
+    </article>
+    <article class="card">
+      <h2>Status sumber</h2>
+      <p class="status-badge">{{ result.source.status_verifikasi|replace("_", " ")|title }}</p>
+      <p>Status verifikasi sumber tidak menentukan kelayakan kualitas air.</p>
+    </article>
+  </div>
+
+  <article class="card result-identification">
+    <h2>Identitas pemeriksaan</h2>
+    <dl>
+      <div><dt>ID hasil</dt><dd>#{{ result.id }}</dd></div>
+      <div><dt>ID sampel</dt><dd>{% if result.sample_id and owns_sample %}<a href="{{ url_for('warga.sampel_detail', sample_id=result.sample_id) }}">#{{ result.sample_id }}</a>{% elif result.sample_id %}#{{ result.sample_id }}{% else %}Tidak terkait sampel warga{% endif %}</dd></div>
+      <div><dt>Lokasi sumber</dt><dd>{% if result.source.region %}{{ result.source.region.nama }}{% else %}Wilayah belum tersedia{% endif %}</dd></div>
+      <div><dt>Koordinat</dt><dd>{% if result.source.lat is not none and result.source.lng is not none %}{{ result.source.lat }}, {{ result.source.lng }}{% else %}Tidak tersedia{% endif %}</dd></div>
+      <div><dt>Tanggal pemeriksaan</dt><dd>{{ (result.tanggal_pengambilan or result.created_at).strftime("%d %b %Y, %H:%M") }}</dd></div>
+      <div><dt>Petugas/laboratorium</dt><dd>{{ result.tester.nama if result.tester else "Tidak dicatat" }}</dd></div>
+      <div><dt>Petugas penelaah</dt><dd>{{ result.reviewer.nama if result.reviewer else "Belum dicatat" }}</dd></div>
+    </dl>
+    {% if result.review_note %}<p><strong>Catatan telaah:</strong> {{ result.review_note }}</p>{% endif %}
+  </article>
+
+  <section class="result-parameters" aria-labelledby="result-parameters-title">
+    <div class="section-heading">
+      <div><h2 id="result-parameters-title">Parameter yang diukur</h2><p class="muted">Hanya parameter yang tersimpan pada hasil ini yang ditampilkan.</p></div>
+      <a class="button button-core" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh laporan PDF</a>
+    </div>
+    {% if result_context.comparison_available %}
+    <div class="threshold-reference"><strong>Pembanding tersimpan:</strong> {{ result_context.reference }}<br><span>Pembanding ini merupakan konfigurasi screening AquaTrace; bukan pernyataan kepatuhan terhadap baku mutu resmi.</span></div>
+    {% else %}
+    <div class="empty-card" role="status"><strong>Pembanding standar belum tersedia.</strong> Hasil tidak dapat diklasifikasikan berdasarkan standar untuk pemeriksaan ini.</div>
+    {% endif %}
+    <div class="result-parameter-grid">
+      {% for parameter in result_context.parameters %}
+      <article class="card result-parameter-card">
+        <p class="eyebrow">{{ parameter.name }}</p>
+        <p class="result-measurement">{{ parameter.value }} <span>{{ parameter.unit or "tanpa satuan" }}</span></p>
+        {% if parameter.matches is not none %}
+        <p class="parameter-interpretation {{ 'is-within-range' if parameter.matches else 'is-outside-range' }}">{{ "Dalam rentang screening" if parameter.matches else "Di luar rentang screening" }}</p>
+        <p>Pembanding: {{ parameter.comparison }}{% if parameter.unit %} {{ parameter.unit }}{% endif %}</p>
+        {% else %}
+        <p class="parameter-interpretation">Belum dapat diklasifikasikan berdasarkan standar</p>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% set attention_parameters = result_context.parameters|selectattr("matches", "equalto", false)|list %}
+  <article class="card result-follow-up">
+    <h2>Interpretasi dan tindak lanjut</h2>
+    <p>Indikasi screening AquaTrace: <strong>{{ result.vonis or "Belum diklasifikasikan" }}</strong>. Nilai hasil harus dibaca bersama status validasi dan pembanding yang tercatat.</p>
+    {% if not result_context.comparison_available %}
+    <p>Belum ada pembanding standar yang tersimpan untuk hasil ini. Minta penjelasan kepada petugas/laboratorium sebelum menarik kesimpulan.</p>
+    {% elif attention_parameters %}
+    <p>Parameter yang berada di luar rentang konfigurasi screening: {{ attention_parameters|map(attribute="name")|join(", ") }}. Tinjau catatan petugas dan tanyakan apakah pemeriksaan ulang diperlukan.</p>
+    {% else %}
+    <p>Semua parameter yang dapat dibandingkan berada dalam rentang konfigurasi screening yang tersimpan. Ini bukan jaminan keamanan air atau pengganti pemeriksaan laboratorium lengkap.</p>
+    {% endif %}
+    <p class="muted">Hasil ini tidak digunakan sebagai pengganti arahan kesehatan atau sertifikasi kualitas air.</p>
+  </article>
+
+  {% if trend|length > 1 %}
+  <section class="card result-trend" aria-labelledby="result-trend-title">
+    <h2 id="result-trend-title">Riwayat pengukuran sumber</h2>
+    <p class="muted">Grafik hanya menggunakan hasil yang dapat diakses akun Anda atau hasil publik yang sudah ditelaah.</p>
+    {% for key, label, unit in [("ph", "pH", ""), ("tds_mgl", "TDS", "mg/L"), ("kekeruhan_ntu", "Kekeruhan", "NTU")] %}
+      {% if trend|selectattr(key, "ne", none)|list|length > 1 %}
+      <div class="trend-chart">
+        <h3>{{ label }}{% if unit %} ({{ unit }}){% endif %}</h3>
+        <canvas data-result-trend="{{ key }}" data-trend-data='{{ trend|tojson }}' role="img" aria-label="Grafik riwayat {{ label }}"></canvas>
+      </div>
+      {% endif %}
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <p><a class="text-link" href="{{ url_for('warga.riwayat_sumber', source_id=result.source_id) }}">Lihat riwayat sumber</a></p>
+</section>
+{% endblock %}

@@ -5,6 +5,7 @@
   <p class="eyebrow">WARGA · SUMBER AIR</p><h1>Laporkan sumber</h1>
   <form method="post" enctype="multipart/form-data" data-photo-compression>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="submission_key" value="{{ submission_key }}">
     <label for="nama">Nama sumber</label><input id="nama" name="nama" required maxlength="160">
     <label for="tipe">Jenis</label><select id="tipe" name="tipe" required><option value="sumur">Sumur</option><option value="sungai">Sungai</option><option value="pdam">PDAM</option><option value="mata_air">Mata air</option></select>
     <label for="region_id">Wilayah</label><select id="region_id" name="region_id" required>{% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} ({{ region.level }})</option>{% endfor %}</select>

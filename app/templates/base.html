@@ -10,10 +10,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  {% if request.endpoint in ("pages.landing", "pages.publik", "warga.sumber_baru", "admin.jaringan") %}
+  {% if request.endpoint in ("pages.landing", "pages.publik", "pages.warga_terdekat", "warga.sumber_baru", "admin.jaringan", "petugas.lacak_dampak") %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5005">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5011">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
@@ -77,11 +77,14 @@
   {% include "partials/_modal_konfirmasi.html" %}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  {% if request.endpoint in ("pages.landing", "pages.publik", "warga.sumber_baru", "admin.jaringan") %}
+  {% if request.endpoint in ("pages.landing", "pages.publik", "pages.warga_terdekat", "warga.sumber_baru", "admin.jaringan", "petugas.lacak_dampak") %}
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   {% endif %}
-  <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5005" defer></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=5004" defer></script>
+  <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5006" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=5008" defer></script>
   <script src="{{ url_for('static', filename='js/live.js') }}?v=5004" defer></script>
+  {% if request.endpoint in ("pages.warga_terdekat", "warga.daftar_sampel", "warga.sampel_detail", "warga.hasil_detail") %}
+  <script src="{{ url_for('static', filename='js/warga.js') }}?v=1" defer></script>
+  {% endif %}
 </body>
 </html>

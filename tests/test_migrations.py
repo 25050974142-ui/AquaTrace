@@ -45,6 +45,8 @@ def test_flask_db_upgrade_builds_clean_database_schema(tmp_path):
             "iot_audit_logs",
             "notification_logs",
             "water_quality_parameters",
+            "lab_activity_logs",
+            "system_audit_logs",
         } <= tables
         columns = {
             row[1]
@@ -56,6 +58,10 @@ def test_flask_db_upgrade_builds_clean_database_schema(tmp_path):
             row[1]
             for row in connection.execute("PRAGMA table_info(test_results)")
         }
+        sample_columns = {
+            row[1]
+            for row in connection.execute("PRAGMA table_info(samples)")
+        }
         threshold_columns = {
             row[1]
             for row in connection.execute(
@@ -63,6 +69,14 @@ def test_flask_db_upgrade_builds_clean_database_schema(tmp_path):
             )
         }
         assert "sisa_klorin_mgl" in result_columns
+        assert {
+            "review_status",
+            "reviewed_by",
+            "reviewed_at",
+            "review_note",
+            "threshold_config_id",
+        } <= result_columns
+        assert "submission_key" in sample_columns
         result_info = {
             row[1]: row
             for row in connection.execute("PRAGMA table_info(test_results)")
@@ -268,3 +282,94 @@ def test_optional_turbidity_migration_refuses_data_loss_on_downgrade(tmp_path):
         assert connection.execute(
             "SELECT version_num FROM alembic_version"
         ).fetchone()[0] == "4f2c8a9b1d73"
+
+
+def test_lab_review_migration_preserves_results_and_marks_publications(tmp_path):
+    database_path = tmp_path / "alembic-lab-review.db"
+    repository_root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = f"sqlite:///{database_path.as_posix()}"
+
+    def run_migration(*arguments):
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "flask",
+                "--app",
+                "run.py",
+                "db",
+                *arguments,
+            ],
+            cwd=repository_root,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+
+    run_migration("upgrade", "4f2c8a9b1d73")
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            """
+            INSERT INTO water_sources (
+                nama, tipe, status_terakhir, status_sensor, sumber_data,
+                is_simulated, status_verifikasi, created_at
+            ) VALUES (
+                'Sumber review', 'sungai', 'belum_diuji', 'belum_ada',
+                'publikasi', 0, 'terverifikasi', '2026-01-01 00:00:00'
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO test_results (
+                source_id, ph, tds_mgl, vonis, jejak_keputusan,
+                sumber_data, created_at
+            ) VALUES (
+                1, 7.0, 100, NULL, 'Data publikasi',
+                'publikasi', '2026-01-01 00:00:00'
+            )
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO test_results (
+                source_id, ph, tds_mgl, vonis, jejak_keputusan,
+                sumber_data, created_at
+            ) VALUES (
+                1, 7.0, 100, 'BERSIH', 'Hasil lab',
+                'lab', '2026-01-02 00:00:00'
+            )
+            """
+        )
+        connection.commit()
+
+    run_migration("upgrade")
+    with sqlite3.connect(database_path) as connection:
+        statuses = connection.execute(
+            "SELECT sumber_data, review_status FROM test_results ORDER BY id"
+        ).fetchall()
+        assert statuses == [
+            ("publikasi", "tidak_perlu_telaah"),
+            ("lab", "menunggu_telaah"),
+        ]
+        assert connection.execute(
+            "SELECT COUNT(*) FROM lab_activity_logs"
+        ).fetchone()[0] == 0
+
+    run_migration("downgrade", "4f2c8a9b1d73")
+    with sqlite3.connect(database_path) as connection:
+        columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(test_results)")
+        }
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        assert "review_status" not in columns
+        assert "lab_activity_logs" not in tables
+        assert connection.execute("SELECT COUNT(*) FROM test_results").fetchone()[0] == 2

@@ -13,6 +13,7 @@
     {% include "partials/_provenance_badge.html" %}
     {% if result.referensi %}<p>Referensi: {{ result.referensi }}</p>{% endif %}
     {% if result.tanggal_pengambilan %}<p>Tanggal pengambilan: {{ result.tanggal_pengambilan }}</p>{% endif %}
+    {% if result.sumber_data == "publikasi" %}<p>Telaah internal: tidak berlaku untuk hasil publikasi.</p>{% else %}<p>Status telaah internal: {{ review_status_labels.get(result.review_status, result.review_status) }}</p>{% endif %}
     <p>pH {{ result.ph }} · Kekeruhan {{ result.kekeruhan_ntu if result.kekeruhan_ntu is not none else "—" }} NTU · TDS {{ result.tds_mgl }} mg/L · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
     <p>{{ result.jejak_keputusan }}</p>
     <a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>

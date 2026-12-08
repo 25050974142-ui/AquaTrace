@@ -102,12 +102,19 @@ menyediakan implementasi atau data proyek.
 
 - Riwayat ditampilkan dari hasil uji pada database dalam urutan waktu naik dan
   dimuat ke `LinkedList` per request; database tetap menjadi sumber kebenaran.
+- Daftar hasil dan telaah internal disimpan di `test_results`. Hanya Admin atau
+  Petugas Lab selain penguji yang dapat menelaah; status telaah bukan sertifikasi.
+  Koreksi mengatur ulang status telaah menjadi menunggu.
+- Aktivitas pengajuan, mulai pemeriksaan, simpan/koreksi/hapus hasil, telaah, dan
+  Undo dicatat pada `lab_activity_logs` dalam transaksi yang sama dengan
+  perubahannya. Catatan ini tidak dihapus saat aksi Undo dipakai.
 - Koreksi nilai menjalankan ulang pohon keputusan contoh dan memperbarui vonis
   serta jejak, tanpa mengubah tanggal uji. Penghapusan hasil mengembalikan
   sampel ke `menunggu`; status sumber lab dihitung ulang dari hasil terbaru,
   atau `belum_diuji` bila tidak ada yang tersisa.
-- Riwayat warga dapat dibaca untuk sumber mana pun, sesuai akses riwayat publik
-  pada PRD. Halaman tidak menampilkan email atau identitas pengaju/penguji.
+- Riwayat sumber terverifikasi menampilkan hasil yang sudah ditelaah atau tidak
+  memerlukan telaah; pemilik pengajuan juga dapat melihat hasil miliknya yang
+  masih menunggu telaah. Identitas dan kontak warga lain tidak ditampilkan.
 - Dashboard wilayah menyimpan hitungan sumber tercemar langsung pada simpul
   pohon; hitungan dikalkulasi rekursif dari `water_sources.status_terakhir`,
   berdasarkan hasil diagnosis laboratorium.
@@ -142,9 +149,9 @@ menyediakan implementasi atau data proyek.
 - Endpoint staf dibatasi `@role_required` sesuai data dan fungsi; endpoint data
   publik terpisah hanya mengembalikan informasi sumber/jaringan yang memang
   tampil di halaman publik, tanpa data pengaju/penguji.
-- Warga hanya menerima item antrean sampel miliknya; posisi berasal dari Queue
-  penuh di server. Endpoint stack/decision tree dibatasi ke petugas/admin dan
-  tree wilayah hanya admin.
+- Warga hanya menerima item antrean sampel miliknya; posisi dihitung dari data
+  antrean berdasarkan prioritas/FIFO. Endpoint stack/decision tree dibatasi ke
+  petugas/admin dan tree wilayah hanya admin.
 - Laporan warga membuat sumber dan sampel antrean dalam satu transaksi. Sampel
   legacy ber-asal `iot` dikecualikan dari antrean dan statistik operasional.
 
@@ -266,3 +273,29 @@ menyediakan implementasi atau data proyek.
 - Benchmark, audit struktur data, dan dokumen demo/artikel tidak membuat data
   hasil uji atau koordinat pantau. Graf benchmark sintetis tidak digunakan
   aplikasi produksi.
+
+## Fase 10 — fitur warga
+
+- Peta Warga menggunakan koordinat sumber yang tersimpan. Marker hanya dibuat
+  untuk koordinat valid; sumber tanpa koordinat tetap muncul di daftar. Warga
+  hanya dapat mencari sumber terverifikasi dan sumber yang dibuat oleh akun
+  sendiri. Jarak dihitung di browser sebagai jarak garis lurus setelah izin
+  geolokasi diberikan, bukan sebagai jarak perjalanan.
+- Tile peta menggunakan OpenStreetMap melalui jaringan. Jika tile tidak
+  tersedia, pencarian dan daftar sumber tetap dapat dipakai. Kebijakan umur
+  kedaluwarsa hasil belum dikonfigurasi, sehingga aplikasi menampilkan tanggal
+  pemeriksaan tanpa mengarang status kedaluwarsa.
+- Status sampel tetap memakai workflow backend `menunggu`, `diproses`, dan
+  `selesai`; timeline berasal dari `lab_activity_logs`. Daftar, detail, polling,
+  dan laporan PDF warga membatasi sampel ke pemiliknya. Kunci unik nullable
+  mencegah pengiriman ulang formulir yang sama, dan pengajuan aktif ganda untuk
+  sumber milik pemohon diarahkan ke pengajuan yang sedang berjalan.
+- Warga dapat melihat hasil milik sendiri, termasuk hasil yang masih menunggu
+  telaah dengan label sementara. Pada sumber terverifikasi, hasil publik hanya
+  tersedia setelah telaah internal selesai atau ketika tidak memerlukan telaah.
+  Informasi telaah tidak mengubah status verifikasi sumber.
+- Hasil pemeriksaan menyimpan referensi konfigurasi ambang yang digunakan.
+  Hasil lama tanpa referensi tersebut tidak dibandingkan dengan konfigurasi
+  terbaru. Pembanding hanya ditampilkan bila hasil memiliki catatan basis
+  preset; nilai itu tetap disebut screening dan bukan klaim baku mutu resmi.
+  Suhu belum menjadi parameter pada model hasil saat ini.

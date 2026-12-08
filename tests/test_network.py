@@ -165,6 +165,7 @@ def test_network_routes_enforce_admin_role_and_render_simple_pages(app):
     client = app.test_client()
     assert _login(client, "warga@example.test").status_code == 302
     assert client.get("/admin/jaringan").status_code == 403
+    assert client.get("/admin/simulasi-iot").status_code == 403
     assert client.get("/petugas/lacak-dampak").status_code == 403
     assert client.get("/warga/terdekat").status_code == 200
 

@@ -3,10 +3,10 @@ from datetime import date
 import math
 
 from sqlalchemy import and_, case, func, or_
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, joinedload
 
 from app import db
-from app.models import Region, TestResult, WaterSource
+from app.models import Region, Sample, TestResult, WaterSource
 from app.services.wilayah import region_subtree_ids
 
 SOURCE_TYPES = {"sumur", "sungai", "pdam", "mata_air"}
@@ -110,22 +110,32 @@ def search_water_sources(filters=None, *, verified_only=False, owner_id=None):
     if date_from is not None and date_to is not None and date_from > date_to:
         raise ValueError("Tanggal mulai tidak boleh melewati tanggal akhir.")
 
-    ranked_results = (
-        db.session.query(
-            TestResult.id.label("result_id"),
-            TestResult.source_id.label("source_id"),
-            func.row_number()
-            .over(
-                partition_by=TestResult.source_id,
-                order_by=(TestResult.created_at.desc(), TestResult.id.desc()),
-            )
-            .label("position"),
+    ranked_results_query = db.session.query(
+        TestResult.id.label("result_id"),
+        TestResult.source_id.label("source_id"),
+        func.row_number()
+        .over(
+            partition_by=TestResult.source_id,
+            order_by=(TestResult.created_at.desc(), TestResult.id.desc()),
         )
-        .subquery()
+        .label("position"),
     )
+    if verified_only:
+        visible_results = [
+            TestResult.review_status.in_(
+                ("tervalidasi_internal", "tidak_perlu_telaah")
+            )
+        ]
+        if owner_id is not None:
+            visible_results.append(
+                TestResult.sample.has(Sample.diajukan_oleh == owner_id)
+            )
+        ranked_results_query = ranked_results_query.filter(or_(*visible_results))
+    ranked_results = ranked_results_query.subquery()
     latest_result = aliased(TestResult)
     query = (
         db.session.query(WaterSource, latest_result)
+        .options(joinedload(WaterSource.region))
         .outerjoin(
             ranked_results,
             and_(
@@ -138,9 +148,14 @@ def search_water_sources(filters=None, *, verified_only=False, owner_id=None):
     if verified_only:
         visibility = [WaterSource.status_verifikasi == "terverifikasi"]
         if owner_id is not None:
-            visibility.append(WaterSource.dibuat_oleh == owner_id)
+            visibility.append(
+                and_(
+                    WaterSource.dibuat_oleh == owner_id,
+                    WaterSource.status_verifikasi != "terverifikasi",
+                )
+            )
         query = query.filter(or_(*visibility))
-    elif raw_verification_status:
+    if raw_verification_status:
         query = query.filter(
             WaterSource.status_verifikasi == raw_verification_status
         )

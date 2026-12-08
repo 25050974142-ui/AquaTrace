@@ -1,0 +1,93 @@
+{% extends "layout_staf.html" %}
+{% block title %}Hasil pengujian — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">PETUGAS LAB · HASIL TERSIMPAN</p>
+  <h1>Hasil pengujian</h1>
+  <div class="dashboard-note">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <p>Telaah di halaman ini adalah review internal, bukan sertifikasi atau penetapan kepatuhan standar kualitas air. Hasil tetap merupakan screening AquaTrace.</p>
+  </div>
+  <form class="lab-filter-form" method="get">
+    <label for="result-search">Cari sumber, referensi, ID hasil, atau ID sampel</label>
+    <input id="result-search" name="q" value="{{ filters.q }}" type="search">
+    <label for="review-status">Status telaah</label>
+    <select id="review-status" name="review_status">
+      <option value="">Semua status</option>
+      {% for value, label in review_status_labels.items() %}
+      <option value="{{ value }}" {% if filters.review_status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <label for="verdict">Hasil screening</label>
+    <select id="verdict" name="verdict">
+      <option value="">Semua hasil</option>
+      {% for value in ("BERSIH", "WASPADA", "TIDAK_LAYAK") %}
+      <option value="{{ value }}" {% if filters.verdict == value %}selected{% endif %}>{{ value|replace("_", " ") }}</option>
+      {% endfor %}
+    </select>
+    <label for="result-from">Dari tanggal</label>
+    <input id="result-from" name="from_date" type="date" value="{{ filters.from_date }}">
+    <label for="result-to">Sampai tanggal</label>
+    <input id="result-to" name="to_date" type="date" value="{{ filters.to_date }}">
+    <button class="button button-core" type="submit">Terapkan filter</button>
+    <a class="button button-outline" href="{{ url_for('petugas.hasil') }}">Reset</a>
+  </form>
+  <p class="muted">{{ total }} hasil ditemukan.</p>
+
+  <section class="lab-record-list" aria-label="Daftar hasil pemeriksaan">
+    {% for result in results %}
+    <article class="card lab-record">
+      <div class="lab-record-heading">
+        <div>
+          <h2>Hasil #{{ result.id }} · {{ result.source.nama }}</h2>
+          <p>Sampel #{{ result.sample_id if result.sample_id is not none else "—" }} · {{ result.created_at.strftime("%d-%m-%Y %H:%M") }}</p>
+        </div>
+        {% if result.vonis %}
+          {% set status = result.vonis %}{% include "partials/_status_badge.html" %}
+        {% else %}
+          <span class="status-badge status-neutral">Belum diklasifikasikan</span>
+        {% endif %}
+      </div>
+      <p>pH {{ result.ph }} · Kekeruhan {{ result.kekeruhan_ntu if result.kekeruhan_ntu is not none else "—" }} NTU · TDS {{ result.tds_mgl }} mg/L · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
+      <p>Pemeriksa: {{ result.tester.nama if result.tester else "Tidak tercatat" }} · Sumber data: {{ result.sumber_data|upper }}</p>
+      <div class="review-summary">
+        <strong>{% if result.sumber_data == "publikasi" %}Tidak memerlukan telaah internal{% else %}{{ review_status_labels.get(result.review_status, "Status telaah tidak diketahui") }}{% endif %}</strong>
+        {% if result.reviewer %}<span>oleh {{ result.reviewer.nama }}{% if result.reviewed_at %} · {{ result.reviewed_at.strftime("%d-%m-%Y %H:%M") }}{% endif %}</span>{% endif %}
+        {% if result.review_note %}<p>Catatan: {{ result.review_note }}</p>{% endif %}
+      </div>
+      <div class="actions">
+        <a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh laporan</a>
+        <a class="button button-outline" href="{{ url_for('petugas.riwayat_sumber', source_id=result.source_id) }}">Riwayat sumber</a>
+      </div>
+      {% if result.sumber_data == "publikasi" %}
+      <p class="muted">Hasil publikasi tidak menggunakan alur telaah screening internal.</p>
+      {% elif result.diuji_oleh == current_user.id %}
+      <p class="muted">Anda adalah pemeriksa hasil ini. Telaah harus dilakukan oleh Admin atau Petugas Lab lain.</p>
+      {% else %}
+      <div class="review-actions">
+        <form method="post" action="{{ url_for('petugas.telaah_hasil', result_id=result.id, q=filters.q, review_status=filters.review_status, verdict=filters.verdict, from_date=filters.from_date, to_date=filters.to_date, page=page) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-secondary" name="review_status" value="tervalidasi_internal" type="submit">Tandai ditelaah internal</button>
+        </form>
+        <form method="post" action="{{ url_for('petugas.telaah_hasil', result_id=result.id, q=filters.q, review_status=filters.review_status, verdict=filters.verdict, from_date=filters.from_date, to_date=filters.to_date, page=page) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="review-note-{{ result.id }}">Catatan pemeriksaan ulang</label>
+          <textarea id="review-note-{{ result.id }}" name="review_note" maxlength="1000" required></textarea>
+          <button class="button button-outline" name="review_status" value="perlu_pemeriksaan_ulang" type="submit">Minta pemeriksaan ulang</button>
+        </form>
+      </div>
+      {% endif %}
+    </article>
+    {% else %}
+    <p class="muted">Belum ada hasil yang sesuai dengan filter.</p>
+    {% endfor %}
+  </section>
+  {% if last_page > 1 %}
+  <nav class="lab-pagination" aria-label="Halaman hasil">
+    {% if page > 1 %}<a class="button button-outline" href="{{ url_for('petugas.hasil', page=page-1, q=filters.q, review_status=filters.review_status, verdict=filters.verdict, from_date=filters.from_date, to_date=filters.to_date) }}">Sebelumnya</a>{% endif %}
+    <span>Halaman {{ page }} dari {{ last_page }}</span>
+    {% if page < last_page %}<a class="button button-outline" href="{{ url_for('petugas.hasil', page=page+1, q=filters.q, review_status=filters.review_status, verdict=filters.verdict, from_date=filters.from_date, to_date=filters.to_date) }}">Berikutnya</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

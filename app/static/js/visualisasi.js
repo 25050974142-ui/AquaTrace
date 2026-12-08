@@ -176,6 +176,9 @@
         provenance,
         statusBadge(entry.status || "belum_diklasifikasikan")
       );
+      if (entry.review_status_label) {
+        card.append(element("p", "muted", `Status hasil: ${entry.review_status_label}`));
+      }
       if (entry.reference) card.append(element("p", "muted", `Referensi: ${entry.reference}`));
       if (entry.created_at) card.append(element("p", "muted", entry.created_at));
       wrap.append(card);
@@ -918,6 +921,9 @@
         element("p", "graph-detail-readings", `pH ${formatReading(node.ph)} · Kekeruhan ${formatReading(node.kekeruhan_ntu, " NTU")} · TDS ${formatReading(node.tds_mgl, " mg/L")} · Sisa klorin ${formatReading(node.sisa_klorin_mgl, " mg/L")}`),
         element("p", "muted", node.measured_at ? `Pembaruan ${node.measured_at}` : "Belum ada waktu pengukuran terbaru.")
       ];
+      if (node.review_status_label) {
+        detailItems.push(element("p", "muted", `Status hasil: ${node.review_status_label}`));
+      }
       const relationList = (label, adjacency) => {
         const section = element("section", "graph-detail-relations");
         section.append(element("h4", "", label));

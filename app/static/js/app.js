@@ -22,6 +22,81 @@
       });
     }
 
+    const iotSimulation = document.querySelector("[data-iot-simulation]");
+    if (iotSimulation) {
+      const iotForm = iotSimulation.parentElement?.querySelector("[data-iot-form]");
+      const inputNames = ["ph", "kekeruhan_ntu", "tds_mgl", "sisa_klorin_mgl"];
+      const readoutUnits = { ph: "", kekeruhan_ntu: " NTU", tds_mgl: " mg/L", sisa_klorin_mgl: " mg/L" };
+      const updateReadouts = () => {
+        inputNames.forEach((name) => {
+          const input = iotForm?.elements[name];
+          iotSimulation.parentElement?.querySelectorAll(`[data-iot-readout="${name}"]`).forEach((readout) => {
+            readout.textContent = input?.value ? `${input.value}${readoutUnits[name]}` : "—";
+          });
+        });
+      };
+
+      iotForm?.querySelectorAll("input").forEach((input) => {
+        input.addEventListener("input", updateReadouts);
+      });
+
+      iotSimulation.parentElement?.querySelectorAll("[data-iot-scenario]").forEach((button) => {
+        button.addEventListener("click", () => {
+          const values = button.dataset.values?.split(",") || [];
+          inputNames.forEach((name, index) => {
+            const input = iotForm?.elements[name];
+            if (input) input.value = values[index] || "";
+          });
+          iotSimulation.parentElement?.querySelectorAll("[data-iot-scenario]").forEach((item) => item.classList.remove("is-selected"));
+          button.classList.add("is-selected");
+          const result = iotSimulation.querySelector("[data-iot-result]");
+          if (result) result.textContent = "MENUNGGU";
+          iotSimulation.querySelectorAll("[data-iot-stage]").forEach((stage) => stage.classList.remove("is-complete", "is-processing"));
+          iotSimulation.querySelectorAll("[data-iot-step]").forEach((step) => step.classList.remove("is-complete", "is-processing"));
+          updateReadouts();
+        });
+      });
+
+      if (iotSimulation.dataset.verdict) {
+        iotSimulation.querySelectorAll("[data-iot-stage]").forEach((stage) => stage.classList.add("is-complete"));
+        iotSimulation.querySelectorAll("[data-iot-step]").forEach((step) => step.classList.add("is-complete"));
+      }
+
+      let allowSubmit = false;
+      iotForm?.addEventListener("submit", (event) => {
+        if (allowSubmit) return;
+        event.preventDefault();
+        iotSimulation.classList.add("is-running");
+        const stages = [
+          iotSimulation.querySelectorAll('[data-iot-stage="sensor"]'),
+          iotSimulation.querySelectorAll('[data-iot-stage="controller"]'),
+          iotSimulation.querySelectorAll('[data-iot-stage="server"]'),
+          iotSimulation.querySelectorAll('[data-iot-stage="result"]'),
+        ];
+        const status = iotSimulation.querySelector("[data-iot-status-text]");
+        const labels = ["Sensor membaca", "ESP8266 mengirim", "Server memvalidasi", "Menampilkan diagnosis"];
+        stages.forEach((items) => items.forEach((item) => item.classList.remove("is-complete", "is-processing")));
+        iotSimulation.querySelectorAll("[data-iot-step]").forEach((step) => step.classList.remove("is-complete", "is-processing"));
+        let index = 0;
+        const advance = () => {
+          if (index >= stages.length) {
+            allowSubmit = true;
+            HTMLFormElement.prototype.submit.call(iotForm);
+            return;
+          }
+          stages.slice(0, index).forEach((items) => items.forEach((item) => item.classList.add("is-complete")));
+          stages[index].forEach((item) => item.classList.add("is-processing"));
+          const step = iotSimulation.querySelector(`[data-iot-step="${index + 1}"]`);
+          iotSimulation.querySelectorAll("[data-iot-step]").forEach((item) => item.classList.remove("is-processing"));
+          step?.classList.add("is-processing");
+          if (status) status.textContent = labels[index];
+          index += 1;
+          window.setTimeout(advance, 520);
+        };
+        advance();
+      });
+    }
+
     const locationButton = document.querySelector("[data-geolocation-button]");
     const locationStatus = document.querySelector("[data-geolocation-status]");
     const latitudeInput = document.getElementById("lat");

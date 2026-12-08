@@ -4,7 +4,15 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app, db
-from app.models import Region, RiverEdge, Sample, TestResult, User, WaterSource
+from app.models import (
+    LabActivityLog,
+    Region,
+    RiverEdge,
+    Sample,
+    TestResult,
+    User,
+    WaterSource,
+)
 
 
 @pytest.fixture
@@ -243,16 +251,52 @@ def test_end_to_end_citizen_report_lab_history_and_dashboards(app):
         data={"csrf_token": token, "action": "save"},
     )
     assert saved.status_code == 302
+    with app.app_context():
+        result = TestResult.query.filter_by(sample_id=sample_id).one()
+        result_id = result.id
+        assert result.review_status == "menunggu_telaah"
+        assert db.session.get(Sample, sample_id).status == "selesai"
+
+    history_visual = lab.get(f"/api/linked-list/{source_id}").json["data"]
+    assert history_visual["head"] == result_id
+    assert history_visual["tail"] == result_id
+    assert history_visual["entries"][0]["id"] == result_id
+    decision_visual = lab.get(
+        "/api/tree/decision?ph=7&kekeruhan_ntu=1&tds_mgl=100&sisa_klorin_mgl=0.3"
+    ).json["data"]
+    assert decision_visual["evaluation"]["verdict"] == result.vonis
+
+    reviewer = app.test_client()
+    assert _login(reviewer, "admin@route-smoke.test").status_code == 302
+    result_page = reviewer.get(f"/petugas/hasil?q={result_id}")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"',
+        result_page.get_data(as_text=True),
+    ).group(1)
+    validated = reviewer.post(
+        f"/petugas/hasil/{result_id}/telaah?q={result_id}",
+        data={"csrf_token": token, "review_status": "tervalidasi_internal"},
+    )
+    assert validated.status_code == 302
+    with app.app_context():
+        result = db.session.get(TestResult, result_id)
+        assert result.review_status == "tervalidasi_internal"
+        assert result.reviewer.role == "admin"
+        assert LabActivityLog.query.filter_by(
+            event_type="hasil_diteliti", test_result_id=result_id
+        ).count() == 1
+
     staff_history = lab.get(f"/petugas/sumber/{source_id}/riwayat").get_data(
         as_text=True
     )
     assert "Sumber Alur Uji End-to-end" in staff_history
     assert "BERSIH" in staff_history
+    assert "Ditelaah internal" in staff_history
 
     citizen_dashboard = citizen.get("/warga/dashboard").get_data(as_text=True)
     assert 'data-stat="my-completed" data-value="1"' in citizen_dashboard
     citizen_detail = citizen.get(f"/warga/sampel/{sample_id}").get_data(as_text=True)
-    assert "Diagnosis: BERSIH" in citizen_detail
+    assert "Indikasi screening: BERSIH" in citizen_detail
     citizen_history = citizen.get(
         f"/warga/sumber/{source_id}/riwayat"
     ).get_data(as_text=True)

@@ -17,9 +17,10 @@ from flask import (
 )
 
 from app import db
-from app.models import RiverEdge, Sample, TestResult, WaterSource
+from app.ds.linked_list import LinkedList
+from app.models import LabActivityLog, RiverEdge, Sample, TestResult, WaterSource
 from app.routes.auth import role_required
-from app.services.antrean import build_sample_queue
+from app.services.antrean import build_sample_queue, queue_position
 from app.services.diagnosis import (
     build_decision_tree,
     build_diagnosis_trail,
@@ -32,6 +33,7 @@ from app.services.jaringan import (
     trace_downstream,
     upstream_pollution_impacts,
 )
+from app.services.hasil import REVIEW_STATUS_LABELS, warga_can_view_result
 from app.services.ika import build_ika_analytics
 from app.services.riwayat import build_source_history
 from app.services.undo import action_label, build_undo_stack
@@ -191,6 +193,80 @@ def queue_visualization():
     )
 
 
+@api_bp.get("/warga/samples/<int:sample_id>/status")
+@role_required("warga")
+def warga_sample_status(sample_id):
+    sample = Sample.query.filter_by(
+        id=sample_id, diajukan_oleh=g.user.id
+    ).first_or_404()
+    latest_activity = (
+        LabActivityLog.query.filter_by(sample_id=sample.id)
+        .order_by(LabActivityLog.created_at.desc(), LabActivityLog.id.desc())
+        .first()
+    )
+    activities = (
+        LabActivityLog.query.filter_by(sample_id=sample.id)
+        .order_by(LabActivityLog.created_at, LabActivityLog.id)
+        .all()
+    )
+    result = TestResult.query.filter_by(sample_id=sample.id).first()
+    timestamps = [sample.created_at]
+    if latest_activity is not None:
+        timestamps.append(latest_activity.created_at)
+    if result is not None:
+        timestamps.append(result.created_at)
+    payload = {
+        "id": sample.id,
+        "status": sample.status,
+        "status_label": {
+            "menunggu": "Menunggu pemeriksaan",
+            "diproses": "Sedang diperiksa",
+            "selesai": "Pemeriksaan selesai",
+        }[sample.status],
+        "updated_at": max(timestamps).isoformat(),
+        "timeline": [
+            {
+                "label": "Pengajuan dikirim",
+                "at": sample.created_at.isoformat(),
+                "summary": "Pengajuan sampel diterima AquaTrace.",
+            },
+            *[
+                {
+                    "label": {
+                        "pemeriksaan_dimulai": "Pemeriksaan dimulai",
+                        "hasil_disimpan": "Hasil pemeriksaan dicatat",
+                        "hasil_diteliti": "Hasil ditelaah",
+                        "hasil_dikoreksi": "Hasil dikoreksi dan menunggu telaah ulang",
+                        "hasil_dihapus": "Hasil dihapus; sampel kembali ke antrean",
+                        "hasil_diurungkan": "Hasil diurungkan; sampel kembali ke antrean",
+                    }.get(activity.event_type, "Pembaruan pengajuan"),
+                    "at": activity.created_at.isoformat(),
+                    "summary": activity.summary,
+                }
+                for activity in activities
+                if activity.event_type != "sampel_diajukan"
+            ],
+        ],
+        "queue_position": (
+            queue_position(sample.id) if sample.status == "menunggu" else None
+        ),
+        "result": (
+            {
+                "id": result.id,
+                "review_status": result.review_status,
+                "review_status_label": REVIEW_STATUS_LABELS.get(
+                    result.review_status, "Status telaah belum diketahui"
+                ),
+                "review_note": result.review_note,
+                "url": url_for("warga.hasil_detail", result_id=result.id),
+            }
+            if result is not None
+            else None
+        ),
+    }
+    return jsonify({"data": payload})
+
+
 @api_bp.get("/stack")
 @role_required("petugas_lab", "admin")
 def stack_visualization():
@@ -245,6 +321,12 @@ def linked_list_visualization(source_id):
     ):
         abort(404)
     history = build_source_history(source_id)
+    if g.user.role == "warga":
+        visible_history = LinkedList(id_getter=lambda result: result.id)
+        for result in history.traverse():
+            if warga_can_view_result(result, g.user.id):
+                visible_history.insert_tail(result)
+        history = visible_history
     entries = history.traverse()
     search_id = request.args.get("search")
     found = None
@@ -280,6 +362,10 @@ def linked_list_visualization(source_id):
                         if result.sumber_data == "publikasi"
                         else "Belum ada data"
                     )
+                ),
+                "review_status": result.review_status,
+                "review_status_label": REVIEW_STATUS_LABELS.get(
+                    result.review_status, result.review_status
                 ),
                 "source_data": result.sumber_data,
                 "is_simulated": result.sumber_data in {"simulasi", "sensor_demo"},
@@ -362,7 +448,13 @@ def region_tree_visualization():
     )
 
 
-def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
+def _graph_data(
+    highlight_nodes=None,
+    highlight_edges=None,
+    result=None,
+    *,
+    include_unvalidated=False,
+):
     sources = (
         WaterSource.query.filter_by(status_verifikasi="terverifikasi")
         .order_by(WaterSource.id)
@@ -378,9 +470,16 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
         .all()
     )
     latest_results = {}
-    for test_result in TestResult.query.join(WaterSource).filter(
+    results_query = TestResult.query.join(WaterSource).filter(
         WaterSource.status_verifikasi == "terverifikasi"
-    ).order_by(
+    )
+    if not include_unvalidated:
+        results_query = results_query.filter(
+            TestResult.review_status.in_(
+                ("tervalidasi_internal", "tidak_perlu_telaah")
+            )
+        )
+    for test_result in results_query.order_by(
         TestResult.created_at.desc(), TestResult.id.desc()
     ).all():
         latest_results.setdefault(test_result.source_id, test_result)
@@ -391,15 +490,6 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
             return (
                 test_result.vonis,
                 test_result.vonis or "Belum diklasifikasikan",
-            )
-        if source.is_simulated:
-            return (
-                source.status_terakhir,
-                (
-                    "Belum diuji"
-                    if source.status_terakhir == "belum_diuji"
-                    else source.status_terakhir
-                ),
             )
         return None, "Belum ada data"
 
@@ -419,6 +509,19 @@ def _graph_data(highlight_nodes=None, highlight_edges=None, result=None):
                 "status_label": statuses[source.id][1],
                 "filter_status": source_filter_status(source),
                 "has_test_result": source.id in latest_results,
+                "review_status": (
+                    latest_results[source.id].review_status
+                    if source.id in latest_results
+                    else None
+                ),
+                "review_status_label": (
+                    REVIEW_STATUS_LABELS.get(
+                        latest_results[source.id].review_status,
+                        latest_results[source.id].review_status,
+                    )
+                    if source.id in latest_results
+                    else None
+                ),
                 "source_data": source.sumber_data,
                 "is_simulated": source.is_simulated,
                 "reference": source.referensi,
@@ -486,7 +589,7 @@ def _route_edges(route):
 @role_required("warga", "petugas_lab", "admin")
 def graph_visualization():
     graph = build_source_graph()
-    data = _graph_data()
+    data = _graph_data(include_unvalidated=g.user.role != "warga")
     return _response(
         data,
         f"build_source_graph() -> {len(graph.nodes())} node, {sum(len(graph.neighbors(node)) for node in graph.nodes())} edge",
@@ -529,6 +632,7 @@ def graph_trace_visualization(source_id):
                 for item in impacted
             ]
         },
+        include_unvalidated=True,
     )
     return _response(
         data,
@@ -556,7 +660,12 @@ def graph_nearest_visualization(source_id):
         if nearest
         else None
     )
-    data = _graph_data(route, _route_edges(route), result)
+    data = _graph_data(
+        route,
+        _route_edges(route),
+        result,
+        include_unvalidated=g.user.role != "warga",
+    )
     return _response(
         data,
         f"dijkstra({source_id}) -> {nearest['source'].nama if nearest else 'tidak ada jalur'}",

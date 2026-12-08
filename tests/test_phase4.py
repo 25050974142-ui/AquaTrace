@@ -120,6 +120,7 @@ def test_ika_formula_and_trends_api_filter_descendant_regions(app):
                     vonis="BERSIH",
                     jejak_keputusan="Uji IKA",
                     sumber_data="simulasi",
+                    review_status="tervalidasi_internal",
                     created_at=datetime(2099, 1, day, 12),
                 )
             )
@@ -178,7 +179,7 @@ def test_pdf_and_filtered_csv_xlsx_exports_return_nonempty_documents(app):
     assert _login(citizen, "warga@example.test").status_code == 302
     detail = citizen.get(f"/warga/sampel/{sample_id}")
     assert detail.status_code == 200
-    assert b"Unduh Laporan PDF" in detail.data
+    assert b"Unduh laporan PDF" in detail.data
     pdf = citizen.get(f"/reports/results/{result_id}.pdf")
     assert pdf.status_code == 200
     assert pdf.mimetype == "application/pdf"

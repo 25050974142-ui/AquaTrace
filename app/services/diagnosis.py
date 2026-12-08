@@ -9,6 +9,7 @@ from app.config import thresholds
 from app.ds.stack import Stack
 from app.ds.tree import DecisionNode, DecisionTree
 from app.models import Sample, TestResult, WaterQualityParameter, WaterSource
+from app.services.lab_activity import record_lab_activity
 from app.services.undo import record_action
 
 MASTER_PARAMETERS = (
@@ -169,6 +170,7 @@ def get_active_thresholds():
         "SISA_KLORIN_MAX_MGL": thresholds.SISA_KLORIN_MAX_MGL,
         "IS_EXAMPLE": True,
         "REGULATION_SOURCE": None,
+        "CONFIG_ID": None,
     }
     if not has_app_context():
         return values
@@ -195,14 +197,15 @@ def get_active_thresholds():
                 "SISA_KLORIN_MAX_MGL": config.sisa_klorin_max_mgl,
                 "IS_EXAMPLE": True,
                 "REGULATION_SOURCE": preset["source"] if preset else None,
+                "CONFIG_ID": config.id,
             }
         )
     return values
 
 
-def build_decision_tree():
+def build_decision_tree(active_thresholds=None):
     """Construct the screening tree from the active threshold configuration."""
-    active = get_active_thresholds()
+    active = active_thresholds or get_active_thresholds()
     clean = DecisionNode(verdict="BERSIH", message="Indikasi screening: BERSIH.")
     warning_tds = DecisionNode(verdict="WASPADA", message="Indikasi screening: WASPADA.")
     warning_turbidity = DecisionNode(
@@ -260,10 +263,10 @@ def build_decision_tree():
     )
 
 
-def evaluate_measurements(data):
+def evaluate_measurements(data, active_thresholds=None):
     """Validate physical ranges, evaluate the recursive tree, and explain it."""
     normalized = validate_measurements(data)
-    verdict, trace = build_decision_tree().evaluate(normalized)
+    verdict, trace = build_decision_tree(active_thresholds).evaluate(normalized)
     feature_labels = {
         "ph": ("pH", ""),
         "kekeruhan_ntu": ("Kekeruhan", " NTU"),
@@ -314,7 +317,8 @@ def build_diagnosis_trail(measurements):
 def save_result(sample_id, tester_id, measurements):
     """Persist result, source status, sample status, and undo action atomically."""
     normalized = validate_measurements(measurements)
-    verdict, trace = evaluate_measurements(normalized)
+    active_thresholds = get_active_thresholds()
+    verdict, trace = evaluate_measurements(normalized, active_thresholds)
     try:
         if db.session.get_bind().dialect.name == "mysql":
             sample = (
@@ -354,6 +358,8 @@ def save_result(sample_id, tester_id, measurements):
             vonis=verdict,
             jejak_keputusan=" → ".join(trace),
             diuji_oleh=tester_id,
+            review_status="menunggu_telaah",
+            threshold_config_id=active_thresholds["CONFIG_ID"],
         )
         db.session.add(result)
         source.status_terakhir = verdict
@@ -362,6 +368,16 @@ def save_result(sample_id, tester_id, measurements):
             tester_id,
             "simpan_hasil",
             {"sample_id": sample.id, "result_id": result.id},
+        )
+        record_lab_activity(
+            "hasil_disimpan",
+            (
+                f"Hasil #{result.id} untuk sampel #{sample.id} dari {source.nama} "
+                "disimpan dan menunggu telaah internal."
+            ),
+            actor_id=tester_id,
+            sample_id=sample.id,
+            test_result_id=result.id,
         )
         db.session.commit()
     except Exception:

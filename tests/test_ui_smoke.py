@@ -3,8 +3,17 @@ import re
 import pytest
 
 from app import create_app, db
-from app.models import Sample, User, WaterSource
+from app.models import (
+    LabActivityLog,
+    NotificationLog,
+    Sample,
+    TestResult,
+    User,
+    WaterSource,
+)
 from app.services.antrean import process_next_sample, submit_sample
+from app.services.diagnosis import save_result
+from app.services.undo import undo_latest_action
 from tests.factories import seed_database
 
 
@@ -72,9 +81,9 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5005" in landing.data
-    assert b"visualisasi.js?v=5005" in landing.data
-    assert b"app.js?v=5004" in landing.data
+    assert b"aquatrace.css?v=5011" in landing.data
+    assert b"visualisasi.js?v=5006" in landing.data
+    assert b"app.js?v=5008" in landing.data
     assert b"live.js?v=5004" in landing.data
     assert b"gsap/3.12.5/gsap.min.js" in landing.data
     assert b"gsap/3.12.5/ScrollTrigger.min.js" in landing.data
@@ -183,18 +192,31 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     paths = [
         "/petugas/dashboard",
         "/petugas/antrean",
+        "/petugas/pemeriksaan",
+        "/petugas/hasil",
+        "/petugas/riwayat-pemeriksaan",
         f"/petugas/diagnosis/{sample_id}",
         "/petugas/riwayat-entri",
         f"/petugas/sumber/{source_id}/riwayat",
         "/petugas/lacak-dampak",
+        "/admin/simulasi-iot",
     ]
     _get_all(client, paths)
     dashboard = client.get("/petugas/dashboard").get_data(as_text=True)
     assert "Ringkasan pemeriksaan" in dashboard
     assert "Ruang kerja siap digunakan" not in dashboard
     assert 'data-stat="waiting"' in dashboard
+    assert 'data-stat="review-waiting"' in dashboard
     assert "Sampel terbaru" in dashboard and "Hasil terbaru" in dashboard
+    assert "Hasil pemeriksaan tersimpan" in dashboard
+    assert "review internal" in dashboard
     assert "Telemetri" not in dashboard
+    staff_layout_page = client.get("/admin/simulasi-iot").get_data(as_text=True)
+    assert "Simulasi IoT" in staff_layout_page
+    assert "ADMIN / PETUGAS LAB" in staff_layout_page
+    impact_page = client.get("/petugas/lacak-dampak").get_data(as_text=True)
+    assert "/static/vendor/leaflet/leaflet.css" in impact_page
+    assert "/static/vendor/leaflet/leaflet.js" in impact_page
     page = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)
     token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
     response = client.post(
@@ -232,6 +254,14 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
     network_page = client.get("/admin/jaringan").get_data(as_text=True)
     assert 'data-behind-scenes="network-graph"' in network_page
     assert 'data-stat="sources"' in admin_dashboard
+    assert 'data-stat="users"' in admin_dashboard
+    assert 'data-stat="regions"' in admin_dashboard
+    assert 'data-stat="samples"' in admin_dashboard
+    assert 'data-stat="completed"' in admin_dashboard
+    assert 'data-stat="alerts"' in admin_dashboard
+    assert "Verifikasi sumber air" in admin_dashboard
+    assert "STATUS PERANGKAT" in admin_dashboard
+    assert "Audit aktivitas" in admin_dashboard
     assert "Sumber per wilayah" in admin_dashboard
     assert 'data-behind-scenes="region-tree"' in admin_dashboard
     assert "Sampel terbaru" in admin_dashboard
@@ -258,3 +288,138 @@ def test_styleguide_is_role_protected(app):
     client = app.test_client()
     assert _login(client, "petugas@example.test").status_code == 302
     assert client.get("/styleguide").status_code == 403
+
+
+def test_internal_result_review_requires_a_different_staff_member(app):
+    with app.app_context():
+        lab = User.query.filter_by(role="petugas_lab").one()
+        admin = User.query.filter_by(role="admin").one()
+        results = (
+            TestResult.query.filter(TestResult.sumber_data != "publikasi")
+            .order_by(TestResult.id)
+            .limit(2)
+            .all()
+        )
+        assert len(results) == 2
+        first_id, second_id = results[0].id, results[1].id
+        results[1].diuji_oleh = admin.id
+        db.session.commit()
+        assert results[0].diuji_oleh == lab.id
+
+    lab_client = app.test_client()
+    assert _login(lab_client, "petugas@example.test").status_code == 302
+    result_page = lab_client.get(f"/petugas/hasil?q={first_id}")
+    assert result_page.status_code == 200
+    assert b"Anda adalah pemeriksa hasil ini" in result_page.data
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"',
+        result_page.get_data(as_text=True),
+    ).group(1)
+    rejected = lab_client.post(
+        f"/petugas/hasil/{first_id}/telaah",
+        data={"csrf_token": token, "review_status": "tervalidasi_internal"},
+    )
+    assert rejected.status_code == 302
+    with app.app_context():
+        assert db.session.get(TestResult, first_id).review_status == "menunggu_telaah"
+
+    admin_client = app.test_client()
+    assert _login(admin_client, "admin@example.test").status_code == 302
+    result_page = admin_client.get(f"/petugas/hasil?q={first_id}")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"',
+        result_page.get_data(as_text=True),
+    ).group(1)
+    approved = admin_client.post(
+        f"/petugas/hasil/{first_id}/telaah",
+        data={"csrf_token": token, "review_status": "tervalidasi_internal"},
+    )
+    assert approved.status_code == 302
+    with app.app_context():
+        first = db.session.get(TestResult, first_id)
+        assert first.review_status == "tervalidasi_internal"
+        assert first.reviewer.role == "admin"
+
+    second_page = lab_client.get(f"/petugas/hasil?q={second_id}")
+    token = re.search(
+        r'name="csrf_token" value="([^"]+)"',
+        second_page.get_data(as_text=True),
+    ).group(1)
+    missing_note = lab_client.post(
+        f"/petugas/hasil/{second_id}/telaah",
+        data={
+            "csrf_token": token,
+            "review_status": "perlu_pemeriksaan_ulang",
+        },
+    )
+    assert missing_note.status_code == 302
+    with app.app_context():
+        assert db.session.get(TestResult, second_id).review_status == "menunggu_telaah"
+
+    repeated = lab_client.post(
+        f"/petugas/hasil/{second_id}/telaah",
+        data={
+            "csrf_token": token,
+            "review_status": "perlu_pemeriksaan_ulang",
+            "review_note": "Periksa ulang hasil pengukuran.",
+        },
+    )
+    assert repeated.status_code == 302
+    with app.app_context():
+        second = db.session.get(TestResult, second_id)
+        assert second.review_status == "perlu_pemeriksaan_ulang"
+        assert second.review_note == "Periksa ulang hasil pengukuran."
+        assert LabActivityLog.query.filter_by(event_type="hasil_diteliti").count() == 2
+        assert NotificationLog.query.filter_by(event_type="lab_result_recheck").count() > 0
+
+
+def test_lab_activity_log_survives_undo_and_records_sample_workflow(app):
+    with app.app_context():
+        lab = User.query.filter_by(role="petugas_lab").one()
+        warga = User.query.filter_by(role="warga").one()
+        source = WaterSource.query.order_by(WaterSource.id).first()
+        submitted = submit_sample(source.id, warga.id)
+        submitted_id = submitted.id
+        started = process_next_sample(actor_id=lab.id)
+        assert started is not None
+        result = save_result(
+            started.id,
+            lab.id,
+            {
+                "ph": 7.0,
+                "kekeruhan_ntu": 1.0,
+                "tds_mgl": 100.0,
+                "sisa_klorin_mgl": 0.3,
+            },
+        )
+        result_id = result.id
+        undo_latest_action(lab.id)
+
+        assert LabActivityLog.query.filter_by(
+            event_type="sampel_diajukan", sample_id=submitted_id
+        ).count() == 1
+        assert NotificationLog.query.filter_by(
+            event_type="sample_waiting", channel="in_app"
+        ).count() >= 2
+        assert LabActivityLog.query.filter_by(
+            event_type="pemeriksaan_dimulai", sample_id=started.id, actor_id=lab.id
+        ).count() == 1
+        saved = LabActivityLog.query.filter_by(
+            event_type="hasil_disimpan",
+            sample_id=started.id,
+        ).one()
+        assert str(result_id) in saved.summary
+        undone = LabActivityLog.query.filter_by(
+            event_type="hasil_diurungkan", sample_id=started.id
+        ).one()
+        assert str(result_id) in undone.summary
+        assert TestResult.query.filter_by(id=result_id).one_or_none() is None
+
+    client = app.test_client()
+    assert _login(client, "petugas@example.test").status_code == 302
+    activity_page = client.get(
+        f"/petugas/riwayat-pemeriksaan?q={started.id}&event_type=hasil_diurungkan"
+    )
+    assert activity_page.status_code == 200
+    assert b"Undo hasil" in activity_page.data
+    assert f"#{started.id}".encode() in activity_page.data

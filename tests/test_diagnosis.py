@@ -4,13 +4,21 @@ import pytest
 
 from app import create_app, db
 from app.config import thresholds
-from app.models import EntryAction, Sample, TestResult, User, WaterSource
+from app.models import (
+    DiagnosisThresholdConfig,
+    EntryAction,
+    Sample,
+    TestResult,
+    User,
+    WaterSource,
+)
 from app.services.diagnosis import (
     build_diagnosis_trail,
     evaluate_measurements,
     save_result,
     validate_measurements,
 )
+from app.services.hasil import result_parameter_context
 from app.services.undo import undo_latest_action
 from tests.factories import seed_database
 
@@ -146,6 +154,56 @@ def test_diagnosis_trail_is_lifo_and_result_undo_recalculates_source(app):
         assert EntryAction.query.filter_by(user_id=lab.id).count() == 1
 
 
+def test_saved_result_keeps_the_threshold_version_used_for_its_screening(app):
+    with app.app_context():
+        lab = User.query.filter_by(role="petugas_lab").one()
+        sample = db.session.get(Sample, 5)
+        sample.status = "diproses"
+        config = DiagnosisThresholdConfig(
+            ph_min=6.5,
+            ph_max=8.5,
+            kekeruhan_max_ntu=3.0,
+            tds_max_mgl=300.0,
+            sisa_klorin_min_mgl=0.2,
+            sisa_klorin_max_mgl=0.5,
+            catatan=(
+                "Preset: air_minum_permenkes | Basis: Permenkes No. 2 Tahun 2023 "
+                "(perlu verifikasi manusia; bukan klaim baku mutu)"
+            ),
+        )
+        db.session.add(config)
+        db.session.commit()
+        config_id = config.id
+        result = save_result(
+            sample.id,
+            lab.id,
+            {
+                "ph": 7,
+                "kekeruhan_ntu": 1,
+                "tds_mgl": 100,
+                "sisa_klorin_mgl": 0.3,
+            },
+        )
+        assert result.threshold_config_id == config_id
+
+        db.session.add(
+            DiagnosisThresholdConfig(
+                ph_min=7.0,
+                ph_max=8.0,
+                kekeruhan_max_ntu=2,
+                tds_max_mgl=100,
+                sisa_klorin_min_mgl=0.3,
+                sisa_klorin_max_mgl=0.4,
+                catatan="Konfigurasi yang lebih baru.",
+            )
+        )
+        db.session.commit()
+        context = result_parameter_context(result)
+        assert context["comparison_available"] is True
+        assert context["parameters"][0]["comparison"] == "6.5 - 8.5"
+        assert context["parameters"][0]["matches"] is True
+
+
 def test_wizard_validates_inputs_and_saves_result(app):
     client = app.test_client()
     assert _client_login(client).status_code == 302
@@ -199,7 +257,9 @@ def test_wizard_validates_inputs_and_saves_result(app):
     resident_client = app.test_client()
     assert _client_login(resident_client, "warga@example.test").status_code == 302
     resident_result = resident_client.get("/warga/sampel/5")
-    assert "nilai contoh/belum diverifikasi" in resident_result.get_data(as_text=True)
+    assert "Pembanding standar belum tersedia" in resident_result.get_data(
+        as_text=True
+    )
     report = client.get(f"/reports/results/{result_id}.pdf")
     assert report.status_code == 200
     assert report.mimetype == "application/pdf"

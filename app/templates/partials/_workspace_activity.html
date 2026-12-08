@@ -33,7 +33,7 @@
         <p class="eyebrow">HASIL PEMERIKSAAN</p>
         <h2 id="latest-results-title">Hasil terbaru</h2>
       </div>
-      <a class="text-link" href="{{ url_for('petugas.riwayat_entri') }}">Riwayat entri <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <a class="text-link" href="{{ url_for('petugas.hasil') }}">Semua hasil <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
     </div>
     {% if recent_results %}
       <ul class="activity-list">
@@ -52,6 +52,15 @@
               {% set status = result.vonis %}{% include "partials/_status_badge.html" %}
             {% else %}
               <span class="status-badge status-neutral">Belum diklasifikasikan</span>
+            {% endif %}
+            {% if result.sumber_data == "publikasi" or result.review_status == "tidak_perlu_telaah" %}
+              <span class="status-badge status-neutral">Telaah tidak berlaku</span>
+            {% elif result.review_status == "menunggu_telaah" %}
+              <span class="status-badge status-neutral">Menunggu telaah internal</span>
+            {% elif result.review_status == "tervalidasi_internal" %}
+              <span class="status-badge status-clean">Ditelaah internal</span>
+            {% else %}
+              <span class="status-badge status-warning">Perlu pemeriksaan ulang</span>
             {% endif %}
           </div>
         </li>

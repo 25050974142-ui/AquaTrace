@@ -188,6 +188,53 @@ def test_correction_undo_restores_measurements_diagnosis_and_source_status(app):
         assert source.status_terakhir == "BERSIH"
 
 
+def test_correction_resets_internal_review_and_undo_restores_it(app):
+    with app.app_context():
+        source = WaterSource.query.filter_by(nama="Sumber Simulasi 07").one()
+        lab = User.query.filter_by(role="petugas_lab").one()
+        admin = User.query.filter_by(role="admin").one()
+        sample = Sample(source_id=source.id, asal="warga", status="selesai")
+        db.session.add(sample)
+        db.session.flush()
+        reviewed_at = datetime(2025, 1, 3, 10, 30)
+        result = TestResult(
+            sample_id=sample.id,
+            source_id=source.id,
+            ph=7.0,
+            kekeruhan_ntu=1.0,
+            tds_mgl=100.0,
+            sisa_klorin_mgl=0.3,
+            vonis="BERSIH",
+            jejak_keputusan="hasil awal",
+            diuji_oleh=lab.id,
+            review_status="tervalidasi_internal",
+            reviewed_by=admin.id,
+            reviewed_at=reviewed_at,
+            review_note="Telaah internal selesai.",
+        )
+        db.session.add(result)
+        db.session.commit()
+        source_id, result_id, lab_id = source.id, result.id, lab.id
+
+        correct_history_entry(
+            source_id,
+            result_id,
+            {"ph": 7.1, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3},
+            lab_id,
+        )
+        assert result.review_status == "menunggu_telaah"
+        assert result.reviewed_by is None
+        assert result.reviewed_at is None
+        assert result.review_note is None
+
+        undo_latest_action(lab_id)
+        restored = db.session.get(TestResult, result_id)
+        assert restored.review_status == "tervalidasi_internal"
+        assert restored.reviewed_by == admin.id
+        assert restored.reviewed_at == reviewed_at
+        assert restored.review_note == "Telaah internal selesai."
+
+
 def test_delete_undo_restores_result_sample_and_source_status(app):
     with app.app_context():
         source = WaterSource.query.filter_by(nama="Sumber Simulasi 07").one()

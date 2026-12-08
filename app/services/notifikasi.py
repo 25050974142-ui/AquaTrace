@@ -170,13 +170,26 @@ def notify_source_quality_alert(source_id, status, event_type):
 
 
 def notify_lab_result(sample, result, previous_source_status):
+    notify_roles(
+        ("admin", "petugas_lab"),
+        "lab_result_review",
+        f"Hasil sementara sampel #{sample.id} menunggu telaah",
+        (
+            f"Hasil screening {sample.source.nama} tersimpan. "
+            "Hasil belum final sampai telaah internal selesai dan bukan "
+            "sertifikasi kualitas air."
+        ),
+    )
+
     if sample.diajukan_oleh is not None:
         notify_users(
             [sample.diajukan_oleh],
             "lab_result",
-            f"Hasil uji sampel #{sample.id} tersedia",
+            f"Hasil sementara sampel #{sample.id} tersedia",
             (
-                f"Hasil {sample.source.nama}: {result.vonis or 'belum diklasifikasikan'}."
+                f"Hasil screening {sample.source.nama}: "
+                f"{result.vonis or 'belum diklasifikasikan'}. "
+                "Hasil ini belum final sampai telaah internal selesai."
             ),
         )
 
@@ -187,3 +200,12 @@ def notify_lab_result(sample, result, previous_source_status):
         notify_source_quality_alert(
             sample.source_id, result.vonis, "lab_anomaly"
         )
+
+
+def notify_lab_sample_waiting(sample):
+    notify_roles(
+        ("admin", "petugas_lab"),
+        "sample_waiting",
+        f"Sampel #{sample.id} menunggu pemeriksaan",
+        f"Sampel dari {sample.source.nama} baru masuk ke antrean Petugas Lab.",
+    )

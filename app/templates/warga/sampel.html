@@ -1,0 +1,68 @@
+{% extends "layout_warga.html" %}
+{% block title %}Pengajuan sampel saya — AquaTrace{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <p class="eyebrow">WARGA · PELACAKAN SAMPEL</p>
+  <div class="section-heading">
+    <div><h1>Pengajuan sampel saya</h1><p class="lead">Status diperbarui dari antrean dan log aktivitas laboratorium.</p></div>
+    <a class="button button-core" href="{{ url_for('warga.sampel_baru') }}">Ajukan pemeriksaan</a>
+  </div>
+  <form method="get" class="sample-filter-form" aria-label="Filter pengajuan sampel">
+    <label for="sample-search">ID atau sumber</label>
+    <input id="sample-search" name="q" value="{{ filters.q }}" maxlength="160" placeholder="Contoh: #12 atau nama sumber">
+    <label for="sample-status-filter">Status</label>
+    <select id="sample-status-filter" name="status">
+      <option value="">Semua status</option>
+      {% for value, label in sample_status_labels.items() %}
+      <option value="{{ value }}" {% if filters.status == value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+    <label for="sample-date-from">Diajukan dari</label>
+    <input id="sample-date-from" type="date" name="date_from" value="{{ filters.date_from }}">
+    <label for="sample-date-to">sampai</label>
+    <input id="sample-date-to" type="date" name="date_to" value="{{ filters.date_to }}">
+    <button class="button button-core" type="submit">Terapkan</button>
+    <a class="button button-outline" href="{{ url_for('warga.daftar_sampel') }}">Reset</a>
+  </form>
+
+  <p class="muted">{{ total }} pengajuan ditemukan.</p>
+  <div class="sample-tracking-list">
+    {% for sample in samples %}
+    {% set result = latest_results.get(sample.id) %}
+    <article class="card sample-tracking-card" data-sample-track data-sample-status-url="{{ url_for('api.warga_sample_status', sample_id=sample.id) }}">
+      <div class="section-heading">
+        <div><p class="eyebrow">PENGAJUAN #{{ sample.id }}</p><h2>{{ sample.source.nama }}</h2></div>
+        <span class="status-badge" data-sample-status>{{ sample_status_labels.get(sample.status, sample.status) }}</span>
+      </div>
+      <p>{{ sample.source.tipe|replace("_", " ")|title }}{% if sample.source.region %} · {{ sample.source.region.nama }}{% else %} · Wilayah belum tersedia{% endif %}</p>
+      {% if sample.source.lat is not none and sample.source.lng is not none %}
+      <p>Lokasi sumber: {{ sample.source.lat }}, {{ sample.source.lng }}</p>
+      {% endif %}
+      <p>Diajukan: {{ sample.created_at.strftime("%d %b %Y, %H:%M") }}</p>
+      <p>Pembaruan terakhir: <time data-sample-updated datetime="{{ updated_at[sample.id].isoformat() }}">{{ updated_at[sample.id].strftime("%d %b %Y, %H:%M") }}</time></p>
+      <p class="status-update-error" data-sample-update-error role="status" aria-live="polite"></p>
+      {% if result %}
+      <p>Hasil: {{ review_status_labels.get(result.review_status, result.review_status|replace("_", " ")|title) }}{% if result.review_note %} · Catatan: {{ result.review_note }}{% endif %}</p>
+      <a class="text-link" data-sample-result-link href="{{ url_for('warga.hasil_detail', result_id=result.id) }}">Buka detail hasil #{{ result.id }}</a>
+      {% else %}
+      <a class="text-link" data-sample-result-link href="#" hidden>Hasil pemeriksaan tersedia</a>
+      {% endif %}
+      <a class="button button-outline" href="{{ url_for('warga.sampel_detail', sample_id=sample.id) }}">Lacak pengajuan</a>
+    </article>
+    {% else %}
+    <div class="empty-card">
+      <h2>{% if filters.q or filters.status or filters.date_from or filters.date_to %}Tidak ada pengajuan yang cocok{% else %}Belum ada pengajuan sampel{% endif %}</h2>
+      <p>{% if filters.q or filters.status or filters.date_from or filters.date_to %}Ubah filter atau reset untuk melihat pengajuan lain.{% else %}Pilih sumber air untuk mengajukan pemeriksaan laboratorium.{% endif %}</p>
+      {% if not (filters.q or filters.status or filters.date_from or filters.date_to) %}<a class="button button-core" href="{{ url_for('warga.sampel_baru') }}">Ajukan pemeriksaan</a>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if total > 20 %}
+  <nav class="pagination" aria-label="Halaman pengajuan">
+    {% if page > 1 %}<a class="button button-outline" href="{{ url_for('warga.daftar_sampel', page=page-1, q=filters.q, status=filters.status, date_from=filters.date_from, date_to=filters.date_to) }}">Sebelumnya</a>{% endif %}
+    <span>Halaman {{ page }} dari {{ last_page }}</span>
+    {% if page < last_page %}<a class="button button-outline" href="{{ url_for('warga.daftar_sampel', page=page+1, q=filters.q, status=filters.status, date_from=filters.date_from, date_to=filters.date_to) }}">Berikutnya</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

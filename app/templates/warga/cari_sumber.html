@@ -4,6 +4,7 @@
 <section class="dashboard">
   <p class="eyebrow">WARGA · PENCARIAN</p><h1>Cari sumber air</h1>
   <p class="lead">Gabungkan kata kunci, wilayah, jenis, status kualitas, nilai pengujian terakhir, dan tanggal uji.</p>
+  <a class="button button-outline" href="{{ url_for('pages.warga_terdekat', q=search_filters.get('q', ''), region_id=search_filters.get('region_id', ''), tipe=search_filters.get('tipe', ''), status_verifikasi=search_filters.get('status_verifikasi', '')) }}">Lihat hasil di peta</a>
   {% set search_action = url_for("warga.cari_sumber") %}{% set public_search = false %}
   {% include "partials/_source_search.html" %}
   <p>{{ results|length }} sumber cocok dengan kriteria.</p>
@@ -12,12 +13,13 @@
     <article class="card citizen-record">
       <h2>{{ item.source.nama }}</h2>
       <p>{{ item.source.tipe|replace("_", " ")|title }}{% if item.source.region %} · {{ item.source.region.nama }}{% endif %}</p>
-      {% if item.source.status_verifikasi == "menunggu" %}{% set status = "menunggu_verifikasi" %}{% include "partials/_status_badge.html" %}
-      {% elif item.source.status_verifikasi == "ditolak" %}{% set status = "ditolak" %}{% include "partials/_status_badge.html" %}{% endif %}
+      <p>Status verifikasi: <strong>{{ item.source.status_verifikasi|replace("_", " ")|title }}</strong></p>
       {% set status = item.latest_result.vonis if item.latest_result and item.latest_result.vonis else "belum_diuji" %}
-      {% include "partials/_status_badge.html" %}
+      <p>Status kualitas air: <strong>{{ status|replace("_", " ")|title }}</strong></p>
       {% if item.latest_result %}
       <p>pH {{ item.latest_result.ph }} · TDS {{ item.latest_result.tds_mgl }} mg/L · Kekeruhan {{ item.latest_result.kekeruhan_ntu if item.latest_result.kekeruhan_ntu is not none else "—" }} NTU · Sisa klorin {{ item.latest_result.sisa_klorin_mgl if item.latest_result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
+      <p>Status hasil: {{ review_status_labels.get(item.latest_result.review_status, item.latest_result.review_status|replace("_", " ")|title) }}{% if item.latest_result.tanggal_pengambilan %} · {{ item.latest_result.tanggal_pengambilan.strftime("%d %b %Y") }}{% else %} · {{ item.latest_result.created_at.strftime("%d %b %Y") }}{% endif %}</p>
+      <a class="text-link" href="{{ url_for('warga.hasil_detail', result_id=item.latest_result.id) }}">Detail hasil pemeriksaan</a>
       {% else %}<p class="muted">Belum ada hasil pengujian.</p>{% endif %}
       {% set source_impacts = potential_impacts.get(item.source.id, []) %}
       {% if source_impacts %}

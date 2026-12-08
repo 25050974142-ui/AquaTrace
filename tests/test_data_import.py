@@ -86,6 +86,7 @@ def test_publication_import_preserves_measurements_without_invented_verdict(
         ).one()
         assert result.sample_id is None
         assert result.vonis is None
+        assert result.review_status == "tidak_perlu_telaah"
         assert result.ph == 7.1
         assert result.tanggal_pengambilan.isoformat() == "2024-06-15"
         assert result.referensi == (

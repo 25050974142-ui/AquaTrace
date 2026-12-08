@@ -1,5 +1,6 @@
 import math
 import csv
+import json
 from io import BytesIO, StringIO
 
 from flask import (
@@ -15,16 +16,21 @@ from flask import (
 )
 from openpyxl import Workbook
 from sqlalchemy import or_
+from sqlalchemy.orm import joinedload
 
 from app import db
 from app.data_migrations import ensure_admin_schema
 from app.models import (
     DiagnosisThresholdConfig,
+    IotAuditLog,
     IotDevice,
+    LabActivityLog,
+    NotificationLog,
     Region,
     RiverEdge,
     Sample,
     SensorReading,
+    SystemAuditLog,
     TestResult,
     User,
     WaterSource,
@@ -33,6 +39,7 @@ from app.routes.auth import role_required
 from app.services.jaringan import add_river_edge, network_snapshot, remove_river_edge
 from app.services.diagnosis import (
     diagnosis_threshold_presets,
+    evaluate_measurements,
     get_active_thresholds,
     synchronize_master_parameters,
 )
@@ -51,6 +58,7 @@ REGION_CHILDREN = {
 }
 SOURCE_TYPES = {"sumur", "sungai", "pdam", "mata_air"}
 SOURCE_STATUSES = {"belum_diuji", "BERSIH", "WASPADA", "TIDAK_LAYAK"}
+SOURCE_DATA_TYPES = {"osm", "publikasi", "resmi", "laporan", "simulasi"}
 SOURCE_VERIFICATION_STATUSES = {
     "menunggu": "Menunggu verifikasi",
     "terverifikasi": "Terverifikasi",
@@ -58,11 +66,116 @@ SOURCE_VERIFICATION_STATUSES = {
 }
 
 
+def _record_admin_audit(action, entity_type, entity_id, summary, before=None, after=None):
+    db.session.add(
+        SystemAuditLog(
+            actor_id=g.user.id,
+            action=action,
+            entity_type=entity_type,
+            entity_id=str(entity_id) if entity_id is not None else None,
+            summary=summary,
+            before_json=(
+                json.dumps(before, ensure_ascii=False, sort_keys=True)
+                if before is not None
+                else None
+            ),
+            after_json=(
+                json.dumps(after, ensure_ascii=False, sort_keys=True)
+                if after is not None
+                else None
+            ),
+        )
+    )
+
+
+def _audit_snapshot(record, fields):
+    return {field: getattr(record, field) for field in fields}
+
+
 @admin_bp.get("/pengguna")
 @role_required("admin")
 def pengguna():
     users = User.query.order_by(User.role, User.nama, User.id).all()
     return render_template("admin/pengguna.html", users=users)
+
+
+@admin_bp.get("/audit")
+@role_required("admin")
+def audit():
+    events = []
+    system_logs = (
+        SystemAuditLog.query.options(joinedload(SystemAuditLog.actor))
+        .order_by(SystemAuditLog.created_at.desc(), SystemAuditLog.id.desc())
+        .limit(100)
+        .all()
+    )
+    for entry in system_logs:
+        events.append(
+            {
+                "created_at": entry.created_at,
+                "actor": entry.actor.nama if entry.actor else "Akun tidak tersedia",
+                "category": "Perubahan administrasi",
+                "summary": entry.summary,
+                "entity": f"{entry.entity_type} · {entry.entity_id or '—'}",
+                "before": json.loads(entry.before_json) if entry.before_json else None,
+                "after": json.loads(entry.after_json) if entry.after_json else None,
+                "metadata": None,
+                "sort_id": entry.id,
+            }
+        )
+
+    lab_logs = (
+        LabActivityLog.query.options(
+            joinedload(LabActivityLog.actor),
+            joinedload(LabActivityLog.sample),
+        )
+        .order_by(LabActivityLog.created_at.desc(), LabActivityLog.id.desc())
+        .limit(100)
+        .all()
+    )
+    for entry in lab_logs:
+        events.append(
+            {
+                "created_at": entry.created_at,
+                "actor": entry.actor.nama if entry.actor else "Akun tidak tersedia",
+                "category": "Aktivitas laboratorium",
+                "summary": entry.summary,
+                "entity": (
+                    f"Sampel · {entry.sample_id}"
+                    if entry.sample_id is not None
+                    else "Aktivitas pemeriksaan"
+                ),
+                "before": None,
+                "after": None,
+                "metadata": None,
+                "sort_id": entry.id,
+            }
+        )
+
+    iot_logs = (
+        IotAuditLog.query.order_by(
+            IotAuditLog.created_at.desc(), IotAuditLog.id.desc()
+        )
+        .limit(100)
+        .all()
+    )
+    for entry in iot_logs:
+        events.append(
+            {
+                "created_at": entry.created_at,
+                "actor": "Perangkat / sistem",
+                "category": "Keamanan IoT",
+                "summary": entry.detail or entry.event_type.replace("_", " "),
+                "entity": entry.device_identifier or "Perangkat tidak diketahui",
+                "before": None,
+                "after": None,
+                "metadata": f"IP {entry.ip_address}" if entry.ip_address else None,
+                "sort_id": entry.id,
+            }
+        )
+
+    events.sort(key=lambda event: (event["created_at"], event["sort_id"]), reverse=True)
+    return render_template("admin/audit.html", events=events[:100])
 
 
 @admin_bp.post("/pengguna/<int:user_id>")
@@ -86,8 +199,19 @@ def perbarui_pengguna(user_id):
         if active_admins <= 1:
             flash("Akun admin aktif terakhir tidak dapat dinonaktifkan atau diturunkan.", "error")
             return redirect(url_for("admin.pengguna"))
+    before = _audit_snapshot(user, ("role", "aktif"))
     user.role = role
     user.aktif = aktif
+    after = _audit_snapshot(user, ("role", "aktif"))
+    if before != after:
+        _record_admin_audit(
+            "perbarui",
+            "pengguna",
+            user.id,
+            f"Hak akses {user.nama} diperbarui.",
+            before,
+            after,
+        )
     db.session.commit()
     flash(f"Hak akses {user.nama} berhasil diperbarui.", "success")
     return redirect(url_for("admin.pengguna"))
@@ -135,6 +259,14 @@ def wilayah():
         try:
             region = Region(**_region_values(request.form))
             db.session.add(region)
+            db.session.flush()
+            _record_admin_audit(
+                "buat",
+                "wilayah",
+                region.id,
+                f"Wilayah {region.nama} ditambahkan.",
+                after=_audit_snapshot(region, ("nama", "level", "parent_id")),
+            )
             db.session.commit()
         except ValueError as error:
             db.session.rollback()
@@ -159,8 +291,19 @@ def ubah_wilayah(region_id):
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("admin.wilayah"))
+    before = _audit_snapshot(region, ("nama", "level", "parent_id"))
     for key, value in values.items():
         setattr(region, key, value)
+    after = _audit_snapshot(region, ("nama", "level", "parent_id"))
+    if before != after:
+        _record_admin_audit(
+            "perbarui",
+            "wilayah",
+            region.id,
+            f"Wilayah {region.nama} diperbarui.",
+            before,
+            after,
+        )
     db.session.commit()
     flash(f"Wilayah {region.nama} berhasil diperbarui.", "success")
     return redirect(url_for("admin.wilayah"))
@@ -176,16 +319,26 @@ def hapus_wilayah(region_id):
         flash("Wilayah yang memiliki anak atau sumber air tidak dapat dihapus.", "error")
         return redirect(url_for("admin.wilayah"))
     nama = region.nama
+    before = _audit_snapshot(region, ("nama", "level", "parent_id"))
     db.session.delete(region)
+    _record_admin_audit(
+        "hapus", "wilayah", region.id, f"Wilayah {nama} dihapus.", before=before
+    )
     db.session.commit()
     flash(f"Wilayah {nama} berhasil dihapus.", "success")
     return redirect(url_for("admin.wilayah"))
 
 
-def _source_values(form):
+def _source_values(form, current=None):
     nama = form.get("nama", "").strip()
     tipe = form.get("tipe", "")
     status = form.get("status_terakhir", "")
+    sumber_data = form.get(
+        "sumber_data", current.sumber_data if current is not None else "laporan"
+    ).strip()
+    referensi = form.get(
+        "referensi", (current.referensi or "") if current is not None else ""
+    ).strip()
     raw_region_id = form.get("region_id", "").strip()
     raw_lat = form.get("lat", "").strip()
     raw_lng = form.get("lng", "").strip()
@@ -195,6 +348,12 @@ def _source_values(form):
         raise ValueError("Jenis sumber tidak valid.")
     if status not in SOURCE_STATUSES:
         raise ValueError("Status sumber tidak valid.")
+    if not sumber_data:
+        sumber_data = "laporan"
+    if sumber_data not in SOURCE_DATA_TYPES:
+        raise ValueError("Asal data sumber tidak valid.")
+    if len(referensi) > 2000:
+        raise ValueError("Referensi asal data maksimal 2000 karakter.")
     try:
         region_id = int(raw_region_id) if raw_region_id else None
     except ValueError as error:
@@ -222,6 +381,8 @@ def _source_values(form):
         "lat": lat,
         "lng": lng,
         "status_terakhir": status,
+        "sumber_data": sumber_data,
+        "referensi": referensi or None,
     }
 
 
@@ -237,6 +398,7 @@ def _source_page():
         regions=region_filter_options(),
         source_types=sorted(SOURCE_TYPES),
         source_statuses=sorted(SOURCE_STATUSES),
+        source_data_types=sorted(SOURCE_DATA_TYPES),
         source_verification_statuses=SOURCE_VERIFICATION_STATUSES.items(),
         search_filters=request.args,
         export_args=request.args.to_dict(flat=True),
@@ -253,6 +415,27 @@ def sumber_air():
                 dibuat_oleh=g.user.id,
             )
             db.session.add(source)
+            db.session.flush()
+            _record_admin_audit(
+                "buat",
+                "sumber_air",
+                source.id,
+                f"Sumber air {source.nama} ditambahkan.",
+                after=_audit_snapshot(
+                    source,
+                    (
+                        "nama",
+                        "tipe",
+                        "region_id",
+                        "lat",
+                        "lng",
+                        "status_terakhir",
+                        "status_verifikasi",
+                        "sumber_data",
+                        "referensi",
+                    ),
+                ),
+            )
             db.session.commit()
         except ValueError as error:
             db.session.rollback()
@@ -270,12 +453,34 @@ def ubah_sumber_air(source_id):
     if source is None:
         abort(404)
     try:
-        values = _source_values(request.form)
+        values = _source_values(request.form, source)
     except ValueError as error:
         flash(str(error), "error")
         return redirect(url_for("admin.sumber_air"))
+    fields = (
+        "nama",
+        "tipe",
+        "region_id",
+        "lat",
+        "lng",
+        "status_terakhir",
+        "status_verifikasi",
+        "sumber_data",
+        "referensi",
+    )
+    before = _audit_snapshot(source, fields)
     for key, value in values.items():
         setattr(source, key, value)
+    after = _audit_snapshot(source, fields)
+    if before != after:
+        _record_admin_audit(
+            "perbarui",
+            "sumber_air",
+            source.id,
+            f"Data sumber air {source.nama} diperbarui.",
+            before,
+            after,
+        )
     db.session.commit()
     flash(f"Sumber {source.nama} berhasil diperbarui.", "success")
     return redirect(url_for("admin.sumber_air"))
@@ -306,7 +511,24 @@ def hapus_sumber_air(source_id):
         flash("Sumber yang memiliki sampel, hasil, jaringan, atau data historis terkait tidak dapat dihapus.", "error")
         return redirect(url_for("admin.sumber_air"))
     nama = source.nama
+    before = _audit_snapshot(
+        source,
+        (
+            "nama",
+            "tipe",
+            "region_id",
+            "lat",
+            "lng",
+            "status_terakhir",
+            "status_verifikasi",
+            "sumber_data",
+            "referensi",
+        ),
+    )
     db.session.delete(source)
+    _record_admin_audit(
+        "hapus", "sumber_air", source.id, f"Sumber air {nama} dihapus.", before=before
+    )
     db.session.commit()
     flash(f"Sumber {nama} berhasil dihapus.", "success")
     return redirect(url_for("admin.sumber_air"))
@@ -326,7 +548,16 @@ def verifikasi_sumber_air(source_id):
     if status is None:
         flash("Aksi verifikasi sumber tidak valid.", "error")
         return redirect(url_for("admin.sumber_air"))
+    before = {"status_verifikasi": source.status_verifikasi}
     source.status_verifikasi = status
+    _record_admin_audit(
+        "verifikasi",
+        "sumber_air",
+        source.id,
+        f"Status verifikasi sumber {source.nama} diubah menjadi {status}.",
+        before,
+        {"status_verifikasi": status},
+    )
     db.session.commit()
     label = SOURCE_VERIFICATION_STATUSES[status]
     flash(f"Sumber {source.nama} kini berstatus {label.lower()}.", "success")
@@ -487,6 +718,7 @@ def diagnosis():
         if len(catatan) > 1000:
             flash("Catatan maksimal 1000 karakter.", "error")
             return redirect(url_for("admin.diagnosis"))
+        before = get_active_thresholds()
         config = DiagnosisThresholdConfig(
             **values,
             updated_by=g.user.id,
@@ -495,6 +727,14 @@ def diagnosis():
         db.session.add(config)
         db.session.flush()
         synchronize_master_parameters(get_active_thresholds())
+        _record_admin_audit(
+            "buat",
+            "parameter_diagnosis",
+            config.id,
+            "Versi parameter diagnosis baru disimpan.",
+            before=before,
+            after={**values, "catatan": catatan},
+        )
         db.session.commit()
         flash("Parameter diagnosis tersimpan sebagai versi baru.", "success")
         return redirect(url_for("admin.diagnosis"))
@@ -510,6 +750,39 @@ def diagnosis():
     )
 
 
+@admin_bp.route("/simulasi-iot", methods=["GET", "POST"])
+@role_required("admin", "petugas_lab")
+def simulasi_iot():
+    measurements = None
+    verdict = None
+    trace = None
+    if request.method == "POST":
+        measurements = {
+            "ph": request.form.get("ph", "").strip(),
+            "kekeruhan_ntu": request.form.get("kekeruhan_ntu", "").strip(),
+            "tds_mgl": request.form.get("tds_mgl", "").strip(),
+            "sisa_klorin_mgl": request.form.get("sisa_klorin_mgl", "").strip(),
+        }
+        try:
+            verdict, trace = evaluate_measurements(measurements)
+        except ValueError as error:
+            try:
+                errors = json.loads(str(error))
+            except json.JSONDecodeError:
+                errors = {"umum": str(error)}
+            for message in errors.values():
+                flash(message, "error")
+            verdict = None
+            trace = None
+    return render_template(
+        "admin/simulasi_iot.html",
+        active=get_active_thresholds(),
+        measurements=measurements,
+        verdict=verdict,
+        trace=trace,
+    )
+
+
 @admin_bp.route("/jaringan", methods=["GET", "POST"])
 @role_required("admin")
 def jaringan():
@@ -522,6 +795,23 @@ def jaringan():
         except (ValueError, TypeError) as error:
             flash(str(error), "error")
         else:
+            _record_admin_audit(
+                "buat",
+                "edge_jaringan",
+                edge.id,
+                f"Edge jaringan #{edge.id} ditambahkan.",
+                after=_audit_snapshot(
+                    edge,
+                    (
+                        "dari_source_id",
+                        "ke_source_id",
+                        "jarak_km",
+                        "sumber_jarak",
+                        "terverifikasi",
+                    ),
+                ),
+            )
+            db.session.commit()
             flash(f"Edge #{edge.id} berhasil ditambahkan.", "success")
         return redirect(url_for("admin.jaringan"))
     sources, edges = network_snapshot()
@@ -531,8 +821,29 @@ def jaringan():
 @admin_bp.post("/jaringan/<int:edge_id>/hapus")
 @role_required("admin")
 def hapus_edge(edge_id):
+    existing = db.session.get(RiverEdge, edge_id)
+    if existing is None:
+        abort(404)
+    before = _audit_snapshot(
+        existing,
+        (
+            "dari_source_id",
+            "ke_source_id",
+            "jarak_km",
+            "sumber_jarak",
+            "terverifikasi",
+        ),
+    )
     edge = remove_river_edge(edge_id)
     if edge is None:
         abort(404)
+    _record_admin_audit(
+        "hapus",
+        "edge_jaringan",
+        edge.id,
+        f"Edge jaringan #{edge.id} dihapus.",
+        before=before,
+    )
+    db.session.commit()
     flash(f"Edge #{edge.id} berhasil dihapus.", "success")
     return redirect(url_for("admin.jaringan"))

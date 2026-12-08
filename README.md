@@ -86,7 +86,24 @@ diselaraskan ke nilai bootstrap.
 - Laporan warga masuk ke antrean sampel. Petugas dapat mengambil sampel FIFO,
   menginput pH, kekeruhan, TDS, dan sisa klorin, serta mengurungkan simpan,
   koreksi, dan penghapusan riwayat uji.
+- Ruang kerja Petugas Lab menyediakan ringkasan progres 7 hari, pemeriksaan
+  aktif, antrean yang dapat dicari tanpa mengubah urutan prioritas/FIFO, daftar
+  hasil dengan filter, serta riwayat aktivitas permanen yang terpisah dari Undo.
+- Hasil pemeriksaan dapat ditelaah Admin atau Petugas Lab lain selain pemeriksa.
+  Status telaah adalah review internal AquaTrace, bukan sertifikasi atau klaim
+  kepatuhan terhadap standar kualitas air; koreksi hasil mengembalikannya ke
+  status menunggu telaah.
+- Petugas Lab dan Admin dapat membuka simulasi IoT manual untuk mencoba alur
+  pembacaan. Ini dry-run yang tidak menulis data; ingest perangkat nyata belum
+  aktif, dan skema sensor saat ini tidak mencakup suhu.
 - Admin dapat melihat hitungan tercemar per wilayah dan mengelola edge jaringan.
+- Dashboard admin merangkum pengguna, wilayah, sumber, sampel, pemeriksaan selesai,
+  dan notifikasi belum dibaca; pemantauan sumber menampilkan status verifikasi,
+  asal data, koordinat yang belum lengkap, dan status perangkat dari waktu ingest.
+  Ingest IoT perangkat nyata belum aktif.
+- Admin dapat memeriksa audit perubahan pengguna, wilayah, sumber, dan konfigurasi,
+  termasuk nilai sebelum/sesudah; aktivitas laboratorium dan catatan keamanan IoT
+  juga tersedia di riwayat audit.
 - Admin dapat memilih preset screening yang merujuk Permenkes No. 2 Tahun 2023
   atau PP No. 22 Tahun 2021; nilai yang disimpan menjadi versi parameter baru
   beserta catatan preset. Batas kekeruhan pada preset sungai adalah nilai internal
@@ -104,8 +121,9 @@ diselaraskan ke nilai bootstrap.
 - Hasil laboratorium yang melewati ambang membuat log notifikasi dan memperbarui
   status sumber air. Rentang diagnosis dikelola Admin dan harus diverifikasi
   terhadap regulasi serta peruntukan yang berlaku.
-- Notifikasi hasil lab dikirim ke warga pemilik sampel; potensi dampak
-  hulu-hilir memberi peringatan kepada Admin dan Petugas. In-app selalu aktif;
+- Notifikasi sampel baru dan hasil yang menunggu telaah dikirim kepada Admin dan
+  Petugas; hasil lab dikirim ke warga pemilik sampel; permintaan pemeriksaan
+  ulang dan potensi dampak hulu-hilir juga memberi peringatan. In-app selalu aktif;
   SMTP memakai `NOTIFICATION_SMTP_HOST`, `NOTIFICATION_SMTP_PORT`,
   `NOTIFICATION_SMTP_USERNAME`, `NOTIFICATION_SMTP_PASSWORD`, dan
   `NOTIFICATION_SMTP_FROM`. Set `NOTIFICATION_WEBHOOK_URL` untuk webhook umum,
@@ -142,8 +160,9 @@ Kompleksitas dan hasil benchmark yang benar-benar dijalankan tersedia di
 
 ## Diagram ER
 
-Diagram menggambarkan relasi data inti. Tabel legacy IoT tetap dipertahankan
-untuk kompatibilitas riwayat migrasi, tetapi endpoint dan fitur IoT tidak aktif.
+Diagram menggambarkan relasi data inti. Tabel legacy IoT dipertahankan untuk
+kompatibilitas; halaman simulasi IoT adalah dry-run manual, sedangkan ingest
+perangkat nyata belum aktif.
 
 ```mermaid
 erDiagram
@@ -155,7 +174,11 @@ erDiagram
     SAMPLES o|--o| TEST_RESULTS : may_have_result
     WATER_SOURCES ||--o{ TEST_RESULTS : measured_at
     USERS o|--o{ TEST_RESULTS : tests
+    USERS o|--o{ TEST_RESULTS : reviews
     USERS ||--o{ ENTRY_ACTIONS : records
+    USERS o|--o{ LAB_ACTIVITY_LOGS : acts
+    SAMPLES o|--o{ LAB_ACTIVITY_LOGS : tracks
+    TEST_RESULTS o|--o{ LAB_ACTIVITY_LOGS : references
     WATER_SOURCES ||--o{ RIVER_EDGES : edge_from
     WATER_SOURCES ||--o{ RIVER_EDGES : edge_to
 ```
@@ -171,7 +194,7 @@ dan tujuan.
 |---|---|
 | Publik/anonim | Melihat ringkasan, pencarian, peta dan jaringan sumber terverifikasi; data identitas warga tidak ditampilkan. |
 | Warga | Melaporkan sumber dan mengajukan sampel, melihat status verifikasi sumber miliknya, antrean/status sampel, hasil dan riwayat, mencari sumber terdekat, serta mengelola profil. |
-| Petugas laboratorium | Mengambil sampel secara prioritas/FIFO, mengisi wizard pengukuran, menyimpan hasil, melihat/mengoreksi/menghapus riwayat dengan Undo, dan melacak dampak pada jaringan tercatat. |
+| Petugas laboratorium | Mengelola antrean prioritas/FIFO, melanjutkan pemeriksaan aktif, mengisi wizard pengukuran, menelaah hasil rekan, melihat riwayat aktivitas/hasil, memakai Undo, menjalankan simulasi IoT manual, dan melacak dampak pada jaringan tercatat. |
 | Admin | Mengelola pengguna/wilayah/sumber, memverifikasi atau menolak laporan, mengatur parameter diagnosis, mengelola edge jaringan, melihat analitik dan ekspor, serta menggunakan fitur kerja petugas. |
 
 Hak akses diperiksa server-side; tombol atau navigasi yang disembunyikan di UI
