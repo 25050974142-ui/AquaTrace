@@ -67,6 +67,22 @@ def create_app(test_config=None):
             session.clear()
             g.user = None
 
+    @app.after_request
+    def set_content_security_policy(response):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self'; "
+            "style-src 'self'; "
+            "img-src 'self' data: blob: https://*.tile.openstreetmap.org "
+            "https://*.basemaps.cartocdn.com; "
+            "font-src 'self'; "
+            "connect-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'self'"
+        )
+        return response
+
     @app.context_processor
     def inject_user():
         from flask import g

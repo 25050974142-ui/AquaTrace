@@ -86,6 +86,36 @@ def _workspace_overview():
 def _admin_dashboard_data():
     active_device_query = IotDevice.query.filter_by(aktif=True)
     last_seen_cutoff = utcnow() - timedelta(minutes=15)
+    pending_sources = WaterSource.query.filter_by(
+        status_verifikasi="menunggu"
+    ).order_by(WaterSource.created_at.desc(), WaterSource.id.desc()).limit(5).all()
+    active_samples = (
+        Sample.query.filter(Sample.status.in_(("menunggu", "diproses")))
+        .options(joinedload(Sample.source))
+        .order_by(Sample.created_at.desc(), Sample.id.desc())
+        .limit(5)
+        .all()
+    )
+    priority_tasks = [
+        {
+            "title": f"Verifikasi sumber · {source.nama}",
+            "category": "Sumber baru",
+            "status": "Menunggu verifikasi",
+            "created_at": source.created_at,
+            "url": url_for("admin.sumber_air", status_verifikasi="menunggu"),
+        }
+        for source in pending_sources
+    ] + [
+        {
+            "title": f"Sampel · {sample.source.nama if sample.source else 'Sumber tidak tersedia'}",
+            "category": "Pemeriksaan",
+            "status": "Sedang diproses" if sample.status == "diproses" else "Menunggu antrean",
+            "created_at": sample.created_at,
+            "url": url_for("petugas.antrean"),
+        }
+        for sample in active_samples
+    ]
+    priority_tasks.sort(key=lambda task: task["created_at"], reverse=True)
     return {
         "admin_stats": {
             "users": User.query.count(),
@@ -95,6 +125,12 @@ def _admin_dashboard_data():
             "completed": Sample.query.filter_by(status="selesai").count(),
             "unread_notifications": NotificationLog.query.filter_by(
                 is_read=False
+            ).count(),
+            "active_samples": Sample.query.filter(
+                Sample.status.in_(("menunggu", "diproses"))
+            ).count(),
+            "quality_alerts": WaterSource.query.filter(
+                WaterSource.status_terakhir.in_(("WASPADA", "TIDAK_LAYAK"))
             ).count(),
         },
         "pending_sources": WaterSource.query.filter_by(
@@ -135,6 +171,7 @@ def _admin_dashboard_data():
             .limit(6)
             .all()
         ),
+        "priority_tasks": priority_tasks[:8],
     }
 
 

@@ -1,27 +1,67 @@
 {% extends "layout_staf.html" %}
 {% block title %}Jaringan sumber — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard"><p class="eyebrow">ADMIN · GRAPH</p><h1>Jaringan aliran</h1>
-  <p class="muted">Atribusi geometri sungai: © OpenStreetMap contributors · Open Database License (ODbL) 1.0.</p>
-  {% if sources|length >= 2 %}
-  <div class="empty-card"><h2>Tambah edge berarah</h2><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Dari <select name="dari_source_id" required><option value="">Pilih sumber asal</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></label>
-    <label>Ke <select name="ke_source_id" required><option value="">Pilih sumber tujuan</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></label>
-    <label>Jarak (km) <input name="jarak_km" type="number" step="any" min="0.000001" required></label>
-    <button class="button button-core" type="submit">Tambah edge</button></form></div>
-  {% elif sources %}
-  <div class="empty-card"><h2>Belum cukup sumber terverifikasi</h2><p>Verifikasi setidaknya satu sumber lagi sebelum menghubungkan jaringan.</p></div>
-  {% else %}
+<section class="dashboard admin-management-page" aria-labelledby="admin-network-title">
+  <header class="admin-page-header">
+    <div>
+      <p class="eyebrow">ADMIN · JARINGAN</p>
+      <h1 id="admin-network-title">Jaringan aliran sumber air</h1>
+      <p class="muted">Kelola arah koneksi antarsumber dan tinjau persebarannya pada diagram maupun peta geografis.</p>
+    </div>
+    {% if sources|length >= 2 %}
+    <details class="admin-add-disclosure">
+      <summary class="button button-core">Tambah koneksi</summary>
+      <article class="empty-card admin-form-panel">
+        <h2>Tambah edge berarah</h2>
+        <form method="post" action="{{ url_for('admin.jaringan') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="network-from">Dari</label>
+          <select id="network-from" name="dari_source_id" required><option value="">Pilih sumber asal</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select>
+          <label for="network-to">Ke</label>
+          <select id="network-to" name="ke_source_id" required><option value="">Pilih sumber tujuan</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select>
+          <label for="network-distance">Jarak (km)</label><input id="network-distance" name="jarak_km" type="number" step="any" min="0.000001" required>
+          <button class="button button-core" type="submit">Simpan koneksi</button>
+        </form>
+      </article>
+    </details>
+    {% endif %}
+  </header>
+  <p class="muted">Atribusi peta: © OpenStreetMap contributors · CARTO. Koneksi menggambarkan aliran yang dicatat, bukan bukti hidrologi lapangan.</p>
+  {% if not sources %}
   <div class="empty-card"><h2>Belum ada sumber terverifikasi</h2><p>Verifikasi sumber air terlebih dahulu agar dapat menghubungkannya ke jaringan.</p></div>
+  {% elif sources|length < 2 %}
+  <div class="empty-card"><h2>Belum cukup sumber terverifikasi</h2><p>Verifikasi setidaknya dua sumber agar jaringan dapat dihubungkan.</p></div>
   {% endif %}
-  {% set visual_key = "network-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Peta aliran sumber" %}{% set visual_caption = "Node dan edge dimuat dari API; gunakan kontrol zoom atau seret untuk menjelajah." %}{% set visual_api_url = url_for("api.graph_visualization") %}
+  {% set visual_key = "network-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Peta aliran sumber" %}{% set visual_caption = "Pilih diagram untuk alur dan Peta Lokasi untuk melihat titik sumber pada peta dasar." %}{% set visual_api_url = url_for("api.graph_visualization") %}
   {% include "partials/_visualisasi.html" %}
-  <h2>Edge · arah hulu ke hilir</h2>
-  {% for edge in edges %}<article class="empty-card"><p>{{ edge.source_from.nama }} → {{ edge.source_to.nama }} · {{ edge.jarak_km }} km</p>
-    {% set provenance_source = edge.sumber_jarak|replace("_", " ")|upper %}
-    {% set provenance_simulated = edge.sumber_jarak == "simulasi" %}
-    {% include "partials/_provenance_badge.html" %}
-    {% if edge.terverifikasi %}<span class="tag">Terverifikasi</span>{% else %}<span class="tag">Belum diverifikasi</span>{% endif %}
-    <form method="post" action="{{ url_for('admin.hapus_edge', edge_id=edge.id) }}" data-confirm="Hapus koneksi aliran ini?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger" type="submit">Hapus edge</button></form></article>{% else %}<p>Belum ada edge.</p>{% endfor %}
+  <section class="admin-table-section" aria-labelledby="network-edges-title">
+    <div class="admin-table-heading"><div><p class="eyebrow">KONEKSI TERCATAT</p><h2 id="network-edges-title">Edge · arah hulu ke hilir</h2></div></div>
+    <div class="admin-table-toolbar" data-admin-table-filter>
+      <label>Cari koneksi<input type="search" data-admin-search placeholder="Nama sumber atau jarak"></label>
+      <label>Status
+        <select data-admin-filter-key="verification">
+          <option value="">Semua status</option><option value="terverifikasi">Terverifikasi</option><option value="menunggu">Belum diverifikasi</option>
+        </select>
+      </label>
+      <span class="muted" data-admin-filter-count aria-live="polite"></span>
+    </div>
+    {% if edges %}
+    <div class="table-wrap admin-table-wrap">
+      <table class="admin-data-table">
+        <thead><tr><th>Dari</th><th>Ke</th><th>Jarak</th><th>Asal data</th><th>Status</th><th>Tindakan</th></tr></thead>
+        <tbody>
+        {% for edge in edges %}
+          <tr data-admin-filter-row data-filter-text="{{ edge.source_from.nama }} {{ edge.source_to.nama }} {{ edge.jarak_km }} {{ edge.sumber_jarak }}" data-filter-verification="{{ 'terverifikasi' if edge.terverifikasi else 'menunggu' }}">
+            <td>{{ edge.source_from.nama }}</td><td>{{ edge.source_to.nama }}</td><td>{{ edge.jarak_km }} km</td>
+            <td>{% set provenance_source = edge.sumber_jarak|replace("_", " ")|upper %}{% set provenance_simulated = edge.sumber_jarak == "simulasi" %}{% include "partials/_provenance_badge.html" %}</td>
+            <td>{% if edge.terverifikasi %}<span class="status-badge status-clean">Terverifikasi</span>{% else %}<span class="status-badge status-neutral">Belum diverifikasi</span>{% endif %}</td>
+            <td><form method="post" action="{{ url_for('admin.hapus_edge', edge_id=edge.id) }}" data-confirm="Hapus koneksi aliran ini?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger btn-sm" type="submit">Hapus</button></form></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">Belum ada koneksi aliran.</p>{% endif %}
+  </section>
 </section>
 {% endblock %}

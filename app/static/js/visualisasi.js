@@ -751,7 +751,7 @@
     const mapNote = element(
       "p",
       "map-note",
-      `${locatedNodes.length} titik berkoordinat ditampilkan pada peta lokal.`
+      `${locatedNodes.length} titik berkoordinat ditampilkan pada peta.`
     );
     const mapControls = element("div", "map-floating-controls");
     const mapLocationStatus = element("p", "map-location-status");
@@ -1086,14 +1086,36 @@
       }
       popup.append(
         element("strong", "", node.name || "Sumber tanpa nama"),
+        element("p", "", `Jenis: ${node.type || "Belum tersedia"}`),
         element("p", "", `Wilayah: ${node.region_name || "Belum diketahui"}`),
-        statusBadge(node.status || node.filter_status),
+        statusBadge(
+          node.has_test_result
+            ? node.status || node.filter_status || "belum_diklasifikasikan"
+            : "belum_diuji"
+        ),
+        element(
+          "p",
+          "",
+          `Koordinat: ${Number(node.lat).toFixed(5)}, ${Number(node.lng).toFixed(5)}`
+        ),
         element(
           "p",
           "graph-detail-readings",
           `pH ${formatReading(node.ph)} · Kekeruhan ${formatReading(node.kekeruhan_ntu, " NTU")} · TDS ${formatReading(node.tds_mgl, " mg/L")} · Sisa klorin ${formatReading(node.sisa_klorin_mgl, " mg/L")}`
         )
       );
+      const actions = element("div", "actions map-popup-actions");
+      if (node.source_url) {
+        const sourceLink = element("a", "button button-outline btn-sm", "Riwayat sumber");
+        sourceLink.href = node.source_url;
+        actions.append(sourceLink);
+      }
+      if (node.result_url) {
+        const resultLink = element("a", "button button-primary btn-sm", "Detail hasil");
+        resultLink.href = node.result_url;
+        actions.append(resultLink);
+      }
+      if (actions.childElementCount) popup.append(actions);
       if (node.potential_impacts && node.potential_impacts.length) {
         popup.append(element("strong", "map-popup-warning", "Potensi terdampak dari hulu"));
         const list = element("ul", "map-popup-impacts");
@@ -1126,6 +1148,10 @@
         return;
       }
       leafletMap = window.L.map(mapCanvas, { scrollWheelZoom: true });
+      window.aquaTraceMapBaseLayer?.(
+        leafletMap,
+        (messageText) => { mapLocationStatus.textContent = messageText; }
+      );
       const edgeColors = {
         BERSIH: "#0f766e",
         WASPADA: "#d97706",

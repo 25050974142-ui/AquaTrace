@@ -3,43 +3,51 @@
 {% block content %}
 <section class="dashboard" aria-labelledby="page-title">
   <header class="dashboard-intro">
-    <div><p class="eyebrow">ADMINISTRATOR · RINGKASAN</p><h1 id="page-title">Dashboard wilayah</h1><p class="lead">Ikhtisar sumber, pemeriksaan, dan tindak lanjut; struktur wilayah di bawah mengikuti data yang tersedia.</p></div>
-    <div class="actions dashboard-actions">
-      <a class="button button-secondary" href="{{ url_for('admin.jaringan') }}">Kelola jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
-      <a class="button button-secondary" href="{{ url_for('admin.audit') }}">Audit aktivitas</a>
-    </div>
+    <div><p class="eyebrow">ADMINISTRATOR · RINGKASAN</p><h1 id="page-title">Dashboard wilayah</h1><p class="lead">Pantau sumber, antrean pemeriksaan, dan tindak lanjut prioritas dalam satu tampilan.</p></div>
   </header>
-  <div class="admin-overview-grid" aria-label="Ringkasan sistem">
-    <article class="metric-card" data-stat="users" data-value="{{ admin_stats.users }}">
-      <p class="metric-label">Total pengguna</p>
-      <p class="metric-value" data-count-up="{{ admin_stats.users }}">{{ admin_stats.users }}</p>
-      <p class="metric-caption">akun terdaftar</p>
-    </article>
-    <article class="metric-card" data-stat="regions" data-value="{{ admin_stats.regions }}">
-      <p class="metric-label">Wilayah terdaftar</p>
-      <p class="metric-value" data-count-up="{{ admin_stats.regions }}">{{ admin_stats.regions }}</p>
-      <p class="metric-caption">simpul hierarki wilayah</p>
-    </article>
-    <article class="metric-card" data-stat="sources" data-value="{{ admin_stats.sources }}">
-      <p class="metric-label">Sumber air</p>
-      <p class="metric-value" data-count-up="{{ admin_stats.sources }}">{{ admin_stats.sources }}</p>
-      <p class="metric-caption">{{ pending_sources }} menunggu verifikasi</p>
-    </article>
-    <article class="metric-card" data-stat="samples" data-value="{{ admin_stats.samples }}">
-      <p class="metric-label">Sampel masuk</p>
-      <p class="metric-value" data-count-up="{{ admin_stats.samples }}">{{ admin_stats.samples }}</p>
-      <p class="metric-caption">seluruh sampel terdaftar</p>
-    </article>
-    <article class="metric-card" data-stat="completed" data-value="{{ admin_stats.completed }}">
-      <p class="metric-label">Pemeriksaan selesai</p>
-      <p class="metric-value" data-count-up="{{ admin_stats.completed }}">{{ admin_stats.completed }}</p>
-      <p class="metric-caption">sampel berstatus selesai</p>
-    </article>
-    <article class="metric-card" data-stat="alerts" data-value="{{ admin_stats.unread_notifications }}">
-      <p class="metric-label">Notifikasi belum dibaca</p>
-      <p class="metric-value" data-count-up="{{ admin_stats.unread_notifications }}">{{ admin_stats.unread_notifications }}</p>
-      <p class="metric-caption">perlu ditinjau oleh penerima</p>
-    </article>
+  <div class="admin-kpi-grid" aria-label="Indikator utama">
+    <article class="metric-card"><p class="metric-label">Total sumber terpantau</p><p class="metric-value" data-count-up="{{ admin_stats.sources }}">{{ admin_stats.sources }}</p><p class="metric-caption">sumber terdaftar</p></article>
+    <article class="metric-card"><p class="metric-label">Menunggu verifikasi</p><p class="metric-value" data-count-up="{{ pending_sources }}">{{ pending_sources }}</p><p class="metric-caption">sumber baru perlu ditinjau</p></article>
+    <article class="metric-card"><p class="metric-label">Antrean sampel aktif</p><p class="metric-value" data-count-up="{{ admin_stats.active_samples }}">{{ admin_stats.active_samples }}</p><p class="metric-caption">menunggu atau diproses</p></article>
+    <article class="metric-card"><p class="metric-label">Waspada / tidak layak</p><p class="metric-value" data-count-up="{{ admin_stats.quality_alerts }}">{{ admin_stats.quality_alerts }}</p><p class="metric-caption">status screening terakhir</p></article>
+  </div>
+  <section class="card admin-quick-actions" aria-labelledby="admin-quick-actions-title">
+    <div><p class="eyebrow">LANGKAH BERIKUTNYA</p><h2 id="admin-quick-actions-title">Tindakan cepat</h2></div>
+    <div class="admin-quick-action-list">
+      <a class="button button-core" href="{{ url_for('admin.sumber_air', status_verifikasi='menunggu') }}"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Verifikasi sumber baru</a>
+      <a class="button button-secondary" href="{{ url_for('petugas.hasil') }}"><span class="material-symbols-outlined" aria-hidden="true">biotech</span>Input hasil uji lab</a>
+      <a class="button button-secondary" href="{{ url_for('admin.jaringan') }}"><span class="material-symbols-outlined" aria-hidden="true">hub</span>Kelola jaringan</a>
+    </div>
+  </section>
+  <section class="card admin-priority-tasks" aria-labelledby="priority-tasks-title">
+    <div class="panel-heading"><div><p class="eyebrow">TINDAK LANJUT</p><h2 id="priority-tasks-title">Prioritas terbaru</h2></div><span class="tag">{{ priority_tasks|length }} tugas</span></div>
+    {% if priority_tasks %}
+    <div class="table-wrap admin-table-wrap">
+      <table class="admin-data-table">
+        <thead><tr><th>Tugas</th><th>Kategori</th><th>Status</th><th>Waktu</th><th></th></tr></thead>
+        <tbody>
+          {% for task in priority_tasks %}
+          <tr>
+            <td><strong>{{ task.title }}</strong></td><td>{{ task.category }}</td><td><span class="status-badge status-neutral">{{ task.status }}</span></td>
+            <td><time datetime="{{ task.created_at.isoformat() }}">{{ task.created_at.strftime("%d %b %Y, %H:%M") }}</time></td>
+            <td><a class="button button-outline btn-sm" href="{{ task.url }}">Buka</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}<p class="muted">Belum ada tugas verifikasi atau pemeriksaan aktif.</p>{% endif %}
+  </section>
+  <details class="admin-secondary-dashboard">
+    <summary><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>Monitoring, aktivitas, dan analitik</summary>
+    <div class="admin-secondary-dashboard-content">
+  <div class="admin-secondary-metrics" aria-label="Statistik administrasi tambahan">
+    <article class="metric-card" data-stat="users" data-value="{{ admin_stats.users }}"><p class="metric-label">Total pengguna</p><p class="metric-value" data-count-up="{{ admin_stats.users }}">{{ admin_stats.users }}</p><p class="metric-caption">akun terdaftar</p></article>
+    <article class="metric-card" data-stat="regions" data-value="{{ admin_stats.regions }}"><p class="metric-label">Wilayah terdaftar</p><p class="metric-value" data-count-up="{{ admin_stats.regions }}">{{ admin_stats.regions }}</p><p class="metric-caption">simpul hierarki wilayah</p></article>
+    <article class="metric-card" data-stat="sources" data-value="{{ admin_stats.sources }}"><p class="metric-label">Sumber air</p><p class="metric-value" data-count-up="{{ admin_stats.sources }}">{{ admin_stats.sources }}</p><p class="metric-caption">{{ pending_sources }} menunggu verifikasi</p></article>
+    <article class="metric-card" data-stat="samples" data-value="{{ admin_stats.samples }}"><p class="metric-label">Sampel masuk</p><p class="metric-value" data-count-up="{{ admin_stats.samples }}">{{ admin_stats.samples }}</p><p class="metric-caption">seluruh sampel terdaftar</p></article>
+    <article class="metric-card" data-stat="completed" data-value="{{ admin_stats.completed }}"><p class="metric-label">Pemeriksaan selesai</p><p class="metric-value" data-count-up="{{ admin_stats.completed }}">{{ admin_stats.completed }}</p><p class="metric-caption">sampel berstatus selesai</p></article>
+    <article class="metric-card" data-stat="alerts" data-value="{{ admin_stats.unread_notifications }}"><p class="metric-label">Notifikasi belum dibaca</p><p class="metric-value" data-count-up="{{ admin_stats.unread_notifications }}">{{ admin_stats.unread_notifications }}</p><p class="metric-caption">perlu ditinjau penerima</p></article>
   </div>
   <div class="dashboard-note">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
@@ -141,5 +149,7 @@
     {% endmacro %}
     <section aria-label="Hierarki wilayah statis untuk peramban tanpa JavaScript">{{ region_nodes(region_tree) }}</section>
   </noscript>
+    </div>
+  </details>
 </section>
 {% endblock %}

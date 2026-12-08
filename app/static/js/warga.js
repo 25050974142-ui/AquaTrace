@@ -209,25 +209,41 @@
       popup.append(node("strong", "", source.name));
       popup.append(node("p", "", `${title(source.type)} · ${source.region || "Wilayah belum tersedia"}`));
       popup.append(node("p", "", `Verifikasi: ${title(source.verification_status)}`));
-      popup.append(node(
-        "p",
-        "",
-        source.has_result
-          ? `Kualitas: ${qualityLabels[source.quality_status] || title(source.quality_status)}`
-          : "Kualitas: belum pernah diperiksa"
-      ));
+      const qualityLabel = source.has_result
+        ? qualityLabels[source.quality_status] || title(source.quality_status)
+        : "Belum diuji";
+      const qualityClass = source.quality_status === "BERSIH"
+        ? "status-clean"
+        : source.quality_status === "WASPADA"
+          ? "status-warning"
+          : source.quality_status === "TIDAK_LAYAK"
+            ? "status-critical"
+            : "status-neutral";
+      popup.append(node("span", `status-badge ${qualityClass}`, qualityLabel));
+      popup.append(node("p", "", `Koordinat: ${Number(source.lat).toFixed(5)}, ${Number(source.lng).toFixed(5)}`));
       const selectButton = node("button", "button button-outline", "Lihat detail");
       selectButton.type = "button";
       selectButton.addEventListener("click", () => selectSource(source, false));
       popup.append(selectButton);
+      const historyLink = node("a", "button button-secondary btn-sm", "Riwayat sumber");
+      historyLink.href = source.source_url;
+      popup.append(historyLink);
+      if (source.result_url) {
+        const resultLink = node("a", "button button-core btn-sm", "Detail hasil");
+        resultLink.href = source.result_url;
+        popup.append(resultLink);
+      }
       marker.bindPopup(popup);
       marker.on("click", () => selectSource(source, false));
       markers.set(source.id, marker);
     });
     fitMarkers();
     status.textContent = coords.length
-      ? `${coords.length} sumber ditampilkan di peta koordinat lokal.`
+      ? `${coords.length} sumber ditampilkan pada peta geografis.`
       : "Belum ada koordinat sumber yang tersedia untuk marker.";
+    window.aquaTraceMapBaseLayer?.(map, (messageText) => {
+      status.textContent = `${coords.length} sumber ditampilkan. ${messageText}`;
+    });
     mapElement.setAttribute("aria-busy", "false");
 
     const toggleView = (view) => {
@@ -239,7 +255,12 @@
         button.classList.toggle("is-active", active);
         button.setAttribute("aria-pressed", String(active));
       });
-      if (isMap) window.setTimeout(() => map.invalidateSize(), 50);
+      if (isMap) {
+        window.setTimeout(() => {
+          map.invalidateSize();
+          fitMarkers();
+        }, 50);
+      }
     };
     document.querySelectorAll("[data-source-view]").forEach((button) => {
       button.addEventListener("click", () => toggleView(button.dataset.sourceView));

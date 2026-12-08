@@ -1,28 +1,50 @@
 {% extends "layout_staf.html" %}
 {% block title %}Pengguna dan hak akses — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard">
-  <p class="eyebrow">ADMIN · RBAC</p><h1>Pengguna dan hak akses</h1>
-  <p class="muted">Akun admin aktif terakhir dan akun Anda sendiri dilindungi dari penurunan role atau penonaktifan.</p>
-  {% for user in users %}
-  <article class="card">
-    <h2>{{ user.nama }}</h2><p>{{ user.email }} · dibuat {{ user.created_at.strftime("%d %b %Y") }}</p>
-    <form method="post" action="{{ url_for('admin.perbarui_pengguna', user_id=user.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label for="role-{{ user.id }}">Role</label>
-      <select id="role-{{ user.id }}" name="role">
-        {% for role in ("warga", "petugas_lab", "admin") %}
-        <option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role|replace("_", " ")|title }}</option>
-        {% endfor %}
-      </select>
-      <label for="aktif-{{ user.id }}">Status akun</label>
-      <select id="aktif-{{ user.id }}" name="aktif">
-        <option value="true" {% if user.aktif %}selected{% endif %}>Aktif</option>
-        <option value="false" {% if not user.aktif %}selected{% endif %}>Nonaktif</option>
-      </select>
-      <button class="button button-core" type="submit">Simpan hak akses</button>
-    </form>
-  </article>
-  {% else %}<p>Belum ada pengguna.</p>{% endfor %}
+<section class="dashboard admin-management-page" aria-labelledby="admin-users-title">
+  <header class="admin-page-header">
+    <div><p class="eyebrow">ADMIN · RBAC</p><h1 id="admin-users-title">Pengguna dan hak akses</h1><p class="muted">Kelola peran dan status akun. Akun admin aktif terakhir dan akun Anda sendiri dilindungi dari perubahan berisiko.</p></div>
+  </header>
+  <div class="admin-table-toolbar" data-admin-table-filter>
+    <label>Cari pengguna<input type="search" data-admin-search placeholder="Nama atau alamat email"></label>
+    <label>Role<select data-admin-filter-key="role"><option value="">Semua role</option><option value="admin">Admin</option><option value="petugas_lab">Petugas lab</option><option value="warga">Warga</option></select></label>
+    <label>Status akun<select data-admin-filter-key="active"><option value="">Semua status</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
+    <span class="muted" data-admin-filter-count aria-live="polite"></span>
+  </div>
+  {% if users %}
+  <div class="table-wrap admin-table-wrap">
+    <table class="admin-data-table">
+      <thead><tr><th>Nama &amp; email</th><th>Role</th><th>Status</th><th>Dibuat</th><th>Tindakan</th></tr></thead>
+      <tbody>
+      {% for user in users %}
+        <tr data-admin-filter-row data-filter-text="{{ user.nama }} {{ user.email }}" data-filter-role="{{ user.role }}" data-filter-active="{{ 'aktif' if user.aktif else 'nonaktif' }}">
+          <td><strong>{{ user.nama }}</strong><br><span class="muted">{{ user.email }}</span></td>
+          <td>{{ user.role|replace("_", " ")|title }}</td>
+          <td>{% if user.aktif %}<span class="status-badge status-clean">Aktif</span>{% else %}<span class="status-badge status-neutral">Nonaktif</span>{% endif %}</td>
+          <td>{{ user.created_at.strftime("%d %b %Y") }}</td>
+          <td>
+            <details class="admin-row-disclosure">
+              <summary class="button button-outline btn-sm">Ubah akses</summary>
+              <form method="post" action="{{ url_for('admin.perbarui_pengguna', user_id=user.id) }}" class="admin-row-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="role-{{ user.id }}">Role</label>
+                <select id="role-{{ user.id }}" name="role">
+                  {% for role in ("warga", "petugas_lab", "admin") %}<option value="{{ role }}" {% if user.role == role %}selected{% endif %}>{{ role|replace("_", " ")|title }}</option>{% endfor %}
+                </select>
+                <label for="aktif-{{ user.id }}">Status akun</label>
+                <select id="aktif-{{ user.id }}" name="aktif">
+                  <option value="true" {% if user.aktif %}selected{% endif %}>Aktif</option>
+                  <option value="false" {% if not user.aktif %}selected{% endif %}>Nonaktif</option>
+                </select>
+                <button class="button button-core btn-sm" type="submit">Simpan hak akses</button>
+              </form>
+            </details>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<div class="empty-card"><h2>Belum ada pengguna</h2><p>Akun yang terdaftar akan muncul di sini.</p></div>{% endif %}
 </section>
 {% endblock %}

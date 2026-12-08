@@ -122,7 +122,7 @@
       {% for source in sources %}
       {% set latest = latest_results.get(source.id) %}
       {% set filter_status = latest.vonis if latest and latest.vonis else "BELUM_DIUJI" %}
-      <article class="card public-source-card" data-source-card data-source-id="{{ source.id }}" data-source-name="{{ source.nama|lower }}" data-source-status="{{ filter_status }}" data-source-lat="{{ source.lat if source.lat is not none else '' }}" data-source-lng="{{ source.lng if source.lng is not none else '' }}" data-compare-ika="{{ source_ika_scores.get(source.id, '') }}" data-compare-ph="{{ latest.ph if latest else '' }}" data-compare-turbidity="{{ latest.kekeruhan_ntu if latest and latest.kekeruhan_ntu is not none else '' }}" data-compare-tds="{{ latest.tds_mgl if latest else '' }}">
+      <article class="card public-source-card" id="public-source-{{ source.id }}" data-source-card data-source-id="{{ source.id }}" data-source-name="{{ source.nama|lower }}" data-source-status="{{ filter_status }}" data-source-lat="{{ source.lat if source.lat is not none else '' }}" data-source-lng="{{ source.lng if source.lng is not none else '' }}" data-compare-ika="{{ source_ika_scores.get(source.id, '') }}" data-compare-ph="{{ latest.ph if latest else '' }}" data-compare-turbidity="{{ latest.kekeruhan_ntu if latest and latest.kekeruhan_ntu is not none else '' }}" data-compare-tds="{{ latest.tds_mgl if latest else '' }}">
         {% include "partials/_source_photo.html" %}
         <h3>{{ source.nama }}</h3>
         {% set provenance_source = source.sumber_data|upper %}

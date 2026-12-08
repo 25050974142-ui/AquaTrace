@@ -454,6 +454,7 @@ def _graph_data(
     result=None,
     *,
     include_unvalidated=False,
+    public_links=False,
 ):
     sources = (
         WaterSource.query.filter_by(status_verifikasi="terverifikasi")
@@ -505,6 +506,7 @@ def _graph_data(
             {
                 "id": source.id,
                 "name": source.nama,
+                "type": source.tipe.replace("_", " ").title(),
                 "status": statuses[source.id][0],
                 "status_label": statuses[source.id][1],
                 "filter_status": source_filter_status(source),
@@ -528,6 +530,23 @@ def _graph_data(
                 "lat": source.lat,
                 "lng": source.lng,
                 "region_name": source.region.nama if source.region else None,
+                "source_url": (
+                    url_for(
+                        "pages.publik",
+                        q=source.nama,
+                        _anchor=f"public-source-{source.id}",
+                    )
+                    if public_links
+                    else url_for("warga.riwayat_sumber", source_id=source.id)
+                ),
+                "result_url": (
+                    url_for(
+                        "warga.hasil_detail",
+                        result_id=latest_results[source.id].id,
+                    )
+                    if source.id in latest_results and not public_links
+                    else None
+                ),
                 "photo_url": (
                     url_for("static", filename=source.foto_path)
                     if source.foto_path
@@ -676,7 +695,7 @@ def graph_nearest_visualization(source_id):
 
 @api_bp.get("/public/graph")
 def public_graph_visualization():
-    data = _graph_data()
+    data = _graph_data(public_links=True)
     impacts = upstream_pollution_impacts()
     nodes = {node["id"]: node for node in data["nodes"]}
     warning_edges = {}

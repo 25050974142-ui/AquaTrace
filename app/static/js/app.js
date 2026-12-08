@@ -22,6 +22,38 @@
       if (!fill || !Number.isFinite(progress)) return;
       fill.style.width = `${Math.max(0, Math.min(100, progress))}%`;
     });
+    document.querySelectorAll("[data-admin-table-filter]").forEach((toolbar) => {
+      const container = toolbar.closest(".admin-management-page, .admin-table-section");
+      const rows = [...(container?.querySelectorAll("[data-admin-filter-row]") || [])];
+      const search = toolbar.querySelector("[data-admin-search]");
+      const filters = [...toolbar.querySelectorAll("[data-admin-filter-key]")];
+      const count = toolbar.querySelector("[data-admin-filter-count]");
+      if (!rows.length) {
+        if (count) count.textContent = "0 data";
+        return;
+      }
+      const applyFilters = () => {
+        const query = search?.value.trim().toLocaleLowerCase("id") || "";
+        let visibleCount = 0;
+        rows.forEach((row) => {
+          const text = `${row.dataset.filterText || ""} ${row.textContent}`
+            .toLocaleLowerCase("id");
+          const matchesQuery = !query || text.includes(query);
+          const matchesFilters = filters.every((filter) => {
+            const key = filter.dataset.adminFilterKey;
+            const expected = filter.value;
+            return !expected || row.dataset[`filter${key[0].toUpperCase()}${key.slice(1)}`] === expected;
+          });
+          const visible = matchesQuery && matchesFilters;
+          row.hidden = !visible;
+          if (visible) visibleCount += 1;
+        });
+        if (count) count.textContent = `${visibleCount} dari ${rows.length} data`;
+      };
+      search?.addEventListener("input", applyFilters);
+      filters.forEach((filter) => filter.addEventListener("change", applyFilters));
+      applyFilters();
+    });
     document.querySelectorAll("[data-water-telemetry]").forEach((telemetry) => {
       const tabs = Array.from(telemetry.querySelectorAll("[data-telemetry-tab]"));
       const tabList = telemetry.querySelector(".telemetry-tabs");
@@ -170,87 +202,134 @@
       });
     }
 
-    const locationButton = document.querySelector("[data-geolocation-button]");
-    const locationStatus = document.querySelector("[data-geolocation-status]");
-    const latitudeInput = document.getElementById("lat");
-    const longitudeInput = document.getElementById("lng");
-    const sourceLocationMap = document.querySelector("[data-source-location-map]");
-    let locationMap = null;
-    let locationMarker = null;
-    const updateLocationMarker = (centerMap = false) => {
-      if (!locationMap || !latitudeInput || !longitudeInput) return;
-      const latitude = Number(latitudeInput.value);
-      const longitude = Number(longitudeInput.value);
-      if (
-        !latitudeInput.value
-        || !longitudeInput.value
-        || !Number.isFinite(latitude)
-        || !Number.isFinite(longitude)
-        || latitude < -90
-        || latitude > 90
-        || longitude < -180
-        || longitude > 180
-      ) {
-        if (locationMarker) {
-          locationMap.removeLayer(locationMarker);
-          locationMarker = null;
+    const coordinatePickers = [];
+    document.querySelectorAll("[data-source-location-map], [data-coordinate-picker]").forEach((mapElement) => {
+      const form = mapElement.closest("form");
+      const latitudeInput = form?.querySelector('[name="lat"]');
+      const longitudeInput = form?.querySelector('[name="lng"]');
+      if (!form || !latitudeInput || !longitudeInput) return;
+      const status = form.querySelector("[data-geolocation-status], [data-coordinate-status]");
+      let map = null;
+      let marker = null;
+
+      const updateMarker = (centerMap = false) => {
+        if (!map) return;
+        const latitude = Number(latitudeInput.value);
+        const longitude = Number(longitudeInput.value);
+        if (
+          !latitudeInput.value
+          || !longitudeInput.value
+          || !Number.isFinite(latitude)
+          || !Number.isFinite(longitude)
+          || latitude < -90
+          || latitude > 90
+          || longitude < -180
+          || longitude > 180
+        ) {
+          if (marker) {
+            map.removeLayer(marker);
+            marker = null;
+          }
+          return;
         }
-        return;
-      }
-      const coordinates = [latitude, longitude];
-      if (!locationMarker) {
-        locationMarker = window.L.marker(coordinates, { draggable: true }).addTo(locationMap);
-        locationMarker.on("dragend", () => {
-          const point = locationMarker.getLatLng();
-          latitudeInput.value = point.lat.toFixed(7);
-          longitudeInput.value = point.lng.toFixed(7);
+        const coordinates = [latitude, longitude];
+        if (!marker) {
+          marker = window.L.marker(coordinates, { draggable: true }).addTo(map);
+          marker.on("dragend", () => {
+            const point = marker.getLatLng();
+            latitudeInput.value = point.lat.toFixed(7);
+            longitudeInput.value = point.lng.toFixed(7);
+            if (status) status.textContent = "Koordinat diperbarui dari posisi pin.";
+          });
+        } else {
+          marker.setLatLng(coordinates);
+        }
+        if (centerMap) map.setView(coordinates, Math.max(map.getZoom(), 15));
+      };
+
+      const initializeMap = () => {
+        if (map) {
+          window.setTimeout(() => {
+            map.invalidateSize();
+            updateMarker(true);
+          }, 0);
+          return;
+        }
+        if (!window.L) {
+          if (status) status.textContent = "Pustaka peta tidak tersedia. Koordinat tetap dapat diisi manual.";
+          return;
+        }
+        const latitude = Number(latitudeInput.value);
+        const longitude = Number(longitudeInput.value);
+        const hasCoordinates = latitudeInput.value && longitudeInput.value
+          && Number.isFinite(latitude) && Number.isFinite(longitude)
+          && latitude >= -90 && latitude <= 90
+          && longitude >= -180 && longitude <= 180;
+        map = window.L.map(mapElement, { scrollWheelZoom: false })
+          .setView(hasCoordinates ? [latitude, longitude] : [-2.5, 118], hasCoordinates ? 15 : 5);
+        window.aquaTraceMapBaseLayer?.(map, (message) => {
+          if (status) status.textContent = message;
         });
-      } else {
-        locationMarker.setLatLng(coordinates);
-      }
-      if (centerMap) locationMap.setView(coordinates, 16);
-    };
-    if (sourceLocationMap && window.L) {
-      locationMap = window.L.map(sourceLocationMap).setView([-2.5, 118], 5);
-      locationMap.on("click", (event) => {
-        latitudeInput.value = event.latlng.lat.toFixed(7);
-        longitudeInput.value = event.latlng.lng.toFixed(7);
-        updateLocationMarker();
+        map.on("click", (event) => {
+          latitudeInput.value = event.latlng.lat.toFixed(7);
+          longitudeInput.value = event.latlng.lng.toFixed(7);
+          updateMarker();
+          if (status) status.textContent = "Koordinat terisi dari titik yang dipilih pada peta.";
+        });
+        updateMarker();
+        [latitudeInput, longitudeInput].forEach((input) => {
+          input.addEventListener("input", () => updateMarker());
+          input.addEventListener("change", () => updateMarker(true));
+        });
+        window.setTimeout(() => map.invalidateSize(), 0);
+      };
+
+      const containingDetails = mapElement.closest("details");
+      if (!containingDetails || containingDetails.open) initializeMap();
+      containingDetails?.addEventListener("toggle", () => {
+        if (containingDetails.open) initializeMap();
       });
-      updateLocationMarker(true);
-      [latitudeInput, longitudeInput].forEach((input) => {
-        input.addEventListener("input", () => updateLocationMarker());
+      coordinatePickers.push({
+        form,
+        latitudeInput,
+        longitudeInput,
+        status,
+        initializeMap,
+        updateMarker: () => updateMarker(true)
       });
-      window.setTimeout(() => locationMap.invalidateSize(), 0);
-    }
-    if (locationButton && locationStatus && latitudeInput && longitudeInput) {
+    });
+
+    const locationButton = document.querySelector("[data-geolocation-button]");
+    if (locationButton) {
+      const picker = coordinatePickers.find(({ form }) => form.contains(locationButton));
       const geolocation = navigator.geolocation;
-      if (!geolocation) {
+      if (!picker || !geolocation) {
         locationButton.disabled = true;
-        locationStatus.textContent = "Browser ini belum mendukung pengambilan lokasi.";
+        if (picker?.status) picker.status.textContent = "Browser ini belum mendukung pengambilan lokasi.";
       } else {
         locationButton.addEventListener("click", () => {
           locationButton.disabled = true;
-          locationStatus.textContent = "Sedang mengambil lokasi perangkat…";
+          picker.status.textContent = "Sedang mengambil lokasi perangkat…";
           geolocation.getCurrentPosition(
             (position) => {
-              latitudeInput.value = position.coords.latitude.toFixed(7);
-              longitudeInput.value = position.coords.longitude.toFixed(7);
-              updateLocationMarker(true);
-              locationStatus.textContent = "Lokasi berhasil diisi dan pin peta dipindahkan. Periksa kembali sebelum menyimpan.";
+              picker.latitudeInput.value = position.coords.latitude.toFixed(7);
+              picker.longitudeInput.value = position.coords.longitude.toFixed(7);
+              picker.initializeMap();
+              picker.updateMarker();
+              picker.status.textContent = "Lokasi berhasil diisi dan pin peta dipindahkan. Periksa kembali sebelum menyimpan.";
               locationButton.disabled = false;
             },
             (error) => {
               const messages = {
                 1: "Izin lokasi ditolak. Anda tetap dapat mengisi koordinat secara manual.",
                 2: "Lokasi belum tersedia. Coba lagi atau isi koordinat secara manual.",
-                3: "Pengambilan lokasi terlalu lama. Coba lagi atau isi koordinat secara manual.",
+                3: "Pengambilan lokasi terlalu lama. Coba lagi atau isi koordinat secara manual."
               };
-              locationStatus.textContent = messages[error.code]
+              picker.status.textContent = messages[error.code]
                 || "Lokasi tidak dapat diambil. Silakan isi koordinat secara manual.";
               locationButton.disabled = false;
             },
-            { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+            { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
           );
         });
       }

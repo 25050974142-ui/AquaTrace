@@ -2,6 +2,7 @@
 {% set filters = search_filters|default({}) %}
 <form class="{% if public_mode %}public-filter{% else %}source-filter-form{% endif %}" method="get" action="{{ search_action }}"
   {% if public_mode %}data-source-filter role="search" aria-label="Filter sumber air"{% endif %}>
+  {% if not public_mode %}<div class="admin-source-filter-row">{% endif %}
   <label class="source-search">
     <span class="visually-hidden">Cari nama sumber</span>
     <span class="source-search-control{% if public_mode %} has-search-icon{% endif %}">
@@ -29,6 +30,11 @@
       {% endfor %}
     </select>
   </label>
+  {% endif %}
+  {% if not public_mode %}
+  <details class="admin-filter-disclosure"{% if filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to') %} open{% endif %}>
+    <summary class="button button-outline">Filter lanjutan</summary>
+    <div class="admin-filter-disclosure-panel">
   {% endif %}
   {% if public_mode %}
   <div class="status-filter-pills" role="group" aria-label="Filter cepat status kualitas" data-source-quick-filters>
@@ -84,9 +90,12 @@
     </div>
   </div>
   {% else %}
-  <div class="actions">
-    <button class="button button-core" type="submit">Cari sumber</button>
-    <a class="button button-secondary" href="{{ search_action }}">Reset</a>
+    </div>
+  </details>
+  <div class="actions admin-source-filter-actions">
+    <button class="button button-core" type="submit">Terapkan</button>
+    <a class="button button-ghost" href="{{ search_action }}">Reset</a>
+  </div>
   </div>
   {% endif %}
 </form>

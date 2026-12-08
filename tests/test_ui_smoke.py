@@ -287,6 +287,47 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
     assert "Lihat di balik layar" not in styleguide
 
 
+def test_map_tile_policy_and_admin_management_workspaces(app):
+    client = app.test_client()
+    public = client.get("/publik")
+    policy = public.headers["Content-Security-Policy"]
+    assert "script-src 'self'" in policy
+    assert "style-src 'self'" in policy
+    assert (
+        "img-src 'self' data: blob: https://*.tile.openstreetmap.org "
+        "https://*.basemaps.cartocdn.com"
+    ) in policy
+    assert "'unsafe-inline'" not in policy
+    assert "/static/js/map_tiles.js" in public.get_data(as_text=True)
+    graph_nodes = client.get("/api/public/graph").json["data"]["nodes"]
+    assert all(
+        {"type", "source_url", "lat", "lng"} <= node.keys()
+        for node in graph_nodes
+    )
+
+    assert _login(client, "admin@example.test").status_code == 302
+    dashboard = client.get("/admin/dashboard").get_data(as_text=True)
+    assert 'class="admin-kpi-grid"' in dashboard
+    assert "Tindakan cepat" in dashboard and "Prioritas terbaru" in dashboard
+    assert dashboard.count('class="metric-card"') >= 4
+    assert dashboard.count('class="staff-nav-heading"') == 4
+
+    source_page = client.get("/admin/sumber-air").get_data(as_text=True)
+    assert 'data-coordinate-picker' in source_page
+    assert 'id="new-source-lat"' in source_page and 'id="new-source-lng"' in source_page
+    assert 'class="admin-data-table"' in source_page
+    for path in ("/admin/pengguna", "/admin/wilayah"):
+        page = client.get(path).get_data(as_text=True)
+        assert 'data-admin-table-filter' in page
+        assert 'class="admin-data-table"' in page
+    diagnosis = client.get("/admin/diagnosis").get_data(as_text=True)
+    assert 'data-admin-table-filter' in diagnosis
+    assert "Riwayat perubahan" in diagnosis
+    network_page = client.get("/admin/jaringan").get_data(as_text=True)
+    assert "Jaringan aliran sumber air" in network_page
+    assert 'data-visual="graph"' in network_page
+
+
 def test_styleguide_is_role_protected(app):
     client = app.test_client()
     assert client.get("/styleguide").status_code == 302
