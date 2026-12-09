@@ -517,7 +517,17 @@
       const cards = Array.from(document.querySelectorAll("[data-source-card]"));
       const emptyState = document.querySelector("[data-source-empty]");
       const resultCount = document.querySelector("[data-source-result-count]");
+      const loadingIndicator = document.querySelector("[data-source-loading]");
       const hideTimers = new WeakMap();
+      let loadingTimer = null;
+      const showFilterLoading = () => {
+        if (!loadingIndicator) return;
+        loadingIndicator.hidden = false;
+        if (loadingTimer) window.clearTimeout(loadingTimer);
+        loadingTimer = window.setTimeout(() => {
+          loadingIndicator.hidden = true;
+        }, 260);
+      };
       if (filterToggle && advancedFilters) {
         filterToggle.addEventListener("click", () => {
           const opening = filterToggle.getAttribute("aria-expanded") !== "true";
@@ -534,6 +544,7 @@
         });
       }
       const applySourceFilter = () => {
+        showFilterLoading();
         const searchTerm = query ? query.value.trim().toLocaleLowerCase("id") : "";
         const selectedStatus = status ? status.value : "";
         let visibleCount = 0;
@@ -579,6 +590,8 @@
         button.addEventListener("click", () => {
           if (status) status.value = button.dataset.sourceQuickStatus;
           applySourceFilter();
+          const label = button.textContent.trim();
+          clientToast(`Filter status: ${label}`, "info");
         });
       });
       if (resetLink) {
@@ -593,6 +606,7 @@
           }
           if (filterToggle) filterToggle.setAttribute("aria-expanded", "false");
           applySourceFilter();
+          clientToast("Filter pencarian telah direset", "success");
         });
       }
       applySourceFilter();
@@ -922,8 +936,8 @@
           const y = (event.clientY - bounds.top) / bounds.height;
           card.style.setProperty("--mouse-x", `${x * 100}%`);
           card.style.setProperty("--mouse-y", `${y * 100}%`);
-          card.style.setProperty("--tilt-x", `${(0.5 - y) * 7}deg`);
-          card.style.setProperty("--tilt-y", `${(x - 0.5) * 9}deg`);
+          card.style.setProperty("--tilt-x", `${(0.5 - y) * 2.5}deg`);
+          card.style.setProperty("--tilt-y", `${(x - 0.5) * 3.5}deg`);
           card.style.setProperty("--glare-x", `${x * 100}%`);
           card.style.setProperty("--glare-y", `${y * 100}%`);
         });

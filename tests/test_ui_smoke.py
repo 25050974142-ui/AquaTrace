@@ -91,9 +91,9 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5024" in landing.data
+    assert b"aquatrace.css?v=5025" in landing.data
     assert b"visualisasi.js?v=5009" in landing.data
-    assert b"app.js?v=5012" in landing.data
+    assert b"app.js?v=5013" in landing.data
     assert b"live.js?v=5004" in landing.data
     assert b"cdnjs.cloudflare.com" not in landing.data
     assert b"fonts.googleapis.com" not in landing.data
@@ -107,7 +107,8 @@ def test_public_routes_render_without_login(app):
     assert b'aria-label="Aktif"' not in landing.data
     assert b'id="fitur"' in landing.data and b'id="alur"' in landing.data
     assert b'data-visual="graph"' not in landing.data
-    assert b"Cek Kualitas Air" in landing.data
+    assert b"Cari Kualitas Air Sekitar" in landing.data
+    assert b"landing-status-legend" in landing.data
     assert b'href="#landing-map"' not in landing.data
     assert 'id="public-sources"' in public_page
     with app.app_context():

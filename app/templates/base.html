@@ -10,7 +10,7 @@
   {% if request.endpoint in ("pages.landing", "pages.publik", "warga.sumber_baru", "admin.jaringan", "admin.sumber_air") %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5024&showcase=1&photos=3&layout=4&admin=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5025&showcase=1&photos=3&layout=4&admin=1">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
@@ -65,7 +65,7 @@
   {% endif %}
   <script src="{{ url_for('static', filename='js/map_tiles.js') }}?v=2" defer></script>
   <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5009&showcase=1&maps=1" defer></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}?v=5012&showcase=1&admin=1" defer></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}?v=5013&showcase=1&admin=1" defer></script>
   <script src="{{ url_for('static', filename='js/live.js') }}?v=5004" defer></script>
   {% if request.endpoint in ("warga.daftar_sampel", "warga.sampel_detail", "warga.hasil_detail") %}
   <script src="{{ url_for('static', filename='js/warga.js') }}?v=1" defer></script>

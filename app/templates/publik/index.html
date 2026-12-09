@@ -112,7 +112,10 @@
   <section class="public-source-list" id="public-sources" aria-label="Sumber air publik">
     {% set search_action = url_for("pages.publik") %}{% set public_search = true %}
     {% include "partials/_source_search.html" %}
-    <p class="source-result-count public-filter-result-count" data-source-result-count>{{ sources|length }} sumber ditampilkan</p>
+    <div class="source-list-loading" data-source-loading hidden aria-label="Memuat hasil pencarian">
+      <span></span><span></span><span></span>
+    </div>
+    <p class="source-result-count public-filter-result-count" data-source-result-count aria-live="polite">{{ sources|length }} sumber ditampilkan</p>
     <div class="card-grid">
       {% for source in sources %}
       {% set latest = latest_results.get(source.id) %}
