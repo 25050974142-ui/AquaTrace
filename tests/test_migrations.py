@@ -373,3 +373,123 @@ def test_lab_review_migration_preserves_results_and_marks_publications(tmp_path)
         assert "review_status" not in columns
         assert "lab_activity_logs" not in tables
         assert connection.execute("SELECT COUNT(*) FROM test_results").fetchone()[0] == 2
+
+
+def test_post_c9_migrations_complete_partially_existing_sqlite_schema(tmp_path):
+    database_path = tmp_path / "alembic-partial-post-c9.db"
+    repository_root = Path(__file__).resolve().parents[1]
+    environment = os.environ.copy()
+    environment["DATABASE_URL"] = f"sqlite:///{database_path.as_posix()}"
+
+    def run_migration(*arguments):
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "flask",
+                "--app",
+                "run.py",
+                "db",
+                *arguments,
+            ],
+            cwd=repository_root,
+            env=environment,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=90,
+        )
+
+    run_migration("upgrade", "4f2c8a9b1d73")
+    with sqlite3.connect(database_path) as connection:
+        connection.execute(
+            "ALTER TABLE test_results ADD COLUMN "
+            "review_status VARCHAR(32) NOT NULL DEFAULT 'menunggu_telaah'"
+        )
+        connection.execute(
+            """
+            CREATE TABLE lab_activity_logs (
+                id INTEGER PRIMARY KEY,
+                event_type VARCHAR(40) NOT NULL,
+                actor_id INTEGER,
+                sample_id INTEGER,
+                test_result_id INTEGER,
+                summary TEXT NOT NULL,
+                created_at DATETIME NOT NULL
+            )
+            """
+        )
+
+    run_migration("upgrade", "c9f4b73e5a10")
+    with sqlite3.connect(database_path) as connection:
+        result_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(test_results)")
+        }
+        assert {
+            "review_status",
+            "reviewed_by",
+            "reviewed_at",
+            "review_note",
+        } <= result_columns
+        activity_indexes = {
+            row[1] for row in connection.execute("PRAGMA index_list(lab_activity_logs)")
+        }
+        assert {
+            "ix_lab_activity_logs_created",
+            "ix_lab_activity_logs_sample_created",
+            "ix_lab_activity_logs_event_created",
+        } <= activity_indexes
+        connection.execute(
+            """
+            CREATE TABLE system_audit_logs (
+                id INTEGER PRIMARY KEY,
+                actor_id INTEGER,
+                action VARCHAR(40) NOT NULL,
+                entity_type VARCHAR(40) NOT NULL,
+                entity_id VARCHAR(80),
+                summary TEXT NOT NULL,
+                before_json TEXT,
+                after_json TEXT,
+                created_at DATETIME NOT NULL
+            )
+            """
+        )
+
+    run_migration("upgrade", "aa72cb5163b1")
+    with sqlite3.connect(database_path) as connection:
+        audit_indexes = {
+            row[1] for row in connection.execute("PRAGMA index_list(system_audit_logs)")
+        }
+        assert {
+            "ix_system_audit_logs_created",
+            "ix_system_audit_logs_actor_created",
+            "ix_system_audit_logs_entity",
+        } <= audit_indexes
+        connection.execute(
+            "ALTER TABLE samples ADD COLUMN submission_key VARCHAR(36)"
+        )
+        connection.execute(
+            "ALTER TABLE test_results ADD COLUMN threshold_config_id INTEGER"
+        )
+
+    run_migration("upgrade")
+    with sqlite3.connect(database_path) as connection:
+        sample_unique_columns = [
+            tuple(
+                row[2]
+                for row in connection.execute(
+                    f"PRAGMA index_info('{index[1]}')"
+                )
+            )
+            for index in connection.execute("PRAGMA index_list(samples)")
+            if index[2]
+        ]
+        result_indexes = {
+            row[1] for row in connection.execute("PRAGMA index_list(test_results)")
+        }
+        result_foreign_keys = {
+            row[2] for row in connection.execute("PRAGMA foreign_key_list(test_results)")
+        }
+        assert ("submission_key",) in sample_unique_columns
+        assert "ix_test_results_threshold_config" in result_indexes
+        assert "diagnosis_threshold_configs" in result_foreign_keys
