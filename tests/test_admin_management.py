@@ -66,10 +66,10 @@ def test_admin_iot_simulation_evaluates_without_persisting(app):
     page = client.get("/admin/simulasi-iot")
     assert page.status_code == 200
     page_html = page.get_data(as_text=True)
-    assert "Simulasi pembacaan IoT" in page_html
-    assert "ARDUINO UNO" in page_html
-    assert "ESP8266" in page_html
-    assert "BUKAN KONEKSI HARDWARE AKTUAL" in page_html
+    assert "Simulasi pembacaan sensor" in page_html
+    assert "PENGOLAH DATA" in page_html
+    assert "PENGIRIM DATA" in page_html
+    assert "ALUR SIMULASI · BUKAN PERANGKAT AKTUAL" in page_html
 
     token = _csrf(client, "/admin/simulasi-iot")
     checked = client.post(

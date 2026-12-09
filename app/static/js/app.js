@@ -179,7 +179,7 @@
           iotSimulation.querySelectorAll('[data-iot-stage="result"]'),
         ];
         const status = iotSimulation.querySelector("[data-iot-status-text]");
-        const labels = ["Sensor membaca", "ESP8266 mengirim", "Server memvalidasi", "Menampilkan diagnosis"];
+        const labels = ["Sensor membaca", "Data dikirim", "Sistem memeriksa", "Menampilkan hasil"];
         stages.forEach((items) => items.forEach((item) => item.classList.remove("is-complete", "is-processing")));
         iotSimulation.querySelectorAll("[data-iot-step]").forEach((step) => step.classList.remove("is-complete", "is-processing"));
         let index = 0;

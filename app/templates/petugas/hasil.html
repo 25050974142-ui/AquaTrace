@@ -4,33 +4,46 @@
 <section class="dashboard">
   <p class="eyebrow">PETUGAS LAB · HASIL TERSIMPAN</p>
   <h1>Hasil pengujian</h1>
+  <p class="lead page-guidance">Cari hasil tersimpan berdasarkan sumber, status, hasil screening, atau tanggal; lanjutkan telaah bila diperlukan.</p>
   <div class="dashboard-note">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
     <p>Telaah di halaman ini adalah review internal, bukan sertifikasi atau penetapan kepatuhan standar kualitas air. Hasil tetap merupakan screening AquaTrace.</p>
   </div>
   <form class="lab-filter-form" method="get">
-    <label for="result-search">Cari sumber, referensi, ID hasil, atau ID sampel</label>
-    <input id="result-search" name="q" value="{{ filters.q }}" type="search">
-    <label for="review-status">Status telaah</label>
-    <select id="review-status" name="review_status">
-      <option value="">Semua status</option>
-      {% for value, label in review_status_labels.items() %}
-      <option value="{{ value }}" {% if filters.review_status == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <label for="verdict">Hasil screening</label>
-    <select id="verdict" name="verdict">
-      <option value="">Semua hasil</option>
-      {% for value in ("BERSIH", "WASPADA", "TIDAK_LAYAK") %}
-      <option value="{{ value }}" {% if filters.verdict == value %}selected{% endif %}>{{ value|replace("_", " ") }}</option>
-      {% endfor %}
-    </select>
-    <label for="result-from">Dari tanggal</label>
-    <input id="result-from" name="from_date" type="date" value="{{ filters.from_date }}">
-    <label for="result-to">Sampai tanggal</label>
-    <input id="result-to" name="to_date" type="date" value="{{ filters.to_date }}">
-    <button class="button button-core" type="submit">Terapkan filter</button>
-    <a class="button button-outline" href="{{ url_for('petugas.hasil') }}">Reset</a>
+    <div class="lab-filter-field">
+      <label for="result-search">Cari sumber, referensi, ID hasil, atau ID sampel</label>
+      <input id="result-search" name="q" value="{{ filters.q }}" type="search">
+    </div>
+    <div class="lab-filter-field">
+      <label for="review-status">Status telaah</label>
+      <select id="review-status" name="review_status">
+        <option value="">Semua status</option>
+        {% for value, label in review_status_labels.items() %}
+        <option value="{{ value }}" {% if filters.review_status == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="lab-filter-field">
+      <label for="verdict">Hasil screening</label>
+      <select id="verdict" name="verdict">
+        <option value="">Semua hasil</option>
+        {% for value in ("BERSIH", "WASPADA", "TIDAK_LAYAK") %}
+        <option value="{{ value }}" {% if filters.verdict == value %}selected{% endif %}>{{ value|replace("_", " ") }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="lab-filter-field">
+      <label for="result-from">Dari tanggal</label>
+      <input id="result-from" name="from_date" type="date" value="{{ filters.from_date }}">
+    </div>
+    <div class="lab-filter-field">
+      <label for="result-to">Sampai tanggal</label>
+      <input id="result-to" name="to_date" type="date" value="{{ filters.to_date }}">
+    </div>
+    <div class="lab-filter-actions">
+      <button class="button button-core" type="submit">Terapkan filter</button>
+      <a class="button button-outline" href="{{ url_for('petugas.hasil') }}">Reset</a>
+    </div>
   </form>
   <p class="muted">{{ total }} hasil ditemukan.</p>
 

@@ -87,9 +87,9 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5013" in landing.data
+    assert b"aquatrace.css?v=5016" in landing.data
     assert b"visualisasi.js?v=5007" in landing.data
-    assert b"app.js?v=5010" in landing.data
+    assert b"app.js?v=5011" in landing.data
     assert b"live.js?v=5004" in landing.data
     assert b"cdnjs.cloudflare.com" not in landing.data
     assert b"fonts.googleapis.com" not in landing.data
@@ -219,10 +219,35 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     assert "Hasil pemeriksaan tersimpan" in dashboard
     assert "review internal" in dashboard
     assert "Telemetri" not in dashboard
+    assert "Pantau pekerjaan tertunda dan hasil terbaru" in dashboard
     staff_layout_page = client.get("/admin/simulasi-iot").get_data(as_text=True)
     assert "Simulasi IoT" in staff_layout_page
-    assert "ADMIN / PETUGAS LAB" in staff_layout_page
+    assert "PETUGAS LAB · SIMULASI SENSOR" in staff_layout_page
+    for section in (
+        "UTAMA",
+        "ALUR PENGUJIAN",
+        "ALAT &amp; PENELUSURAN",
+        "ARSIP &amp; LOG",
+    ):
+        assert section in staff_layout_page
+    queue_page = client.get("/petugas/antrean").get_data(as_text=True)
+    assert "PETUGAS LAB · ANTREAN UJI" in queue_page
+    assert "Daftar Sampel Menunggu Uji" in queue_page
+    assert (
+        "Sampel diurutkan otomatis berdasarkan tingkat prioritas dan waktu masuk."
+        in queue_page
+    )
+    assert "QUEUE" not in queue_page and "FIFO" not in queue_page
+    activity_page = client.get("/petugas/riwayat-pemeriksaan").get_data(
+        as_text=True
+    )
+    assert "PETUGAS LAB · CATATAN AKTIVITAS" in activity_page
+    assert (
+        "Seluruh riwayat pemeriksaan dan perubahan data tercatat otomatis di sini."
+        in activity_page
+    )
     impact_page = client.get("/petugas/lacak-dampak").get_data(as_text=True)
+    assert "PENELUSURAN ALIRAN SUNGAI" in impact_page
     assert "/static/vendor/leaflet/leaflet.css" in impact_page
     assert "/static/vendor/leaflet/leaflet.js" in impact_page
     page = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)

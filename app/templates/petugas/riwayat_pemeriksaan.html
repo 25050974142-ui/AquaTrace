@@ -2,25 +2,35 @@
 {% block title %}Riwayat pemeriksaan — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard">
-  <p class="eyebrow">PETUGAS LAB · AUDIT PERSISTEN</p>
+  <p class="eyebrow">PETUGAS LAB · CATATAN AKTIVITAS</p>
   <h1>Riwayat pemeriksaan</h1>
-  <p class="lead">Catatan aktivitas disimpan terpisah dari Undo Stack, sehingga aksi yang diurungkan tetap tercatat.</p>
+  <p class="lead page-guidance">Seluruh riwayat pemeriksaan dan perubahan data tercatat otomatis di sini.</p>
   <form class="lab-filter-form" method="get">
-    <label for="activity-search">Cari ID sampel, petugas, atau catatan</label>
-    <input id="activity-search" name="q" value="{{ filters.q }}" type="search">
-    <label for="activity-type">Jenis aktivitas</label>
-    <select id="activity-type" name="event_type">
-      <option value="">Semua aktivitas</option>
-      {% for value, label in activity_type_labels.items() %}
-      <option value="{{ value }}" {% if filters.event_type == value %}selected{% endif %}>{{ label }}</option>
-      {% endfor %}
-    </select>
-    <label for="activity-from">Dari tanggal</label>
-    <input id="activity-from" name="from_date" type="date" value="{{ filters.from_date }}">
-    <label for="activity-to">Sampai tanggal</label>
-    <input id="activity-to" name="to_date" type="date" value="{{ filters.to_date }}">
-    <button class="button button-core" type="submit">Terapkan filter</button>
-    <a class="button button-outline" href="{{ url_for('petugas.riwayat_pemeriksaan') }}">Reset</a>
+    <div class="lab-filter-field">
+      <label for="activity-search">Cari ID sampel, petugas, atau catatan</label>
+      <input id="activity-search" name="q" value="{{ filters.q }}" type="search">
+    </div>
+    <div class="lab-filter-field">
+      <label for="activity-type">Jenis aktivitas</label>
+      <select id="activity-type" name="event_type">
+        <option value="">Semua aktivitas</option>
+        {% for value, label in activity_type_labels.items() %}
+        <option value="{{ value }}" {% if filters.event_type == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="lab-filter-field">
+      <label for="activity-from">Dari tanggal</label>
+      <input id="activity-from" name="from_date" type="date" value="{{ filters.from_date }}">
+    </div>
+    <div class="lab-filter-field">
+      <label for="activity-to">Sampai tanggal</label>
+      <input id="activity-to" name="to_date" type="date" value="{{ filters.to_date }}">
+    </div>
+    <div class="lab-filter-actions">
+      <button class="button button-core" type="submit">Terapkan filter</button>
+      <a class="button button-outline" href="{{ url_for('petugas.riwayat_pemeriksaan') }}">Reset</a>
+    </div>
   </form>
   <p class="muted">{{ total }} aktivitas ditemukan.</p>
   <ol class="lab-record-list lab-activity-list">

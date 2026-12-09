@@ -164,7 +164,7 @@ def test_correction_undo_restores_measurements_diagnosis_and_source_status(app):
     client = app.test_client()
     assert _login(client, "petugas@example.test").status_code == 302
     page = client.get("/petugas/riwayat-entri")
-    assert b"Aksi yang akan di-Undo: Koreksi hasil uji" in page.data
+    assert b"Perubahan terakhir: Koreksi hasil uji" in page.data
     token = re.search(
         r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True)
     ).group(1)
@@ -354,7 +354,7 @@ def test_staff_and_resident_history_pages(app):
     assert _login(client, "petugas@example.test").status_code == 302
     staff_page = client.get("/petugas/sumber/7/riwayat")
     assert staff_page.status_code == 200
-    assert b"LINKED LIST" in staff_page.data
+    assert b"Hasil uji berurutan" in staff_page.data
 
     client.post("/logout", data={"csrf_token": _csrf(client)})
     assert _login(client, "warga@example.test").status_code == 302

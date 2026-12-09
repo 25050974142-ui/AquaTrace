@@ -1,9 +1,10 @@
 {% extends "layout_staf.html" %}
 {% block title %}Riwayat sumber — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard"><p class="eyebrow">PETUGAS LAB · LINKED LIST</p><h1>Riwayat sumber · {{ source.nama }}</h1>
+<section class="dashboard"><p class="eyebrow">PETUGAS LAB · RIWAYAT SUMBER</p><h1>Riwayat sumber · {{ source.nama }}</h1>
+  <p class="lead page-guidance">Lihat hasil pemeriksaan sumber ini; koreksi atau hapus hasil laboratorium jika diperlukan.</p>
   {% include "partials/_source_photo.html" %}
-  {% set visual_key = "source-history-" ~ source_id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "HEAD ke TAIL mengikuti kronologi dari API." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source_id) %}
+  {% set visual_key = "source-history-" ~ source_id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "Urutan mengikuti waktu pemeriksaan, dari yang paling awal hingga terbaru." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source_id) %}
   {% include "partials/_visualisasi.html" %}
   {% for result in entries %}
   <article class="card"><h2>Entri #{{ result.id }} · {% if result.vonis %}{% set status = result.vonis %}{% include "partials/_status_badge.html" %}{% else %}<span class="status-badge status-neutral"><span class="material-symbols-outlined" aria-hidden="true">info</span>Hasil belum diklasifikasikan</span>{% endif %}</h2>

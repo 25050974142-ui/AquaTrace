@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">RUANG KERJA · PETUGAS LAB</p>
       <h1 id="page-title">Ringkasan pemeriksaan</h1>
-      <p class="lead">Pantau antrean, progres diagnosis, dan hasil terbaru dari data yang tersimpan.</p>
+      <p class="lead">Pantau pekerjaan tertunda dan hasil terbaru; buka antrean atau lanjutkan sampel aktif untuk memulai.</p>
     </div>
     <div class="actions dashboard-actions">
       <a class="button button-secondary" href="{{ url_for('petugas.antrean') }}">Lihat antrean <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
@@ -49,7 +49,7 @@
     <a class="button button-secondary" href="{{ url_for('petugas.pemeriksaan') }}">Pemeriksaan aktif</a>
     <a class="button button-secondary" href="{{ url_for('petugas.hasil') }}">Hasil pengujian</a>
     <a class="button button-secondary" href="{{ url_for('petugas.riwayat_pemeriksaan') }}">Riwayat pemeriksaan</a>
-    <a class="button button-secondary" href="{{ url_for('petugas.riwayat_entri') }}">Undo / riwayat entri</a>
+    <a class="button button-secondary" href="{{ url_for('petugas.riwayat_entri') }}">Riwayat entri</a>
   </nav>
 
   {% include "partials/_workspace_activity.html" %}

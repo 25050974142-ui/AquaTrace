@@ -1,17 +1,18 @@
 {% extends "layout_staf.html" %}
 {% block title %}Riwayat entri — AquaTrace{% endblock %}
 {% block content %}
-<section class="dashboard"><p class="eyebrow">PETUGAS LAB · UNDO STACK</p><h1>Riwayat entri</h1>
+<section class="dashboard"><p class="eyebrow">PETUGAS LAB · RIWAYAT ENTRI</p><h1>Riwayat entri</h1>
+  <p class="lead page-guidance">Tinjau perubahan terbaru dan batalkan perubahan yang keliru dari daftar ini.</p>
   {% if actions %}
   <div class="card" role="status">
-    <h2>Aksi yang akan di-Undo: {{ action_label(actions[0].aksi) }}</h2>
-    <p>Aksi terbaru di stack akan dibatalkan terlebih dahulu · {{ actions[0].created_at.strftime("%d-%m-%Y %H:%M") }}</p>
-    <form method="post" action="{{ url_for('petugas.undo_entri') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">Undo: {{ action_label(actions[0].aksi) }}</button></form>
+    <h2>Perubahan terakhir: {{ action_label(actions[0].aksi) }}</h2>
+    <p>Perubahan terbaru dibatalkan terlebih dahulu · {{ actions[0].created_at.strftime("%d-%m-%Y %H:%M") }}</p>
+    <form method="post" action="{{ url_for('petugas.undo_entri') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-primary" type="submit">Batalkan perubahan</button></form>
   </div>
-  <h2>Stack aksi</h2>
+  <h2>Perubahan sebelumnya</h2>
   <ol>{% for action in actions %}<li>{{ action_label(action.aksi) }} · {{ action.created_at.strftime("%d-%m-%Y %H:%M") }}</li>{% endfor %}</ol>
-  {% else %}<p>Belum ada aksi yang dapat di-Undo.</p>{% endif %}
-  {% set visual_key = "undo-stack" %}{% set visual_type = "stack" %}{% set visual_title = "Undo stack · TOP" %}{% set visual_caption = "Aksi terakhir ditampilkan pertama dari API." %}{% set visual_api_url = url_for("api.stack_visualization") %}
+  {% else %}<p>Belum ada perubahan yang dapat dibatalkan.</p>{% endif %}
+  {% set visual_key = "undo-stack" %}{% set visual_type = "stack" %}{% set visual_title = "Urutan perubahan terbaru" %}{% set visual_caption = "Perubahan terbaru ditampilkan lebih dahulu." %}{% set visual_api_url = url_for("api.stack_visualization") %}
   {% include "partials/_visualisasi.html" %}
 </section>
 {% endblock %}
