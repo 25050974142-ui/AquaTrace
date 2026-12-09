@@ -17,9 +17,10 @@ jobs:
           printf "%s\n" "$SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ssh-aquatracer.alwaysdata.net >> ~/.ssh/known_hosts
-          ssh aquatracer@ssh-aquatracer.alwaysdata.net 'cd ~/AquaTrace &&
+          ssh aquatracer@ssh-aquatracer.alwaysdata.net 'cd /home/aquatracer/AquaTrace &&
             git pull origin main &&
-            python scripts/backup_sqlite.py &&
-            flask --app wsgi:app db upgrade &&
-            flask --app wsgi:app sync-thresholds &&
+            export PYTHONPATH=. &&
+            /home/aquatracer/AquaTrace/venv/bin/python scripts/backup_sqlite.py &&
+            /home/aquatracer/AquaTrace/venv/bin/flask --app wsgi:app db upgrade &&
+            /home/aquatracer/AquaTrace/venv/bin/flask --app wsgi:app sync-thresholds &&
             if pgrep -f "[g]unicorn" >/dev/null; then pkill -HUP -f "[g]unicorn"; fi'

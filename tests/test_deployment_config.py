@@ -143,3 +143,46 @@ def test_postgresql_urls_use_the_installed_psycopg2_driver():
     )
 
     assert result.stdout.strip() == "postgresql+psycopg2://localhost/aquatrace"
+
+
+def test_backup_script_imports_project_when_run_outside_repository(tmp_path):
+    environment = os.environ.copy()
+    environment.pop("PYTHONPATH", None)
+    environment.update(
+        {
+            "APP_ENV": "development",
+            "SECRET_KEY": "test-backup-script-secret",
+            "DATABASE_URL": f"sqlite:///{tmp_path / 'not-created.db'}",
+        }
+    )
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "backup_sqlite.py")],
+        cwd=tmp_path,
+        env=environment,
+        capture_output=True,
+        check=True,
+        text=True,
+    )
+
+    assert "File database SQLite belum ada; backup dilewati." in result.stdout
+
+
+def test_alwaysdata_deploy_uses_project_venv_and_pythonpath():
+    workflow = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "cd /home/aquatracer/AquaTrace" in workflow
+    assert "export PYTHONPATH=." in workflow
+    assert (
+        "/home/aquatracer/AquaTrace/venv/bin/python scripts/backup_sqlite.py"
+        in workflow
+    )
+    assert (
+        "/home/aquatracer/AquaTrace/venv/bin/flask --app wsgi:app db upgrade"
+        in workflow
+    )
+    assert (
+        "/home/aquatracer/AquaTrace/venv/bin/flask --app wsgi:app sync-thresholds"
+        in workflow
+    )
