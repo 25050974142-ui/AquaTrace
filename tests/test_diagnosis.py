@@ -59,14 +59,22 @@ def _client_login(client, email="petugas@example.test"):
 def test_decision_tree_uses_example_threshold_config_and_evaluates_branches():
     assert thresholds.IS_EXAMPLE is True
     assert thresholds.REGULATION_SOURCE is None
+    assert (
+        thresholds.PH_MIN,
+        thresholds.PH_MAX,
+        thresholds.KEKERUHAN_MAX_NTU,
+        thresholds.TDS_MAX_MGL,
+        thresholds.SISA_KLORIN_MIN_MGL,
+        thresholds.SISA_KLORIN_MAX_MGL,
+    ) == (6.5, 8.5, 3.0, 300.0, 0.2, 0.5)
     cases = (
         ({"ph": 6.4, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "TIDAK_LAYAK"),
         ({"ph": 8.6, "kekeruhan_ntu": 1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "TIDAK_LAYAK"),
-        ({"ph": 7, "kekeruhan_ntu": 5.1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "WASPADA"),
-        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 501, "sisa_klorin_mgl": 0.3}, "WASPADA"),
-        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500, "sisa_klorin_mgl": 0.3}, "BERSIH"),
-        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500, "sisa_klorin_mgl": 0.1}, "WASPADA"),
-        ({"ph": 7, "kekeruhan_ntu": 5, "tds_mgl": 500, "sisa_klorin_mgl": 0.6}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 3.1, "tds_mgl": 100, "sisa_klorin_mgl": 0.3}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 3, "tds_mgl": 301, "sisa_klorin_mgl": 0.3}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 3, "tds_mgl": 300, "sisa_klorin_mgl": 0.3}, "BERSIH"),
+        ({"ph": 7, "kekeruhan_ntu": 3, "tds_mgl": 300, "sisa_klorin_mgl": 0.1}, "WASPADA"),
+        ({"ph": 7, "kekeruhan_ntu": 3, "tds_mgl": 300, "sisa_klorin_mgl": 0.6}, "WASPADA"),
     )
     for data, expected in cases:
         verdict, trace = evaluate_measurements(data)

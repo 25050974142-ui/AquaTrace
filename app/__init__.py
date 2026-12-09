@@ -14,12 +14,16 @@ csrf = CSRFProtect()
 
 
 @event.listens_for(Engine, "connect")
-def _enable_sqlite_foreign_keys(connection, _):
+def _configure_sqlite_connection(connection, _):
     if connection.__class__.__module__.startswith("sqlite3"):
         cursor = connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.execute("PRAGMA busy_timeout=5000")
-        cursor.close()
+        try:
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+            cursor.execute("PRAGMA busy_timeout=5000")
+            cursor.execute("PRAGMA foreign_keys=ON")
+        finally:
+            cursor.close()
 
 
 def create_app(test_config=None):
@@ -34,6 +38,22 @@ def create_app(test_config=None):
     db.init_app(app)
     Migrate(app, db, compare_type=True, render_as_batch=True)
     csrf.init_app(app)
+
+    @app.cli.command("sync-thresholds")
+    def sync_thresholds_command():
+        """Synchronize persisted diagnosis settings with thresholds.py."""
+        from app.services.diagnosis import (
+            get_active_thresholds,
+            synchronize_master_parameters,
+            synchronize_threshold_config,
+        )
+
+        with db.session.begin():
+            config, created = synchronize_threshold_config()
+            synchronize_master_parameters(get_active_thresholds())
+            config_id = config.id
+        action = "dibuat" if created else "sudah sesuai"
+        print(f"Ambang diagnosis {action} (versi #{config_id}).")
 
     with app.app_context():
         from app import models  # noqa: F401

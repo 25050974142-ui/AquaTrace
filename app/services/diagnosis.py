@@ -8,7 +8,13 @@ from app import db
 from app.config import thresholds
 from app.ds.stack import Stack
 from app.ds.tree import DecisionNode, DecisionTree
-from app.models import Sample, TestResult, WaterQualityParameter, WaterSource
+from app.models import (
+    DiagnosisThresholdConfig,
+    Sample,
+    TestResult,
+    WaterQualityParameter,
+    WaterSource,
+)
 from app.services.lab_activity import record_lab_activity
 from app.services.undo import record_action
 
@@ -43,6 +49,10 @@ MASTER_PARAMETERS = (
     },
 )
 MASTER_PARAMETER_REFERENCE = "Nilai contoh AquaTrace; belum diverifikasi."
+PERMENKES_THRESHOLD_NOTE = (
+    "Preset: air_minum_permenkes | Basis: Permenkes No. 2 Tahun 2023 "
+    "(perlu verifikasi manusia; bukan klaim baku mutu)"
+)
 
 MEASUREMENT_FIELDS = {
     "ph": {"label": "pH", "unit": "", "minimum": 0.0, "maximum": 14.0},
@@ -87,6 +97,31 @@ def synchronize_master_parameters(active_thresholds):
         parameter.maximum = active_thresholds[values["maximum_key"]]
         parameter.reference = MASTER_PARAMETER_REFERENCE
     return len(MASTER_PARAMETERS)
+
+
+def synchronize_threshold_config():
+    """Append a current threshold version only when the latest values differ."""
+    expected = {
+        "ph_min": thresholds.PH_MIN,
+        "ph_max": thresholds.PH_MAX,
+        "kekeruhan_max_ntu": thresholds.KEKERUHAN_MAX_NTU,
+        "tds_max_mgl": thresholds.TDS_MAX_MGL,
+        "sisa_klorin_min_mgl": thresholds.SISA_KLORIN_MIN_MGL,
+        "sisa_klorin_max_mgl": thresholds.SISA_KLORIN_MAX_MGL,
+    }
+    current = DiagnosisThresholdConfig.query.order_by(
+        DiagnosisThresholdConfig.updated_at.desc(),
+        DiagnosisThresholdConfig.id.desc(),
+    ).first()
+    if current is not None and all(
+        getattr(current, key) == value for key, value in expected.items()
+    ):
+        return current, False
+
+    current = DiagnosisThresholdConfig(**expected, catatan=PERMENKES_THRESHOLD_NOTE)
+    db.session.add(current)
+    db.session.flush()
+    return current, True
 
 
 def diagnosis_threshold_presets():

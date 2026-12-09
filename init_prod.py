@@ -4,11 +4,12 @@ from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash
 
 from app import create_app, db
-from app.models import User
+from app.models import DiagnosisThresholdConfig, User
 from app.services.diagnosis import (
     MASTER_PARAMETERS,
     get_active_thresholds,
     synchronize_master_parameters,
+    synchronize_threshold_config,
 )
 
 
@@ -40,6 +41,8 @@ def _admin_settings(environ):
 def initialize_production_data(app, email, name, password):
     with app.app_context():
         with db.session.begin():
+            if DiagnosisThresholdConfig.query.first() is None:
+                synchronize_threshold_config()
             active_thresholds = get_active_thresholds()
             admin = User.query.filter_by(email=email).one_or_none()
             created_admin = admin is None

@@ -64,6 +64,15 @@ def test_production_initialization_is_idempotent_and_creates_no_sample_data(
         assert admin.password_hash != password_hash
         assert admin.role == "admin"
         assert admin.aktif is True
+        config = DiagnosisThresholdConfig.query.one()
+        assert (
+            config.ph_min,
+            config.ph_max,
+            config.kekeruhan_max_ntu,
+            config.tds_max_mgl,
+            config.sisa_klorin_min_mgl,
+            config.sisa_klorin_max_mgl,
+        ) == (6.5, 8.5, 3.0, 300.0, 0.2, 0.5)
         assert WaterQualityParameter.query.count() == 4
         active = get_active_thresholds()
         assert active["KEKERUHAN_MAX_NTU"] == thresholds.KEKERUHAN_MAX_NTU

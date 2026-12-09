@@ -300,12 +300,16 @@ untuk empat pengukuran laboratorium tersedia:
 | Parameter | Batas minimum | Batas maksimum | Satuan |
 |---|---:|---:|---|
 | pH | 6.5 | 8.5 | — |
-| Kekeruhan | — | 5.0 | NTU |
-| TDS | — | 500 | mg/L |
+| Kekeruhan | — | 3.0 | NTU |
+| TDS | — | 300 | mg/L |
 | Sisa Klorin | 0.2 | 0.5 | mg/L |
 
 Tabel di atas menunjukkan nilai fallback contoh dari `app/config/thresholds.py`;
 konfigurasi diagnosis aktif di database menjadi sumber nilai jika tersedia.
+`flask --app wsgi:app sync-thresholds` menyelaraskan konfigurasi aktif dengan
+nilai pada `app/config/thresholds.py`; setiap nilai yang berubah ditambahkan
+sebagai versi baru agar hasil lama tetap merujuk ke ambang yang dipakai saat
+pemeriksaan. Perintah ini dijalankan juga saat bootstrap database kosong.
 Master parameter yang dibuat bootstrap mengikuti konfigurasi aktif tersebut.
 Semua nilai berlabel **nilai contoh/belum diverifikasi**. Manusia wajib
 memverifikasi setiap angka dan peruntukannya terhadap Permenkes No. 2 Tahun 2023

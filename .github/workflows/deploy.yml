@@ -9,7 +9,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Tarik kode dan muat ulang server Alwaysdata
+      - name: Cadangkan database, sinkronkan ambang, dan muat ulang server Alwaysdata
         env:
           SSH_KEY: ${{ secrets.ALWAYSDATA_SSH_KEY }}
         run: |
@@ -17,4 +17,9 @@ jobs:
           printf "%s\n" "$SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ssh-aquatracer.alwaysdata.net >> ~/.ssh/known_hosts
-          ssh aquatracer@ssh-aquatracer.alwaysdata.net 'cd ~/AquaTrace && git pull origin main && pkill -HUP -f "[g]unicorn" || true'
+          ssh aquatracer@ssh-aquatracer.alwaysdata.net 'cd ~/AquaTrace &&
+            git pull origin main &&
+            python scripts/backup_sqlite.py &&
+            flask --app wsgi:app db upgrade &&
+            flask --app wsgi:app sync-thresholds &&
+            if pgrep -f "[g]unicorn" >/dev/null; then pkill -HUP -f "[g]unicorn"; fi'

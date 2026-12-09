@@ -6,6 +6,8 @@ __pycache__/
 *.py[cod]
 instance/
 *.db
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 .coverage

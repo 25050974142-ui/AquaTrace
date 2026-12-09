@@ -4,8 +4,8 @@
 # Angka ini hanya demonstrasi cabang pohon dan bukan nilai baku mutu terverifikasi.
 PH_MIN = 6.5
 PH_MAX = 8.5
-KEKERUHAN_MAX_NTU = 5.0
-TDS_MAX_MGL = 500.0
+KEKERUHAN_MAX_NTU = 3.0
+TDS_MAX_MGL = 300.0
 SISA_KLORIN_MIN_MGL = 0.2
 SISA_KLORIN_MAX_MGL = 0.5
 
