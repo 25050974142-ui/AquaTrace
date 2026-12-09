@@ -40,11 +40,12 @@
       </div>
     </div>
   </div>
+  {% include "partials/_public_guide.html" %}
   <section class="landing-section" id="fitur" aria-labelledby="features-title">
     <div class="section-heading">
       <p class="eyebrow">SATU ALUR DATA</p>
       <h2 id="features-title">Pemantauan air, dari laporan hingga jaringan</h2>
-      <p>Gunakan alur web AquaTrace untuk menghubungkan kontribusi warga, pemeriksaan laboratorium, dan data sumber.</p>
+      <p>Ikuti alur AquaTrace untuk menghubungkan laporan warga, pemeriksaan laboratorium, dan informasi sumber.</p>
     </div>
     <div class="landing-highlights" aria-label="Fitur AquaTrace">
     <article class="highlight-card feature-card bento-card">
@@ -70,7 +71,7 @@
 
   <section class="landing-section landing-stat-section" aria-labelledby="landing-stats-title">
     <div class="section-heading section-heading-inline">
-      <div><p class="eyebrow">DATA SAAT INI</p><h2 id="landing-stats-title">Ringkasan dari basis data</h2></div>
+      <div><p class="eyebrow">DATA SAAT INI</p><h2 id="landing-stats-title">Ringkasan data yang tercatat</h2></div>
       <a class="text-link" href="{{ url_for('pages.publik') }}">Jelajahi data publik <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
     </div>
     <div class="landing-stats">
@@ -92,7 +93,7 @@
     <div class="section-heading">
       <p class="eyebrow">CARA KERJA</p>
       <h2 id="workflow-title">Jejak pemeriksaan yang mudah diikuti</h2>
-      <p>Setiap tahap mengikuti proses dan akses role yang telah tersedia di aplikasi.</p>
+      <p>Setiap tahap mengikuti proses dan hak akses pengguna yang tersedia.</p>
     </div>
     <ol class="process-grid">
       <li class="process-step"><span class="process-number">01</span><span class="material-symbols-outlined" aria-hidden="true">location_on</span><h3>Laporkan sumber</h3><p>Warga menambahkan sumber air dan lokasi yang diketahui.</p></li>
@@ -113,7 +114,7 @@
 
   <section class="landing-section landing-map-section" id="landing-map" aria-labelledby="landing-map-title">
     <div class="section-heading section-heading-inline">
-      <div><p class="eyebrow">JARINGAN SUMBER</p><h2 id="landing-map-title">Telusuri koneksi yang tercatat</h2><p>Diagram dimuat dari API publik. Koordinat yang belum diverifikasi tidak ditampilkan sebagai lokasi pasti.</p></div>
+      <div><p class="eyebrow">JARINGAN SUMBER</p><h2 id="landing-map-title">Telusuri hubungan antar-sumber</h2><p>Diagram mengikuti informasi sumber yang tersedia. Lokasi yang belum diverifikasi tidak ditampilkan sebagai titik pasti.</p></div>
       <div class="actions">
         <a class="button button-secondary" href="{{ url_for('pages.publik') }}#public-network">Eksplorasi peta <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
         <a class="button button-outline" href="{{ url_for('pages.warga_terdekat') }}">Sumber terdekat</a>

@@ -76,7 +76,17 @@ def test_public_routes_render_without_login(app):
     assert public_page.index('class="public-status-grid"') < public_page.index('class="hero-telemetry"')
     assert 'data-graph-view-switch-host' in public_page
     assert 'id="public-network-title">Jaringan sumber air</h2>' in public_page
-    assert 'class="public-filter-actions"' in public_page
+    assert 'class="public-filter-actions form-actions"' in public_page
+    assert all(
+        phrase in public_page
+        for phrase in (
+            "Pantau Peta",
+            "Laporkan Kondisi Air",
+            "Cek Hasil Uji Lab",
+            "Menunggu uji",
+        )
+    )
+    assert 'href="/login">Laporkan Kondisi Air</a>' in public_page
     login_page = client.get("/login").get_data(as_text=True)
     register_page = client.get("/register").get_data(as_text=True)
     for rendered_page in (public_page, landing_page, login_page, register_page):
@@ -87,9 +97,9 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5017" in landing.data
+    assert b"aquatrace.css?v=5018" in landing.data
     assert b"visualisasi.js?v=5009" in landing.data
-    assert b"app.js?v=5011" in landing.data
+    assert b"app.js?v=5012" in landing.data
     assert b"live.js?v=5004" in landing.data
     assert b"cdnjs.cloudflare.com" not in landing.data
     assert b"fonts.googleapis.com" not in landing.data
@@ -131,8 +141,9 @@ def test_public_routes_render_without_login(app):
     assert "/static/vendor/leaflet/leaflet.js" in public_page
     assert "Perangkat sensor" not in public_page
     assert "Telemetri" not in public_page
-    assert "Data nyata (sumber: OSM)" in public_page
-    assert "Belum ada data" in public_page
+    assert "Data peta publik" in public_page
+    assert "<h3>Kali Surabaya</h3>" in public_page
+    assert "Menunggu uji" in public_page
     assert "data-count-up=" in public_page
     assert "Status titik pantau" in public_page
     assert "Skor IKA AquaTrace" in public_page

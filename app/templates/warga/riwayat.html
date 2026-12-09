@@ -2,6 +2,7 @@
 {% block title %}Riwayat kualitas air — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard"><p class="eyebrow">RIWAYAT SUMBER</p><h1>{{ source.nama }}</h1>
+  <p class="lead">Lihat status sumber dan hasil pemeriksaan yang dapat diakses untuk lokasi ini.</p>
   {% set provenance_source = source.sumber_data|upper %}
   {% set provenance_simulated = source.is_simulated %}
   {% include "partials/_provenance_badge.html" %}
@@ -30,14 +31,17 @@
   </article>
   <section class="source-result-history" aria-labelledby="source-results-title" data-live-filter>
     <h2 id="source-results-title">Hasil pemeriksaan yang dapat diakses</h2>
-    <p class="muted">Status validasi hasil dan status verifikasi sumber adalah informasi yang berbeda.</p>
+    <p class="muted">Pemeriksaan hasil dan pemeriksaan lokasi sumber adalah dua hal yang berbeda.</p>
     <div class="history-filter-tools">
-      <form class="lab-filter-form" method="get" data-live-filter-form>
-        <label for="history-search">Cari ID hasil atau status
+      <form class="lab-filter-form filter-grid" method="get" data-live-filter-form>
+        <div class="field-group">
+          <label for="history-search">Cari nomor hasil atau status</label>
           <input id="history-search" name="q" type="search" data-live-search placeholder="Contoh: #12 atau BERSIH">
-        </label>
-        <button class="button button-secondary" type="submit">Cari</button>
-        <a class="button button-ghost" href="{{ url_for('warga.riwayat_sumber', source_id=source.id) }}" data-live-reset>Reset</a>
+        </div>
+        <div class="form-actions">
+          <button class="button button-secondary" type="submit">Cari</button>
+          <a class="button button-outline" href="{{ url_for('warga.riwayat_sumber', source_id=source.id) }}" data-live-reset>Reset</a>
+        </div>
       </form>
       <div class="filter-pills" role="group" aria-label="Filter cepat status kualitas">
         <button class="filter-pill is-active" type="button" data-live-value="" aria-pressed="true">Semua</button>
@@ -68,11 +72,11 @@
       <a class="text-link" href="{{ url_for('warga.hasil_detail', result_id=result.id) }}">Buka detail hasil</a>
     </article>
     {% else %}
-    <div class="empty-card"><h3>Belum ada hasil yang dapat ditampilkan</h3><p>Hasil belum tersedia atau belum dapat diakses untuk sumber ini.</p></div>
+    <div class="empty-card"><h3>Belum ada hasil yang dapat ditampilkan</h3><p>Ajukan sampel dari sumber ini untuk memulai pemeriksaan laboratorium.</p><a class="button button-core" href="{{ url_for('warga.sampel_baru', source_id=source.id) }}">Kirim sampel</a></div>
     {% endfor %}
     <p class="live-filter-empty" data-live-empty hidden>Tidak ada hasil yang cocok pada halaman ini.</p>
   </section>
-  {% set visual_key = "citizen-source-history-" ~ source.id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "HEAD ke TAIL mengikuti kronologi dari API." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source.id) %}
+  {% set visual_key = "citizen-source-history-" ~ source.id %}{% set visual_type = "linked-list" %}{% set visual_title = "Hasil uji berurutan" %}{% set visual_caption = "Riwayat diurutkan menurut waktu pemeriksaan, dari yang paling awal hingga terbaru." %}{% set visual_api_url = url_for("api.linked_list_visualization", source_id=source.id) %}
   {% include "partials/_visualisasi.html" %}
 </section>
 {% endblock %}

@@ -265,8 +265,21 @@
           && Number.isFinite(latitude) && Number.isFinite(longitude)
           && latitude >= -90 && latitude <= 90
           && longitude >= -180 && longitude <= 180;
+        const defaultLatitude = Number(mapElement.dataset.defaultLat);
+        const defaultLongitude = Number(mapElement.dataset.defaultLng);
+        const defaultZoom = Number(mapElement.dataset.defaultZoom);
+        const hasDefaultCenter = Number.isFinite(defaultLatitude)
+          && Number.isFinite(defaultLongitude)
+          && defaultLatitude >= -90 && defaultLatitude <= 90
+          && defaultLongitude >= -180 && defaultLongitude <= 180;
+        const initialCenter = hasCoordinates
+          ? [latitude, longitude]
+          : hasDefaultCenter ? [defaultLatitude, defaultLongitude] : [-2.5, 118];
+        const initialZoom = hasCoordinates
+          ? 15
+          : hasDefaultCenter && Number.isFinite(defaultZoom) ? defaultZoom : 5;
         map = window.L.map(mapElement, { scrollWheelZoom: false })
-          .setView(hasCoordinates ? [latitude, longitude] : [-2.5, 118], hasCoordinates ? 15 : 5);
+          .setView(initialCenter, initialZoom);
         window.aquaTraceMapBaseLayer?.(map, (message) => {
           if (status) status.textContent = message;
         });

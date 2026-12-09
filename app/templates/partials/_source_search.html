@@ -3,33 +3,33 @@
 <form class="{% if public_mode %}public-filter{% else %}source-filter-form{% endif %}" method="get" action="{{ search_action }}"
   {% if public_mode %}data-source-filter role="search" aria-label="Filter sumber air"{% endif %}>
   {% if not public_mode %}<div class="admin-source-filter-row">{% endif %}
-  <label class="source-search">
-    <span class="visually-hidden">Cari nama sumber</span>
+  <div class="field-group source-search">
+    <label class="visually-hidden" for="source-search-query">Cari nama sumber</label>
     <span class="source-search-control{% if public_mode %} has-search-icon{% endif %}">
       {% if public_mode %}<span class="material-symbols-outlined" aria-hidden="true">search</span>{% endif %}
-      <input type="search" name="q" value="{{ filters.get('q', '') }}" placeholder="Cari nama sumber…" autocomplete="off"
+      <input id="source-search-query" type="search" name="q" value="{{ filters.get('q', '') }}" placeholder="Cari nama sumber…" autocomplete="off"
         {% if public_mode %}data-source-query{% endif %}>
     </span>
-  </label>
-  <label class="source-status-filter">
-    <span class="visually-hidden">Filter berdasarkan status kualitas</span>
-    <select name="status" {% if public_mode %}data-source-status{% endif %}>
+  </div>
+  <div class="field-group source-status-filter">
+    <label class="visually-hidden" for="source-status-filter">Filter berdasarkan status kualitas</label>
+    <select id="source-status-filter" name="status" {% if public_mode %}data-source-status{% endif %}>
       <option value="">Semua status</option>
-      {% for value, label in (("BERSIH", "Bersih"), ("WASPADA", "Waspada"), ("TIDAK_LAYAK", "Tidak layak"), ("BELUM_DIUJI", "Belum diuji")) %}
+      {% for value, label in (("BERSIH", "Bersih"), ("WASPADA", "Waspada"), ("TIDAK_LAYAK", "Tidak layak"), ("BELUM_DIUJI", "Menunggu uji")) %}
       <option value="{{ value }}" {% if filters.get('status', '')|upper == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-  </label>
+  </div>
   {% if source_verification_statuses %}
-  <label>
-    <span>Status verifikasi</span>
-    <select name="status_verifikasi">
+  <div class="field-group">
+    <label for="source-verification-status">Status verifikasi</label>
+    <select id="source-verification-status" name="status_verifikasi">
       <option value="">Semua status verifikasi</option>
       {% for value, label in source_verification_statuses %}
       <option value="{{ value }}" {% if filters.get('status_verifikasi', '') == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-  </label>
+  </div>
   {% endif %}
   {% if not public_mode %}
   <details class="admin-filter-disclosure"{% if filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to') %} open{% endif %}>
@@ -42,7 +42,7 @@
     <button class="filter-pill {% if filters.get('status', '')|upper == value %}is-active{% endif %}" type="button" data-source-quick-status="{{ value }}" aria-pressed="{{ 'true' if filters.get('status', '')|upper == value else 'false' }}">{{ label }}</button>
     {% endfor %}
   </div>
-  <div class="public-filter-actions" role="group" aria-label="Aksi filter">
+  <div class="public-filter-actions form-actions" role="group" aria-label="Aksi filter">
     <button class="button button-secondary public-filter-toggle" type="button" data-filter-toggle aria-expanded="false" aria-controls="public-filter-advanced">
       Filter lanjutan <span class="material-symbols-outlined public-filter-chevron" data-filter-chevron aria-hidden="true">expand_more</span>
     </button>
@@ -51,48 +51,50 @@
   </div>
   <div class="public-filter-advanced" id="public-filter-advanced" data-filter-advanced
     {% if not (filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to')) %}hidden{% endif %}>
-    <div class="public-filter-advanced-inner">
+    <div class="public-filter-advanced-inner filter-grid">
   {% endif %}
-  <label>Wilayah
-    <select name="region_id">
+  <div class="field-group">
+    <label for="source-region-filter">Wilayah</label>
+    <select id="source-region-filter" name="region_id">
       <option value="">Semua wilayah</option>
       {% for region in regions %}
       <option value="{{ region.id }}" {% if filters.get('region_id', '')|string == region.id|string %}selected{% endif %}>{{ region.nama }} · {{ region.level }}</option>
       {% endfor %}
     </select>
-  </label>
-  <label>Jenis sumber
-    <select name="tipe">
+  </div>
+  <div class="field-group">
+    <label for="source-type-filter">Jenis sumber</label>
+    <select id="source-type-filter" name="tipe">
       <option value="">Semua jenis</option>
       {% for value, label in (("sumur", "Sumur"), ("sungai", "Sungai"), ("pdam", "PDAM"), ("mata_air", "Mata air")) %}
       <option value="{{ value }}" {% if filters.get('tipe', '') == value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
     </select>
-  </label>
+  </div>
   <fieldset class="search-range">
     <legend>pH terakhir</legend>
-    <label>Minimum <input name="ph_min" type="number" step="any" min="0" max="14" value="{{ filters.get('ph_min', '') }}"></label>
-    <label>Maksimum <input name="ph_max" type="number" step="any" min="0" max="14" value="{{ filters.get('ph_max', '') }}"></label>
+    <div class="field-group"><label for="source-ph-min">Minimum</label><input id="source-ph-min" name="ph_min" type="number" step="any" min="0" max="14" value="{{ filters.get('ph_min', '') }}"></div>
+    <div class="field-group"><label for="source-ph-max">Maksimum</label><input id="source-ph-max" name="ph_max" type="number" step="any" min="0" max="14" value="{{ filters.get('ph_max', '') }}"></div>
   </fieldset>
   <fieldset class="search-range">
     <legend>TDS terakhir (mg/L)</legend>
-    <label>Minimum <input name="tds_min" type="number" step="any" min="0" max="5000" value="{{ filters.get('tds_min', '') }}"></label>
-    <label>Maksimum <input name="tds_max" type="number" step="any" min="0" max="5000" value="{{ filters.get('tds_max', '') }}"></label>
+    <div class="field-group"><label for="source-tds-min">Minimum</label><input id="source-tds-min" name="tds_min" type="number" step="any" min="0" max="5000" value="{{ filters.get('tds_min', '') }}"></div>
+    <div class="field-group"><label for="source-tds-max">Maksimum</label><input id="source-tds-max" name="tds_max" type="number" step="any" min="0" max="5000" value="{{ filters.get('tds_max', '') }}"></div>
   </fieldset>
   <fieldset class="search-range">
     <legend>Kekeruhan terakhir (NTU)</legend>
-    <label>Minimum <input name="kekeruhan_min" type="number" step="any" min="0" max="1000" value="{{ filters.get('kekeruhan_min', '') }}"></label>
-    <label>Maksimum <input name="kekeruhan_max" type="number" step="any" min="0" max="1000" value="{{ filters.get('kekeruhan_max', '') }}"></label>
+    <div class="field-group"><label for="source-turbidity-min">Minimum</label><input id="source-turbidity-min" name="kekeruhan_min" type="number" step="any" min="0" max="1000" value="{{ filters.get('kekeruhan_min', '') }}"></div>
+    <div class="field-group"><label for="source-turbidity-max">Maksimum</label><input id="source-turbidity-max" name="kekeruhan_max" type="number" step="any" min="0" max="1000" value="{{ filters.get('kekeruhan_max', '') }}"></div>
   </fieldset>
-  <label>Pengujian sejak <input name="date_from" type="date" value="{{ filters.get('date_from', '') }}"></label>
-  <label>Pengujian sampai <input name="date_to" type="date" value="{{ filters.get('date_to', '') }}"></label>
+  <div class="field-group"><label for="source-date-from">Pengujian sejak</label><input id="source-date-from" name="date_from" type="date" value="{{ filters.get('date_from', '') }}"></div>
+  <div class="field-group"><label for="source-date-to">Pengujian sampai</label><input id="source-date-to" name="date_to" type="date" value="{{ filters.get('date_to', '') }}"></div>
   {% if public_mode %}
     </div>
   </div>
   {% else %}
     </div>
   </details>
-  <div class="actions admin-source-filter-actions">
+  <div class="actions form-actions admin-source-filter-actions">
     <button class="button button-core" type="submit">Terapkan</button>
     <a class="button button-ghost" href="{{ search_action }}">Reset</a>
   </div>

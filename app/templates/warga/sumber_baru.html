@@ -3,26 +3,48 @@
 {% block content %}
 <section class="form-card">
   <p class="eyebrow">WARGA · SUMBER AIR</p><h1>Laporkan sumber</h1>
+  <p class="lead">Isi informasi sumber, tandai lokasinya pada peta, lalu kirim laporan untuk ditinjau.</p>
   <form method="post" enctype="multipart/form-data" data-photo-compression>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="submission_key" value="{{ submission_key }}">
-    <label for="nama">Nama sumber</label><input id="nama" name="nama" required maxlength="160">
-    <label for="tipe">Jenis</label><select id="tipe" name="tipe" required><option value="sumur">Sumur</option><option value="sungai">Sungai</option><option value="pdam">PDAM</option><option value="mata_air">Mata air</option></select>
-    <label for="region_id">Wilayah</label><select id="region_id" name="region_id" required>{% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} ({{ region.level }})</option>{% endfor %}</select>
-    <label>Lokasi sumber pada peta</label>
-    <div id="source-location-map" class="source-location-map" data-source-location-map role="application" aria-label="Pilih lokasi sumber air pada peta"></div>
-    <p class="muted">Latar peta koordinat dimuat lokal. Klik area, geser pin, gunakan GPS, atau isi koordinat secara manual.</p>
-    <label for="lat">Lintang</label><input id="lat" name="lat" type="number" step="any" min="-90" max="90" required>
-    <label for="lng">Bujur</label><input id="lng" name="lng" type="number" step="any" min="-180" max="180" required>
-    <div class="geolocation-actions">
-      <button class="button button-outline" type="button" data-geolocation-button>Ambil Lokasi Saat Ini</button>
-      <p class="geolocation-status" data-geolocation-status role="status" aria-live="polite"></p>
+    <div class="field-group">
+      <label for="nama">Nama sumber</label>
+      <input id="nama" name="nama" required maxlength="160">
     </div>
-    <label for="foto">Foto kondisi air (opsional)</label>
-    <input id="foto" name="foto" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
-    <p class="muted">Foto akan dikompresi di browser menjadi JPEG (lebar maksimal 1280 px, kualitas 0,75); ukuran akhir maksimal 5 MB.</p>
-    <p class="geolocation-status" data-photo-compression-status role="status" aria-live="polite"></p>
-    <button class="button button-dark" type="submit" data-source-submit>Simpan sumber dan ajukan sampel</button>
+    <div class="field-group">
+      <label for="tipe">Jenis</label>
+      <select id="tipe" name="tipe" required><option value="sumur">Sumur</option><option value="sungai">Sungai</option><option value="pdam">PDAM</option><option value="mata_air">Mata air</option></select>
+    </div>
+    <div class="field-group">
+      <label for="region_id">Wilayah</label>
+      <select id="region_id" name="region_id" required>{% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} ({{ region.level }})</option>{% endfor %}</select>
+    </div>
+    <div class="field-group field-group-map">
+      <span class="field-label" id="source-location-label">Lokasi sumber pada peta</span>
+      <div class="form-actions geolocation-actions">
+        <button class="button button-outline" type="button" data-geolocation-button>Gunakan Lokasi Saya (GPS)</button>
+        <p class="geolocation-status" data-geolocation-status role="status" aria-live="polite"></p>
+      </div>
+      <div id="source-location-map" class="source-location-map" data-source-location-map data-default-lat="-7.2575" data-default-lng="112.7521" data-default-zoom="12" role="application" aria-label="Pilih lokasi sumber air pada peta" aria-labelledby="source-location-label"></div>
+      <p class="muted">Pilih titik pada peta, geser penanda, atau isi lintang dan bujur di bawah. Periksa kembali lokasinya sebelum mengirim.</p>
+    </div>
+    <div class="field-group">
+      <label for="lat">Lintang</label>
+      <input id="lat" name="lat" type="number" step="any" min="-90" max="90" required>
+    </div>
+    <div class="field-group">
+      <label for="lng">Bujur</label>
+      <input id="lng" name="lng" type="number" step="any" min="-180" max="180" required>
+    </div>
+    <div class="field-group">
+      <label for="foto">Foto kondisi air (opsional)</label>
+      <input id="foto" name="foto" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp">
+      <p class="muted">Foto akan diperkecil otomatis sebelum dikirim (maksimal 5 MB).</p>
+      <p class="geolocation-status" data-photo-compression-status role="status" aria-live="polite"></p>
+    </div>
+    <div class="form-actions">
+      <button class="button button-core" type="submit" data-source-submit>Simpan sumber dan ajukan sampel</button>
+    </div>
   </form>
 </section>
 {% endblock %}

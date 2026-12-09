@@ -135,6 +135,45 @@ def test_map_search_uses_owned_and_verified_sources_with_real_coordinates(tmp_pa
     assert public_source_id != own_pending_source_id
 
 
+def test_citizen_navigation_report_form_and_map_defaults(tmp_path):
+    application = _create_app(tmp_path)
+    client = application.test_client()
+    assert _login(client, "satu@warga.test").status_code == 302
+
+    dashboard = client.get("/warga/dashboard").get_data(as_text=True)
+    assert all(
+        label in dashboard
+        for label in ("Beranda", "Laporkan Sumber", "Kirim Sampel", "Cari Lokasi")
+    )
+    assert 'href="/warga/sampel/baru">Kirim Sampel</a>' in dashboard
+    assert 'href="/warga/terdekat">Cari Lokasi</a>' in dashboard
+    assert dashboard.count('aria-label="Menu warga"') == 1
+    public = client.get("/publik").get_data(as_text=True)
+    assert 'href="/warga/sumber/baru">Laporkan Kondisi Air</a>' in public
+
+    report_form = client.get("/warga/sumber/baru")
+    assert report_form.status_code == 200
+    report_html = report_form.get_data(as_text=True)
+    assert 'id="nama" name="nama"' in report_html
+    assert 'id="lat" name="lat"' in report_html
+    assert 'id="lng" name="lng"' in report_html
+    assert 'data-geolocation-button' in report_html
+    assert report_html.index("data-geolocation-button") < report_html.index(
+        'id="source-location-map"'
+    )
+    assert (
+        'data-default-lat="-7.2575" data-default-lng="112.7521" '
+        'data-default-zoom="12"'
+    ) in report_html
+    assert 'class="field-group"' in report_html
+
+    nearby = client.get("/warga/terdekat").get_data(as_text=True)
+    assert "Cari lokasi" in nearby
+    assert "edge berarah" not in nearby
+    assert "Node dan rute" not in nearby
+    assert "OpenStreetMap" not in nearby
+
+
 def test_sample_submission_tracking_is_idempotent_and_private_to_owner(tmp_path):
     application = _create_app(tmp_path)
     with application.app_context():

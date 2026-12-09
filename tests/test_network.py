@@ -236,7 +236,7 @@ def test_network_pages_explain_missing_paths_and_admin_can_connect_sources(app):
         data={"csrf_token": _csrf(warga), "source_id": upstream_id},
     )
     assert nearest.status_code == 200
-    assert "Tidak ditemukan jalur ke sumber bersih" in nearest.get_data(as_text=True)
+    assert "Belum ditemukan sumber bersih yang terhubung" in nearest.get_data(as_text=True)
 
     staff = app.test_client()
     assert _login(staff, "petugas@example.test").status_code == 302
