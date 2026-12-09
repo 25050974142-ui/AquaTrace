@@ -20,17 +20,19 @@
     {% set visual_key = "diagnosis-tree-" ~ sample.id %}{% set visual_type = "decision-tree" %}{% set visual_title = "Alur penilaian" %}{% set visual_caption = "Ringkasan langkah yang digunakan untuk menghasilkan indikasi screening." %}
     {% set visual_api_url = url_for("api.decision_tree_visualization") ~ "?ph=" ~ measurements.ph ~ "&kekeruhan_ntu=" ~ measurements.kekeruhan_ntu ~ "&tds_mgl=" ~ measurements.tds_mgl ~ "&sisa_klorin_mgl=" ~ measurements.sisa_klorin_mgl %}
     {% include "partials/_visualisasi.html" %}
-    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-core" name="action" value="save" type="submit">Simpan hasil diagnosis</button></form>
-    {% if trail %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" name="action" value="back" type="submit">Kembali</button></form>{% endif %}
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-core" name="action" value="save" type="submit">Simpan hasil</button></div></form>
+    {% if trail %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-secondary" name="action" value="back" type="submit">Kembali</button></div></form>{% endif %}
   {% else %}
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="field" value="{{ field_name }}">
-      <label for="measurement">{{ field.label }}{% if field.unit %} ({{ field.unit }}){% endif %}</label>
-      <input id="measurement" name="value" type="number" step="any" min="{{ field.minimum }}" max="{{ field.maximum }}" required autofocus>
-      <button class="button button-dark" name="action" value="next" type="submit">Lanjut</button>
+      <div class="field-group">
+        <label for="measurement">{{ field.label }}{% if field.unit %} ({{ field.unit }}){% endif %}</label>
+        <input id="measurement" name="value" type="number" step="any" min="{{ field.minimum }}" max="{{ field.maximum }}" required autofocus>
+      </div>
+      <div class="form-actions"><button class="button button-core" name="action" value="next" type="submit">Lanjutkan pemeriksaan</button></div>
     </form>
-    {% if trail %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-secondary" name="action" value="back" type="submit">Kembali</button></form>{% endif %}
+    {% if trail %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-secondary" name="action" value="back" type="submit">Kembali</button></div></form>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

@@ -14,11 +14,11 @@
       </div>
       <p>{{ sample.source.tipe|replace("_", " ")|title }} · {{ sample.source.region.nama if sample.source.region else "Wilayah belum dicatat" }}</p>
       <p>Mulai {{ started_at.get(sample.id).strftime("%d-%m-%Y %H:%M") if started_at.get(sample.id) else "Waktu mulai belum tercatat" }} · Petugas: {{ started_by.get(sample.id, "Belum tercatat") }}</p>
-      <a class="button button-core" href="{{ url_for('petugas.diagnosis', sample_id=sample.id) }}">Lanjutkan pemeriksaan</a>
+      <div class="form-actions"><a class="button button-core" href="{{ url_for('petugas.diagnosis', sample_id=sample.id) }}">Lanjutkan pemeriksaan</a></div>
     </article>
     {% else %}
     <p class="muted">Belum ada sampel yang sedang diproses. Ambil sampel dari antrean untuk memulai.</p>
-    <a class="button button-secondary" href="{{ url_for('petugas.antrean') }}">Buka antrean sampel</a>
+    <div class="form-actions"><a class="button button-secondary" href="{{ url_for('petugas.antrean') }}">Buka antrean sampel</a></div>
     {% endfor %}
   </section>
 </section>

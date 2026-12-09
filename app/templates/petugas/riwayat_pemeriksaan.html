@@ -2,15 +2,15 @@
 {% block title %}Riwayat pemeriksaan — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard">
-  <p class="eyebrow">PETUGAS LAB · CATATAN AKTIVITAS</p>
+  <p class="eyebrow">PETUGAS LAB · RIWAYAT AKTIVITAS</p>
   <h1>Riwayat pemeriksaan</h1>
-  <p class="lead page-guidance">Seluruh riwayat pemeriksaan dan perubahan data tercatat otomatis di sini.</p>
+  <p class="lead page-guidance">Seluruh riwayat pemeriksaan dan perubahan data tersimpan otomatis di sini.</p>
   <form class="lab-filter-form" method="get">
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="activity-search">Cari ID sampel, petugas, atau catatan</label>
       <input id="activity-search" name="q" value="{{ filters.q }}" type="search">
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="activity-type">Jenis aktivitas</label>
       <select id="activity-type" name="event_type">
         <option value="">Semua aktivitas</option>
@@ -19,15 +19,15 @@
         {% endfor %}
       </select>
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="activity-from">Dari tanggal</label>
       <input id="activity-from" name="from_date" type="date" value="{{ filters.from_date }}">
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="activity-to">Sampai tanggal</label>
       <input id="activity-to" name="to_date" type="date" value="{{ filters.to_date }}">
     </div>
-    <div class="lab-filter-actions">
+    <div class="form-actions lab-filter-actions">
       <button class="button button-core" type="submit">Terapkan filter</button>
       <a class="button button-outline" href="{{ url_for('petugas.riwayat_pemeriksaan') }}">Reset</a>
     </div>
@@ -44,7 +44,7 @@
       <p>Petugas: {{ entry.actor.nama if entry.actor else "Akun tidak tersedia" }} · Sampel: #{{ entry.sample_id if entry.sample_id is not none else "—" }}{% if entry.test_result_id %} · Hasil: #{{ entry.test_result_id }}{% endif %}</p>
     </li>
     {% else %}
-    <li class="muted">Belum ada aktivitas pemeriksaan yang tercatat.</li>
+    <li class="empty-state muted">Belum ada aktivitas pemeriksaan. Aktivitas baru akan tercatat setelah sampel diperiksa atau hasil diperbarui.</li>
     {% endfor %}
   </ol>
   {% if last_page > 1 %}

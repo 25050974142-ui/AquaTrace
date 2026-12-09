@@ -3,29 +3,29 @@
 {% block content %}
 <section class="dashboard" data-live-filter data-live-kind="lab-queue" data-live-stream-url="{{ url_for('api.lab_queue_stream') }}" data-live-fallback-url="{{ url_for('api.queue_visualization') }}">
   <p class="eyebrow">PETUGAS LAB · ANTREAN UJI</p><h1>Antrean sampel</h1>
-  <p class="lead page-guidance">Periksa sampel yang menunggu, lalu pilih sampel berikutnya untuk memulai pengujian.</p>
+  <p class="lead page-guidance">Periksa daftar sampel yang menunggu, lalu pilih sampel berikutnya untuk memulai pengujian.</p>
   <span class="live-indicator" data-live-indicator data-live-state="connecting" aria-live="polite"><span class="live-indicator-dot" aria-hidden="true"></span><span data-live-label>Menghubungkan antrean</span></span>
-  <form method="post" action="{{ url_for('petugas.proses_next') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-core" type="submit">Proses berikutnya</button></form>
+  <form method="post" action="{{ url_for('petugas.proses_next') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-core" type="submit">Proses berikutnya</button></div></form>
   <p class="muted">Sampel prioritas diproses lebih dahulu; sampel lain mengikuti waktu masuk. Pencarian hanya menyaring tampilan.</p>
   <div class="queue-filter-tools">
     <form class="lab-filter-form lab-filter-search" method="get" data-live-filter-form>
-      <div class="lab-filter-field">
+      <div class="field-group lab-filter-field">
         <label for="queue-search">Cari ID sampel, sumber, jenis, atau pelapor</label>
         <input id="queue-search" name="q" value="{{ search_query }}" type="search" data-live-search>
       </div>
-      <div class="lab-filter-actions">
-        <button class="button button-secondary" type="submit">Cari</button>
+      <div class="form-actions lab-filter-actions">
+        <button class="button button-core" type="submit">Cari</button>
         <a class="button button-outline" href="{{ url_for('petugas.antrean') }}" data-live-reset>Reset</a>
       </div>
     </form>
-    <div class="filter-pills" role="group" aria-label="Filter jalur antrean">
+    <div class="filter-pills lab-filter-pills" role="group" aria-label="Filter jalur antrean">
       <button class="filter-pill is-active" type="button" data-live-value="" aria-pressed="true">Semua</button>
       <button class="filter-pill" type="button" data-live-value="prioritas" aria-pressed="false">Prioritas</button>
       <button class="filter-pill" type="button" data-live-value="reguler" aria-pressed="false">Reguler</button>
     </div>
   </div>
   <p class="muted live-filter-count" data-live-count data-live-total="{{ priority_samples|length + regular_samples|length }}">Menampilkan {{ priority_samples|length + regular_samples|length }} sampel pada halaman ini.</p>
-  {% set visual_key = "staff-queue" %}{% set visual_type = "queue" %}{% set visual_title = "Daftar Sampel Menunggu Uji" %}{% set visual_caption = "Sampel diurutkan otomatis berdasarkan tingkat prioritas dan waktu masuk." %}{% set visual_api_url = url_for("api.queue_visualization") %}
+  {% set visual_key = "staff-queue" %}{% set visual_type = "queue" %}{% set visual_title = "Daftar Sampel Menunggu Uji" %}{% set visual_caption = "Sampel diurutkan otomatis berdasarkan prioritas dan waktu masuk." %}{% set visual_api_url = url_for("api.queue_visualization") %}
   {% include "partials/_visualisasi.html" %}
   <section class="lab-record-list" aria-label="Detail antrean">
     <h2>Prioritas · {{ priority_samples|length }}</h2>
@@ -38,7 +38,7 @@
       <p>{{ sample.source.tipe|replace("_", " ")|title }} · {{ sample.source.region.nama if sample.source.region else "Wilayah belum dicatat" }}</p>
       <p>Diajukan {{ sample.created_at.strftime("%d-%m-%Y %H:%M") }}{% if sample.submitter %} oleh {{ sample.submitter.nama }}{% endif %}</p>
     </article>
-    {% else %}<p class="muted">Tidak ada sampel prioritas yang cocok.</p>{% endfor %}
+    {% else %}<p class="empty-state muted">Tidak ada sampel prioritas yang cocok. Ubah pencarian atau pilih Semua untuk melihat sampel lain.</p>{% endfor %}
 
     <h2>Reguler · {{ regular_samples|length }}</h2>
     {% for sample in regular_samples %}
@@ -50,8 +50,8 @@
       <p>{{ sample.source.tipe|replace("_", " ")|title }} · {{ sample.source.region.nama if sample.source.region else "Wilayah belum dicatat" }}</p>
       <p>Diajukan {{ sample.created_at.strftime("%d-%m-%Y %H:%M") }}{% if sample.submitter %} oleh {{ sample.submitter.nama }}{% endif %}</p>
     </article>
-    {% else %}<p class="muted">Tidak ada sampel reguler yang cocok.</p>{% endfor %}
-    <p class="live-filter-empty" data-live-empty hidden>Tidak ada sampel yang cocok dengan pencarian atau filter.</p>
+    {% else %}<p class="empty-state muted">Tidak ada sampel reguler yang cocok. Ubah pencarian atau pilih Semua untuk melihat sampel lain.</p>{% endfor %}
+    <p class="live-filter-empty empty-state" data-live-empty hidden>Tidak ada sampel yang cocok. Hapus filter atau ubah kata pencarian untuk melihat sampel lain.</p>
   </section>
 </section>
 {% endblock %}

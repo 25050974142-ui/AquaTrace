@@ -163,30 +163,32 @@
     </div>
     <form method="post" class="iot-reading-form" data-iot-form>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="iot-reading-field">
+      <div class="field-group iot-reading-field">
         <label for="iot-ph">pH (0–14)</label>
         <input id="iot-ph" name="ph" type="number" step="any" min="0" max="14" value="{{ measurements.ph if measurements else '' }}" required>
       </div>
 
-      <div class="iot-reading-field">
+      <div class="field-group iot-reading-field">
         <label for="iot-turbidity">Kekeruhan (0–1000 NTU)</label>
         <input id="iot-turbidity" name="kekeruhan_ntu" type="number" step="any" min="0" max="1000" value="{{ measurements.kekeruhan_ntu if measurements else '' }}" required>
       </div>
 
-      <div class="iot-reading-field">
+      <div class="field-group iot-reading-field">
         <label for="iot-tds">TDS (0–5000 mg/L)</label>
         <input id="iot-tds" name="tds_mgl" type="number" step="any" min="0" max="5000" value="{{ measurements.tds_mgl if measurements else '' }}" required>
       </div>
 
-      <div class="iot-reading-field">
+      <div class="field-group iot-reading-field">
         <label for="iot-chlorine">Sisa klorin (0–5 mg/L)</label>
         <input id="iot-chlorine" name="sisa_klorin_mgl" type="number" step="any" min="0" max="5" value="{{ measurements.sisa_klorin_mgl if measurements else '' }}" required>
       </div>
 
-      <button class="button button-core" type="submit">
-        <span class="material-symbols-outlined" aria-hidden="true">science</span>
-        Periksa pembacaan
-      </button>
+      <div class="form-actions">
+        <button class="button button-core" type="submit">
+          <span class="material-symbols-outlined" aria-hidden="true">science</span>
+          Periksa pembacaan
+        </button>
+      </div>
     </form>
   </article>
 

@@ -17,18 +17,18 @@
     {% if result.sumber_data == "publikasi" %}<p>Telaah internal: tidak berlaku untuk hasil publikasi.</p>{% else %}<p>Status telaah internal: {{ review_status_labels.get(result.review_status, result.review_status) }}</p>{% endif %}
     <p>pH {{ result.ph }} · Kekeruhan {{ result.kekeruhan_ntu if result.kekeruhan_ntu is not none else "—" }} NTU · TDS {{ result.tds_mgl }} mg/L · Sisa klorin {{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else "—" }} mg/L</p>
     <p>{{ result.jejak_keputusan }}</p>
-    <a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh Laporan PDF</a>
+    <div class="form-actions"><a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh laporan PDF</a></div>
     {% if result.sumber_data != "publikasi" %}
-    <form method="post" action="{{ url_for('petugas.hapus_riwayat', source_id=source_id, result_id=result.id) }}" data-confirm="Hapus hasil uji ini dan kembalikan sampel ke antrean?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger" type="submit">Hapus entri</button></form>
-    <details><summary>Koreksi nilai</summary><form method="post" action="{{ url_for('petugas.koreksi_riwayat', source_id=source_id, result_id=result.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>pH <input name="ph" type="number" step="any" min="0" max="14" value="{{ result.ph }}" required></label>
-      <label>Kekeruhan (NTU) <input name="kekeruhan_ntu" type="number" step="any" min="0" max="1000" value="{{ result.kekeruhan_ntu }}" required></label>
-      <label>TDS (mg/L) <input name="tds_mgl" type="number" step="any" min="0" max="5000" value="{{ result.tds_mgl }}" required></label>
-      <label>Sisa klorin (mg/L) <input name="sisa_klorin_mgl" type="number" step="any" min="0" max="5" value="{{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else '' }}" required></label>
-      <button class="button button-dark" type="submit">Simpan koreksi</button>
+    <form method="post" action="{{ url_for('petugas.hapus_riwayat', source_id=source_id, result_id=result.id) }}" data-confirm="Hapus hasil uji ini dan kembalikan sampel ke antrean?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-danger" type="submit">Hapus entri</button></div></form>
+    <details><summary>Koreksi nilai</summary><form class="lab-correction-form" method="post" action="{{ url_for('petugas.koreksi_riwayat', source_id=source_id, result_id=result.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field-group"><label for="correction-ph-{{ result.id }}">pH</label><input id="correction-ph-{{ result.id }}" name="ph" type="number" step="any" min="0" max="14" value="{{ result.ph }}" required></div>
+      <div class="field-group"><label for="correction-turbidity-{{ result.id }}">Kekeruhan (NTU)</label><input id="correction-turbidity-{{ result.id }}" name="kekeruhan_ntu" type="number" step="any" min="0" max="1000" value="{{ result.kekeruhan_ntu }}" required></div>
+      <div class="field-group"><label for="correction-tds-{{ result.id }}">TDS (mg/L)</label><input id="correction-tds-{{ result.id }}" name="tds_mgl" type="number" step="any" min="0" max="5000" value="{{ result.tds_mgl }}" required></div>
+      <div class="field-group"><label for="correction-chlorine-{{ result.id }}">Sisa klorin (mg/L)</label><input id="correction-chlorine-{{ result.id }}" name="sisa_klorin_mgl" type="number" step="any" min="0" max="5" value="{{ result.sisa_klorin_mgl if result.sisa_klorin_mgl is not none else '' }}" required></div>
+      <div class="form-actions"><button class="button button-core" type="submit">Simpan koreksi</button></div>
     </form></details>
     {% else %}<p class="muted">Hasil publikasi tidak dapat diubah melalui diagnosis berbasis ambang contoh.</p>{% endif %}
   </article>
-  {% else %}<p>Belum ada hasil uji pada sumber ini.</p>{% endfor %}
+  {% else %}<div class="empty-card empty-state"><h2>Belum ada hasil uji</h2><p>Hasil akan muncul di sini setelah sampel dari sumber ini selesai diperiksa.</p></div>{% endfor %}
 </section>
 {% endblock %}

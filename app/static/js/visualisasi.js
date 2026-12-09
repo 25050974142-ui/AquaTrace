@@ -55,10 +55,14 @@
     return node;
   }
 
-  function showError(root, retry, detail) {
+  function showError(root, retry) {
     const content = root.querySelector(".visual-content");
     content.replaceChildren();
-    const error = message("visual-error", `Data tidak dapat dimuat: ${detail}`, "alert");
+    const error = message(
+      "visual-error",
+      "Informasi belum dapat ditampilkan. Coba lagi atau muat ulang halaman.",
+      "alert"
+    );
     error.prepend(icon("error"));
     const button = element("button", "button button-secondary", "Coba lagi");
     button.type = "button";
@@ -72,7 +76,7 @@
     const priority = data.priority || [];
     const regular = data.regular || [];
     if (!priority.length && !regular.length) {
-      content.replaceChildren(message("visual-empty", "Belum ada sampel dalam antrean."));
+      content.replaceChildren(message("visual-empty", "Belum ada sampel yang menunggu pemeriksaan. Sampel baru akan tampil setelah laporan masuk."));
       return;
     }
     const lanes = element("div", "queue-lanes");
@@ -86,7 +90,7 @@
       heading.append(element("span", "tag", items.length));
       lane.append(heading);
       if (!items.length) {
-        lane.append(message("visual-empty", "Kosong"));
+        lane.append(message("visual-empty", "Belum ada sampel."));
       } else {
         const list = element("div", "queue-items");
         items.forEach((item, index) => {
@@ -94,14 +98,14 @@
           const name = element("strong", "", `Sampel #${item.id} · ${item.source_name || "Sumber"}`);
           card.append(name);
           if (data.front && data.front.id === item.id) {
-            const front = element("span", "visual-top-chip", "FRONT");
+            const front = element("span", "visual-top-chip", "BERIKUTNYA");
             front.setAttribute("aria-label", "Sampel berikutnya");
             card.append(front);
           }
           if (item.status) card.append(statusBadge(item.status));
           if (item.position) card.append(element("p", "muted", `Posisi #${item.position}`));
           if (data.rear && data.rear.id === item.id && (!data.front || data.rear.id !== data.front.id)) {
-            card.append(element("span", "structure-marker", "REAR"));
+            card.append(element("span", "structure-marker", "TERAKHIR"));
           }
           list.append(card);
         });
@@ -116,13 +120,13 @@
     const content = root.querySelector(".visual-content");
     const items = data.items || [];
     if (!items.length) {
-      content.replaceChildren(message("visual-empty", "Stack kosong; belum ada item untuk ditampilkan."));
+      content.replaceChildren(message("visual-empty", "Belum ada data untuk ditampilkan. Selesaikan langkah pemeriksaan agar catatan muncul di sini."));
       return;
     }
     const list = element("div", "stack-list");
     items.forEach((item, index) => {
       const card = element("article", `stack-item${index === 0 ? " is-top" : ""}`);
-      if (index === 0) card.append(element("span", "structure-marker stack-top-label", "TOP"));
+      if (index === 0) card.append(element("span", "structure-marker stack-top-label", "TERBARU"));
       if (item.field) {
         card.append(element("strong", "", fieldLabels[item.field] || item.field));
         card.append(document.createTextNode(`: ${item.value}`));
@@ -139,7 +143,7 @@
     const content = root.querySelector(".visual-content");
     const entries = data.entries || [];
     if (!entries.length) {
-      content.replaceChildren(message("visual-empty", "Belum ada hasil pengujian pada sumber ini."));
+      content.replaceChildren(message("visual-empty", "Belum ada hasil pengujian pada sumber ini. Hasil akan tampil setelah pemeriksaan pertama selesai."));
       return;
     }
     const list = element("div", "linked-list");
@@ -147,8 +151,8 @@
       const wrap = element("div", "list-node-wrap");
       const card = element("article", "list-node");
       const endpoints = element("div", "actions");
-      if (index === 0) endpoints.append(element("span", "list-end", "HEAD"));
-      if (index === entries.length - 1) endpoints.append(element("span", "list-end", "TAIL"));
+      if (index === 0) endpoints.append(element("span", "list-end", "AWAL"));
+      if (index === entries.length - 1) endpoints.append(element("span", "list-end", "TERAKHIR"));
       if (endpoints.childNodes.length) card.append(endpoints);
       card.append(element("strong", "", `#${entry.id}`));
       const metrics = element("p", "mono", `pH ${entry.ph ?? "—"} · ${entry.kekeruhan_ntu ?? "—"} NTU · ${entry.tds_mgl ?? "—"} mg/L · Sisa klorin ${entry.sisa_klorin_mgl ?? "—"} mg/L`);
@@ -178,7 +182,7 @@
     const content = root.querySelector(".visual-content");
     const rootNode = data.root;
     if (!rootNode) {
-      content.replaceChildren(message("visual-empty", "Decision tree tidak tersedia."));
+      content.replaceChildren(message("visual-empty", "Alur penilaian belum tersedia. Periksa kembali nilai yang dimasukkan."));
       return;
     }
     const tree = element("div", "tree-list");
@@ -202,7 +206,7 @@
       if (evaluatedLeaf) evaluatedLeaf.highlighted = true;
     }
     const build = (node) => {
-      if (!node) return element("div", "tree-node", "Node tidak tersedia");
+      if (!node) return element("div", "tree-node", "Langkah penilaian tidak tersedia");
       const container = element("div", "tree-node");
       if (node.type === "verdict") {
         const verdict = element(`div`, `tree-verdict${node.highlighted ? " is-highlighted" : ""}`);
@@ -239,7 +243,7 @@
     const content = root.querySelector(".visual-content");
     const treeRoot = data.root;
     if (!treeRoot) {
-      content.replaceChildren(message("visual-empty", "Belum ada data wilayah."));
+      content.replaceChildren(message("visual-empty", "Belum ada data wilayah untuk ditampilkan."));
       return;
     }
     const build = (node) => {
@@ -448,7 +452,7 @@
     const nodes = data.nodes || [];
     const edges = data.edges || [];
     if (!nodes.length) {
-      content.replaceChildren(message("visual-empty", "Belum ada sumber untuk membentuk jaringan."));
+      content.replaceChildren(message("visual-empty", "Belum ada sumber untuk ditampilkan. Verifikasi sumber air agar dapat ditelusuri di sini."));
       return;
     }
     const { positions, width, height } = buildLayeredPositions(nodes, edges);
@@ -534,7 +538,7 @@
       width,
       height,
       role: "group",
-      "aria-label": `Graf sumber air: ${nodes.length} sumber dan ${edges.length} koneksi`
+      "aria-label": `Jaringan sumber air: ${nodes.length} sumber dan ${edges.length} hubungan`
     });
     svg.style.width = `${width}px`;
     svg.style.height = `${height}px`;
@@ -1139,7 +1143,7 @@
       if (!window.L) {
         mapCanvas.replaceChildren(message(
           "visual-error",
-          "Leaflet tidak dapat dimuat. Diagram jaringan tetap tersedia."
+          "Peta lokasi belum tersedia. Diagram jaringan tetap dapat digunakan."
         ));
         return;
       }
@@ -1475,7 +1479,7 @@
     const result = data.result;
     if (result && Array.isArray(result.impacted)) {
       resultPanel.append(element("h3", "", "Sumber hilir terjangkau"));
-      if (!result.impacted.length) resultPanel.append(message("visual-empty", "Tidak ada sumber hilir yang dapat dicapai."));
+      if (!result.impacted.length) resultPanel.append(message("visual-empty", "Belum ada sumber yang terhubung di hilir. Lengkapi hubungan aliran untuk melihat dampaknya."));
       result.impacted.forEach((item) => {
         const row = element("p", "muted", `${item.name} · ${item.distance_km} km · rute ${item.route.join(" → ")}`);
         resultPanel.append(row);
@@ -1499,7 +1503,7 @@
     const trendPanel = element("section", "sparkline-panel");
     trendPanel.append(element("h3", "", "Tren skor rata-rata"));
     if (!trend.length) {
-      trendPanel.append(message("visual-empty", "Belum ada hasil uji pada rentang ini."));
+      trendPanel.append(message("visual-empty", "Belum ada hasil uji pada rentang ini. Pilih rentang waktu lain atau periksa kembali setelah hasil tersimpan."));
     } else {
       const svg = svgElement("svg", {
         class: "ika-chart",
@@ -1629,7 +1633,7 @@
       renderer(root, payload.data);
     } catch (error) {
       const detail = error.message || "Kesalahan tidak diketahui";
-      showError(root, retry, detail);
+      showError(root, retry);
       root.dataset.error = detail;
     } finally {
       root.querySelector(".visual-content").setAttribute("aria-busy", "false");

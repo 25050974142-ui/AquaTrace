@@ -10,11 +10,11 @@
     <p>Telaah di halaman ini adalah review internal, bukan sertifikasi atau penetapan kepatuhan standar kualitas air. Hasil tetap merupakan screening AquaTrace.</p>
   </div>
   <form class="lab-filter-form" method="get">
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="result-search">Cari sumber, referensi, ID hasil, atau ID sampel</label>
       <input id="result-search" name="q" value="{{ filters.q }}" type="search">
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="review-status">Status telaah</label>
       <select id="review-status" name="review_status">
         <option value="">Semua status</option>
@@ -23,7 +23,7 @@
         {% endfor %}
       </select>
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="verdict">Hasil screening</label>
       <select id="verdict" name="verdict">
         <option value="">Semua hasil</option>
@@ -32,15 +32,15 @@
         {% endfor %}
       </select>
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="result-from">Dari tanggal</label>
       <input id="result-from" name="from_date" type="date" value="{{ filters.from_date }}">
     </div>
-    <div class="lab-filter-field">
+    <div class="field-group lab-filter-field">
       <label for="result-to">Sampai tanggal</label>
       <input id="result-to" name="to_date" type="date" value="{{ filters.to_date }}">
     </div>
-    <div class="lab-filter-actions">
+    <div class="form-actions lab-filter-actions">
       <button class="button button-core" type="submit">Terapkan filter</button>
       <a class="button button-outline" href="{{ url_for('petugas.hasil') }}">Reset</a>
     </div>
@@ -68,7 +68,7 @@
         {% if result.reviewer %}<span>oleh {{ result.reviewer.nama }}{% if result.reviewed_at %} · {{ result.reviewed_at.strftime("%d-%m-%Y %H:%M") }}{% endif %}</span>{% endif %}
         {% if result.review_note %}<p>Catatan: {{ result.review_note }}</p>{% endif %}
       </div>
-      <div class="actions">
+      <div class="form-actions">
         <a class="button button-secondary" href="{{ url_for('reports.result_pdf', result_id=result.id) }}">Unduh laporan</a>
         <a class="button button-outline" href="{{ url_for('petugas.riwayat_sumber', source_id=result.source_id) }}">Riwayat sumber</a>
       </div>
@@ -80,19 +80,25 @@
       <div class="review-actions">
         <form method="post" action="{{ url_for('petugas.telaah_hasil', result_id=result.id, q=filters.q, review_status=filters.review_status, verdict=filters.verdict, from_date=filters.from_date, to_date=filters.to_date, page=page) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="button button-secondary" name="review_status" value="tervalidasi_internal" type="submit">Tandai ditelaah internal</button>
+          <div class="form-actions"><button class="button button-secondary" name="review_status" value="tervalidasi_internal" type="submit">Tandai ditelaah internal</button></div>
         </form>
         <form method="post" action="{{ url_for('petugas.telaah_hasil', result_id=result.id, q=filters.q, review_status=filters.review_status, verdict=filters.verdict, from_date=filters.from_date, to_date=filters.to_date, page=page) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label for="review-note-{{ result.id }}">Catatan pemeriksaan ulang</label>
-          <textarea id="review-note-{{ result.id }}" name="review_note" maxlength="1000" required></textarea>
-          <button class="button button-outline" name="review_status" value="perlu_pemeriksaan_ulang" type="submit">Minta pemeriksaan ulang</button>
+          <div class="field-group">
+            <label for="review-note-{{ result.id }}">Catatan pemeriksaan ulang</label>
+            <textarea id="review-note-{{ result.id }}" name="review_note" maxlength="1000" required></textarea>
+          </div>
+          <div class="form-actions"><button class="button button-outline" name="review_status" value="perlu_pemeriksaan_ulang" type="submit">Minta pemeriksaan ulang</button></div>
         </form>
       </div>
       {% endif %}
     </article>
     {% else %}
-    <p class="muted">Belum ada hasil yang sesuai dengan filter.</p>
+    <div class="empty-card empty-state">
+      <h2>Hasil tidak ditemukan</h2>
+      <p>Ubah kriteria pencarian atau hapus filter untuk melihat hasil pengujian lainnya.</p>
+      <div class="form-actions"><a class="button button-outline" href="{{ url_for('petugas.hasil') }}">Hapus filter</a></div>
+    </div>
     {% endfor %}
   </section>
   {% if last_page > 1 %}

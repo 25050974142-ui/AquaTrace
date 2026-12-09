@@ -12,7 +12,7 @@
       <a class="button button-secondary" href="{{ url_for('petugas.antrean') }}">Lihat antrean <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
       <form method="post" action="{{ url_for('petugas.proses_next') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="button button-core" type="submit"><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span> Proses sampel berikutnya</button>
+        <div class="form-actions"><button class="button button-core" type="submit"><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span> Proses sampel berikutnya</button></div>
       </form>
     </div>
   </header>

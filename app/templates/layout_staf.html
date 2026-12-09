@@ -41,7 +41,7 @@
       </div>
       {% else %}
       <div class="staff-nav-group">
-        <span class="staff-nav-heading">UTAMA</span>
+        <span class="staff-nav-heading">RINGKASAN</span>
         <a class="staff-link {% if request.path == '/petugas/dashboard' %}is-active{% endif %}" href="{{ url_for('pages.petugas_dashboard') }}"><span class="material-symbols-outlined" aria-hidden="true">space_dashboard</span>Ringkasan</a>
       </div>
       <div class="staff-nav-group">
@@ -51,12 +51,12 @@
         <a class="staff-link {% if request.path.startswith('/petugas/hasil') %}is-active{% endif %}" href="{{ url_for('petugas.hasil') }}"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Hasil pengujian</a>
       </div>
       <div class="staff-nav-group">
-        <span class="staff-nav-heading">ALAT &amp; PENELUSURAN</span>
+        <span class="staff-nav-heading">ANALISIS &amp; SIMULASI</span>
         <a class="staff-link {% if request.path.startswith('/petugas/lacak-dampak') %}is-active{% endif %}" href="{{ url_for('petugas.lacak_dampak') }}"><span class="material-symbols-outlined" aria-hidden="true">route</span>Lacak dampak</a>
         <a class="staff-link {% if request.path.startswith('/admin/simulasi-iot') %}is-active{% endif %}" href="{{ url_for('admin.simulasi_iot') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Simulasi IoT</a>
       </div>
       <div class="staff-nav-group">
-        <span class="staff-nav-heading">ARSIP &amp; LOG</span>
+        <span class="staff-nav-heading">ARSIP DATA</span>
         <a class="staff-link {% if request.path.startswith('/petugas/riwayat-pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">history</span>Riwayat pemeriksaan</a>
         <a class="staff-link {% if request.path.startswith('/petugas/riwayat-entri') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_entri') }}"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Riwayat entri</a>
       </div>
