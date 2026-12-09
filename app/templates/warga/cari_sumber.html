@@ -4,7 +4,6 @@
 <section class="dashboard">
   <p class="eyebrow">WARGA · PENCARIAN</p><h1>Cari sumber air</h1>
   <p class="lead">Gabungkan kata kunci, wilayah, jenis, status kualitas, nilai pengujian terakhir, dan tanggal uji.</p>
-  <a class="button button-outline" href="{{ url_for('pages.warga_terdekat', q=search_filters.get('q', ''), region_id=search_filters.get('region_id', ''), tipe=search_filters.get('tipe', ''), status_verifikasi=search_filters.get('status_verifikasi', '')) }}">Lihat hasil di peta</a>
   {% set search_action = url_for("warga.cari_sumber") %}{% set public_search = false %}
   {% include "partials/_source_search.html" %}
   <p>{{ results|length }} sumber cocok dengan kriteria.</p>

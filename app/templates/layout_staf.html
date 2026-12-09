@@ -26,7 +26,6 @@
           <summary><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span> Riwayat &amp; simulasi</summary>
           <a class="staff-link {% if request.path.startswith('/admin/simulasi-iot') %}is-active{% endif %}" href="{{ url_for('admin.simulasi_iot') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Simulasi IoT</a>
           <a class="staff-link {% if request.path.startswith('/petugas/riwayat-pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">history</span>Riwayat pemeriksaan</a>
-          <a class="staff-link {% if request.path.startswith('/petugas/lacak-dampak') %}is-active{% endif %}" href="{{ url_for('petugas.lacak_dampak') }}"><span class="material-symbols-outlined" aria-hidden="true">route</span>Lacak dampak</a>
         </details>
       </div>
       <div class="staff-nav-group">
@@ -48,7 +47,6 @@
       <a class="staff-link {% if request.path.startswith('/petugas/pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">biotech</span>Pemeriksaan aktif</a>
       <a class="staff-link {% if request.path.startswith('/petugas/hasil') %}is-active{% endif %}" href="{{ url_for('petugas.hasil') }}"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Hasil pengujian</a>
       <a class="staff-link {% if request.path.startswith('/petugas/riwayat-pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">history</span>Riwayat pemeriksaan</a>
-      <a class="staff-link {% if request.path.startswith('/petugas/lacak-dampak') %}is-active{% endif %}" href="{{ url_for('petugas.lacak_dampak') }}"><span class="material-symbols-outlined" aria-hidden="true">route</span>Lacak dampak</a>
       <a class="staff-link {% if request.path.startswith('/petugas/riwayat-entri') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_entri') }}"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Riwayat entri</a>
       {% endif %}
 

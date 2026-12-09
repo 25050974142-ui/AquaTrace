@@ -22,11 +22,8 @@
         <p class="eyebrow">DATA SUMBER · HASIL UJI LAB</p>
       </div>
       <h1>Pantau <span class="public-hero-highlight">kualitas air</span><span class="public-hero-period">.</span></h1>
-      <p class="lead">Jelajahi kondisi sumber, parameter pemeriksaan, dan koneksi jaringan dalam satu ruang data yang transparan.</p>
+      <p class="lead">Jelajahi kondisi sumber dan parameter pemeriksaan dalam satu ruang data yang transparan.</p>
       <div class="actions public-hero-actions">
-        <a class="button button-core public-hero-action" href="#public-network">
-          Jelajahi jaringan <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
-        </a>
         <a class="button button-outline public-hero-secondary" href="#public-sources">Cari sumber air</a>
       </div>
       <p class="public-hero-disclaimer"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span><span>Angka ambang adalah konfigurasi screening AquaTrace; perlu verifikasi dan bukan sertifikasi mutu air.</span></p>
@@ -111,13 +108,10 @@
       </div>
     </div>
   </section>
-  <section class="public-source-list" id="public-sources" aria-labelledby="public-network-title">
+  <section class="public-source-list" id="public-sources" aria-label="Sumber air publik">
     {% set search_action = url_for("pages.publik") %}{% set public_search = true %}
     {% include "partials/_source_search.html" %}
     <p class="source-result-count public-filter-result-count" data-source-result-count>{{ sources|length }} sumber ditampilkan</p>
-    {% set visual_key = "public-network" %}{% set visual_type = "graph" %}{% set visual_title = "Jaringan sumber air" %}{% set visual_caption = "" %}{% set visual_eyebrow = "" %}{% set visual_header_tabs = true %}{% set visual_extra_class = "public-network-card" %}{% set visual_api_url = url_for("api.public_graph_visualization") %}
-    {% include "partials/_visualisasi.html" %}
-    {% set visual_eyebrow = "" %}{% set visual_header_tabs = false %}{% set visual_extra_class = "" %}
     <div class="card-grid">
       {% for source in sources %}
       {% set latest = latest_results.get(source.id) %}
@@ -125,7 +119,7 @@
       <article class="card public-source-card" id="public-source-{{ source.id }}" data-source-card data-source-id="{{ source.id }}" data-source-name="{{ source.nama|lower }}" data-source-status="{{ filter_status }}" data-source-lat="{{ source.lat if source.lat is not none else '' }}" data-source-lng="{{ source.lng if source.lng is not none else '' }}" data-compare-ika="{{ source_ika_scores.get(source.id, '') }}" data-compare-ph="{{ latest.ph if latest else '' }}" data-compare-turbidity="{{ latest.kekeruhan_ntu if latest and latest.kekeruhan_ntu is not none else '' }}" data-compare-tds="{{ latest.tds_mgl if latest else '' }}">
         {% include "partials/_source_photo.html" %}
         <h3>{{ source.nama }}</h3>
-        {% set provenance_source = source.sumber_data|upper %}
+        {% set provenance_source = "LAPORAN WARGA" if source.sumber_data == "laporan" else source.sumber_data|upper %}
         {% set provenance_simulated = source.is_simulated %}
         {% include "partials/_provenance_badge.html" %}
         {% if latest is none %}
@@ -161,7 +155,7 @@
         </div>
       </article>
       {% else %}
-      <div class="empty-card source-filter-empty"><h3>Tidak ada sumber yang cocok</h3><p>Ubah atau reset kriteria pencarian untuk melihat sumber lainnya.</p></div>
+      <div class="empty-card source-filter-empty"><h3>Belum ada sumber warga terverifikasi yang cocok</h3><p>Laporan warga tampil setelah diverifikasi. Status kualitas diperbarui setelah hasil lab tervalidasi.</p></div>
       {% endfor %}
     </div>
     <section class="public-source-compare" data-source-compare aria-labelledby="source-compare-title" hidden>

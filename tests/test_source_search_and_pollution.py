@@ -4,7 +4,7 @@ from datetime import date, datetime
 import pytest
 
 from app import create_app, db
-from app.models import Region, TestResult, WaterSource
+from app.models import Region, TestResult, User, WaterSource
 from app.services.pencarian import search_water_sources
 from tests.factories import seed_database
 
@@ -182,8 +182,8 @@ def test_public_pollution_endpoint_and_warga_detail_show_upstream_warnings(app):
     public_page = client.get("/publik")
     assert public_page.status_code == 200
     public_html = public_page.get_data(as_text=True)
-    assert "Potensi terdampak pencemaran dari hulu" in public_html
-    assert upstream_bad.nama in public_html
+    assert "Potensi terdampak pencemaran dari hulu" not in public_html
+    assert upstream_bad.nama not in public_html
 
     assert _login(client, "warga@example.test").status_code == 302
     resident_detail = client.get(f"/warga/sumber/{target_id}/riwayat")
@@ -199,6 +199,7 @@ def test_shared_search_is_server_side_on_public_warga_and_admin_pages(app):
             nama="Sumber Server Search",
             tipe="mata_air",
             status_terakhir="belum_diuji",
+            dibuat_oleh=User.query.filter_by(email="warga@example.test").one().id,
         )
         db.session.add(source)
         db.session.commit()
@@ -220,6 +221,41 @@ def test_shared_search_is_server_side_on_public_warga_and_admin_pages(app):
     assert admin.status_code == 200
     assert "Sumber Server Search" in admin.get_data(as_text=True)
     assert "Sumber Simulasi 01" not in admin.get_data(as_text=True)
+
+
+def test_admin_source_list_hides_osm_and_keeps_citizen_quality_status(app):
+    with app.app_context():
+        warga = User.query.filter_by(email="warga@example.test").one()
+        db.session.add_all(
+            [
+                WaterSource(
+                    nama="Laporan Warga Tidak Layak",
+                    tipe="mata_air",
+                    status_verifikasi="menunggu",
+                    status_terakhir="TIDAK_LAYAK",
+                    sumber_data="laporan",
+                    dibuat_oleh=warga.id,
+                ),
+                WaterSource(
+                    nama="Simpul OSM yang Disembunyikan",
+                    tipe="sungai",
+                    status_verifikasi="terverifikasi",
+                    sumber_data="osm",
+                ),
+            ]
+        )
+        db.session.commit()
+
+    client = app.test_client()
+    assert _login(client, "admin@example.test").status_code == 302
+    listing = client.get("/admin/sumber-air").get_data(as_text=True)
+    assert "Laporan Warga Tidak Layak" in listing
+    assert "Tidak Layak" in listing
+    assert "Simpul OSM yang Disembunyikan" not in listing
+
+    export = client.get("/admin/ekspor/sumber-air.csv").get_data(as_text=True)
+    assert "Laporan Warga Tidak Layak" in export
+    assert "Simpul OSM yang Disembunyikan" not in export
 
 
 def _csrf_token(client, path):
