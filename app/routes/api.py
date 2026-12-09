@@ -455,12 +455,12 @@ def _graph_data(
     *,
     include_unvalidated=False,
     public_links=False,
+    exclude_osm=False,
 ):
-    sources = (
-        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
-        .order_by(WaterSource.id)
-        .all()
-    )
+    sources_query = WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+    if exclude_osm:
+        sources_query = sources_query.filter(WaterSource.sumber_data != "osm")
+    sources = sources_query.order_by(WaterSource.id).all()
     source_ids = [source.id for source in sources]
     edges = (
         RiverEdge.query.filter(
@@ -607,11 +607,13 @@ def _route_edges(route):
 @api_bp.get("/graph")
 @role_required("warga", "petugas_lab", "admin")
 def graph_visualization():
-    graph = build_source_graph()
-    data = _graph_data(include_unvalidated=g.user.role != "warga")
+    data = _graph_data(
+        include_unvalidated=g.user.role != "warga",
+        exclude_osm=request.args.get("exclude_osm") == "1",
+    )
     return _response(
         data,
-        f"build_source_graph() -> {len(graph.nodes())} node, {sum(len(graph.neighbors(node)) for node in graph.nodes())} edge",
+        f"build_source_graph() -> {len(data['nodes'])} node, {len(data['edges'])} edge",
         "O(V+E)",
         "O(V+E)",
     )

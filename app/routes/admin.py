@@ -791,6 +791,13 @@ def jaringan():
             source_id = int(request.form.get("dari_source_id", ""))
             target_id = int(request.form.get("ke_source_id", ""))
             distance = request.form.get("jarak_km", "")
+            selected_sources = WaterSource.query.filter(
+                WaterSource.id.in_((source_id, target_id))
+            ).all()
+            if any(source.sumber_data == "osm" for source in selected_sources):
+                raise ValueError(
+                    "Simpul OSM belum ditampilkan pada jaringan ini."
+                )
             edge = add_river_edge(source_id, target_id, distance)
         except (ValueError, TypeError) as error:
             flash(str(error), "error")
@@ -815,6 +822,13 @@ def jaringan():
             flash(f"Edge #{edge.id} berhasil ditambahkan.", "success")
         return redirect(url_for("admin.jaringan"))
     sources, edges = network_snapshot()
+    sources = [source for source in sources if source.sumber_data != "osm"]
+    source_ids = {source.id for source in sources}
+    edges = [
+        edge
+        for edge in edges
+        if edge.dari_source_id in source_ids and edge.ke_source_id in source_ids
+    ]
     return render_template("admin/jaringan.html", sources=sources, edges=edges)
 
 

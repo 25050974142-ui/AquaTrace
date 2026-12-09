@@ -1,12 +1,12 @@
 {% extends "layout_staf.html" %}
-{% block title %}Jaringan sumber — AquaTrace{% endblock %}
+{% block title %}Jaringan Hulu-Hilir — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard admin-management-page" aria-labelledby="admin-network-title">
   <header class="admin-page-header">
     <div>
-      <p class="eyebrow">ADMIN · JARINGAN</p>
-      <h1 id="admin-network-title">Jaringan aliran sumber air</h1>
-      <p class="muted">Kelola arah koneksi antarsumber dan tinjau persebarannya pada diagram maupun peta geografis.</p>
+      <p class="eyebrow">ADMIN · JARINGAN HULU-HILIR</p>
+      <h1 id="admin-network-title">Jaringan Hulu-Hilir</h1>
+      <p class="muted">Tinjau arah koneksi antarsumber dan lokasinya pada diagram maupun peta.</p>
     </div>
     {% if sources|length >= 2 %}
     <details class="admin-add-disclosure">
@@ -26,16 +26,16 @@
     </details>
     {% endif %}
   </header>
-  <p class="muted">Atribusi peta: © OpenStreetMap contributors · CARTO. Koneksi menggambarkan aliran yang dicatat, bukan bukti hidrologi lapangan.</p>
   {% if not sources %}
-  <div class="empty-card"><h2>Belum ada sumber terverifikasi</h2><p>Verifikasi sumber air terlebih dahulu agar dapat menghubungkannya ke jaringan.</p></div>
-  {% elif sources|length < 2 %}
-  <div class="empty-card"><h2>Belum cukup sumber terverifikasi</h2><p>Verifikasi setidaknya dua sumber agar jaringan dapat dihubungkan.</p></div>
-  {% endif %}
-  {% set visual_key = "network-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Peta aliran sumber" %}{% set visual_caption = "Pilih diagram untuk alur dan Peta Lokasi untuk melihat titik sumber pada peta dasar." %}{% set visual_api_url = url_for("api.graph_visualization") %}
+  <div class="empty-card"><h2>Belum ada titik pantau terverifikasi</h2><p>Simpul OSM tidak ditampilkan pada jaringan ini karena belum jelas sebagai titik pantau. Tambahkan dan verifikasi sumber lapangan atau resmi melalui menu Sumber air.</p></div>
+  {% elif not edges %}
+  <div class="empty-card"><h2>Koneksi hulu-hilir belum tersedia</h2><p>Catat koneksi antara sedikitnya dua sumber non-OSM yang sudah diverifikasi agar diagram dan peta dapat ditampilkan.</p></div>
+  {% else %}
+  {% set visual_key = "network-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Peta Jaringan Hulu-Hilir" %}{% set visual_caption = "Pilih Diagram Jaringan atau Peta Lokasi. Garis menunjukkan koneksi yang dicatat, bukan jalur sungai terverifikasi." %}{% set visual_api_url = url_for("api.graph_visualization", exclude_osm="1") %}
   {% include "partials/_visualisasi.html" %}
+  <p class="muted">Atribusi peta: © OpenStreetMap contributors.</p>
   <section class="admin-table-section" aria-labelledby="network-edges-title">
-    <div class="admin-table-heading"><div><p class="eyebrow">KONEKSI TERCATAT</p><h2 id="network-edges-title">Edge · arah hulu ke hilir</h2></div></div>
+    <div class="admin-table-heading"><div><p class="eyebrow">KONEKSI TERCATAT</p><h2 id="network-edges-title">Koneksi · arah hulu ke hilir</h2></div></div>
     <div class="admin-table-toolbar" data-admin-table-filter>
       <label>Cari koneksi<input type="search" data-admin-search placeholder="Nama sumber atau jarak"></label>
       <label>Status
@@ -63,5 +63,6 @@
     </div>
     {% else %}<p class="muted">Belum ada koneksi aliran.</p>{% endif %}
   </section>
+  {% endif %}
 </section>
 {% endblock %}

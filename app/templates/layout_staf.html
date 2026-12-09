@@ -15,7 +15,7 @@
         <a class="staff-link {% if request.path.startswith('/admin/pengguna') %}is-active{% endif %}" href="{{ url_for('admin.pengguna') }}"><span class="material-symbols-outlined" aria-hidden="true">manage_accounts</span>Pengguna</a>
         <a class="staff-link {% if request.path.startswith('/admin/wilayah') %}is-active{% endif %}" href="{{ url_for('admin.wilayah') }}"><span class="material-symbols-outlined" aria-hidden="true">account_tree</span>Wilayah</a>
         <a class="staff-link {% if request.path.startswith('/admin/diagnosis') %}is-active{% endif %}" href="{{ url_for('admin.diagnosis') }}"><span class="material-symbols-outlined" aria-hidden="true">tune</span>Parameter diagnosis</a>
-        <a class="staff-link {% if request.path.startswith('/admin/jaringan') %}is-active{% endif %}" href="{{ url_for('admin.jaringan') }}"><span class="material-symbols-outlined" aria-hidden="true">hub</span>Jaringan</a>
+        <a class="staff-link {% if request.path.startswith('/admin/jaringan') %}is-active{% endif %}" href="{{ url_for('admin.jaringan') }}"><span class="material-symbols-outlined" aria-hidden="true">hub</span>Jaringan Hulu-Hilir</a>
       </div>
       <div class="staff-nav-group">
         <span class="staff-nav-heading">Operasional laboratorium</span>

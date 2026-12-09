@@ -73,7 +73,7 @@
   {% if request.endpoint in ("pages.landing", "pages.publik", "pages.warga_terdekat", "warga.sumber_baru", "admin.jaringan", "admin.sumber_air", "petugas.lacak_dampak") %}
   <script src="{{ url_for('static', filename='vendor/leaflet/leaflet.js') }}"></script>
   {% endif %}
-  <script src="{{ url_for('static', filename='js/map_tiles.js') }}?v=1" defer></script>
+  <script src="{{ url_for('static', filename='js/map_tiles.js') }}?v=2" defer></script>
   <script src="{{ url_for('static', filename='js/visualisasi.js') }}?v=5007&showcase=1&maps=1" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}?v=5010&showcase=1&admin=1" defer></script>
   <script src="{{ url_for('static', filename='js/live.js') }}?v=5004" defer></script>

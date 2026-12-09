@@ -1,7 +1,7 @@
 (() => {
   if (!window.L) return;
 
-  const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>';
+  const attribution = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>';
 
   const createGridLayer = (map) => window.L.GridLayer.extend({
     createTile(coords) {
@@ -44,10 +44,9 @@
 
   window.aquaTraceMapBaseLayer = (map, onStatus = () => {}) => {
     const tileLayer = window.L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {
         attribution,
-        subdomains: "abcd",
         maxZoom: 19,
         crossOrigin: true
       }

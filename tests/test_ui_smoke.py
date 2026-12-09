@@ -294,8 +294,7 @@ def test_map_tile_policy_and_admin_management_workspaces(app):
     assert "script-src 'self'" in policy
     assert "style-src 'self'" in policy
     assert (
-        "img-src 'self' data: blob: https://*.tile.openstreetmap.org "
-        "https://*.basemaps.cartocdn.com"
+        "img-src 'self' data: blob: https://tile.openstreetmap.org"
     ) in policy
     assert "'unsafe-inline'" not in policy
     assert "/static/js/map_tiles.js" in public.get_data(as_text=True)
@@ -324,7 +323,9 @@ def test_map_tile_policy_and_admin_management_workspaces(app):
     assert 'data-admin-table-filter' in diagnosis
     assert "Riwayat perubahan" in diagnosis
     network_page = client.get("/admin/jaringan").get_data(as_text=True)
-    assert "Jaringan aliran sumber air" in network_page
+    assert "Jaringan Hulu-Hilir" in network_page
+    assert "Garis menunjukkan koneksi yang dicatat" in network_page
+    assert "bukan jalur sungai terverifikasi" in network_page
     assert 'data-visual="graph"' in network_page
 
 

@@ -174,8 +174,34 @@ def test_network_routes_enforce_admin_role_and_render_simple_pages(app):
     assert client.get("/admin/jaringan").status_code == 200
     network_page = client.get("/admin/jaringan").get_data(as_text=True)
     assert "© OpenStreetMap contributors" in network_page
-    assert "Data nyata (sumber: GEOMETRI OSM)" in network_page
+    assert "Data nyata (sumber: GEOMETRI OSM)" not in network_page
+    assert "Kali Surabaya · simpul OSM di sisi Mlirip" not in network_page
+    all_nodes = client.get("/api/graph").json["data"]["nodes"]
+    assert any(node["source_data"] == "osm" for node in all_nodes)
+    filtered_graph = client.get("/api/graph?exclude_osm=1").json["data"]
+    assert all(node["source_data"] != "osm" for node in filtered_graph["nodes"])
+    filtered_node_ids = {node["id"] for node in filtered_graph["nodes"]}
+    assert all(
+        edge["from"] in filtered_node_ids and edge["to"] in filtered_node_ids
+        for edge in filtered_graph["edges"]
+    )
     assert client.get("/petugas/lacak-dampak").status_code == 200
+
+
+def test_network_page_shows_empty_state_when_only_osm_sources_are_verified(app):
+    with app.app_context():
+        WaterSource.query.filter(WaterSource.sumber_data != "osm").update(
+            {"status_verifikasi": "menunggu"}, synchronize_session=False
+        )
+        db.session.commit()
+
+    client = app.test_client()
+    assert _login(client, "admin@example.test").status_code == 302
+    network_page = client.get("/admin/jaringan").get_data(as_text=True)
+    assert "Belum ada titik pantau terverifikasi" in network_page
+    assert "Simpul OSM tidak ditampilkan" in network_page
+    assert "Kali Surabaya · simpul OSM di sisi Mlirip" not in network_page
+    assert 'data-visual="graph"' not in network_page
 
 
 def test_network_pages_explain_missing_paths_and_admin_can_connect_sources(app):
