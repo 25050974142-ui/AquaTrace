@@ -2,7 +2,7 @@
 {% block title %}Kelola sumber air — AquaTrace{% endblock %}
 {% block content %}
 <section class="dashboard admin-management-page" aria-labelledby="admin-source-title">
-  <header class="admin-page-header">
+  <header class="admin-page-header admin-source-header">
     <div>
       <p class="eyebrow">ADMIN · SUMBER AIR</p>
       <h1 id="admin-source-title">Kelola sumber air</h1>
@@ -41,7 +41,7 @@
       </details>
     </div>
   </header>
-  <p class="muted">Koordinat boleh dikosongkan bila belum diverifikasi. Sumber dengan riwayat, sampel, jaringan, atau data historis terkait tidak dapat dihapus.</p>
+  <p class="muted">Data OSM tidak ditampilkan di daftar ini. Status kualitas mengikuti hasil uji terakhir; sumber yang belum diuji akan ditandai Belum Diuji. Koordinat boleh dikosongkan bila belum diverifikasi. Sumber dengan riwayat, sampel, jaringan, atau data historis terkait tidak dapat dihapus.</p>
   {% set search_action = url_for("admin.sumber_air") %}{% set public_search = false %}
   {% include "partials/_source_search.html" %}
   <p class="source-result-count">{{ sources|length }} sumber cocok dengan filter.</p>
@@ -123,7 +123,7 @@
   {% else %}
     {% if request.args %}
     <div class="empty-card"><h2>Tidak ada sumber yang cocok</h2><p>Ubah atau reset beberapa filter untuk melihat sumber lainnya.</p><a class="button button-secondary" href="{{ url_for('admin.sumber_air') }}">Reset filter</a></div>
-    {% else %}<p>Belum ada sumber air.</p>{% endif %}
+    {% else %}<p>Belum ada sumber non-OSM yang terdaftar.</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

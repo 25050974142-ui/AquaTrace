@@ -220,7 +220,10 @@ def dashboard():
 def cari_sumber():
     try:
         results = search_water_sources(
-            request.args, verified_only=True, owner_id=g.user.id
+            request.args,
+            verified_only=True,
+            owner_id=g.user.id,
+            citizen_reports_only=True,
         )
     except ValueError as error:
         flash(str(error), "error")

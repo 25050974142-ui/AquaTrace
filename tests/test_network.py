@@ -166,8 +166,8 @@ def test_network_routes_enforce_admin_role_and_render_simple_pages(app):
     assert _login(client, "warga@example.test").status_code == 302
     assert client.get("/admin/jaringan").status_code == 403
     assert client.get("/admin/simulasi-iot").status_code == 403
-    assert client.get("/petugas/lacak-dampak").status_code == 403
-    assert client.get("/warga/terdekat").status_code == 200
+    assert client.get("/petugas/lacak-dampak").status_code == 404
+    assert client.get("/warga/terdekat").status_code == 404
 
     client.post("/logout", data={"csrf_token": _csrf(client)})
     assert _login(client, "admin@example.test").status_code == 302
@@ -185,7 +185,9 @@ def test_network_routes_enforce_admin_role_and_render_simple_pages(app):
         edge["from"] in filtered_node_ids and edge["to"] in filtered_node_ids
         for edge in filtered_graph["edges"]
     )
-    assert client.get("/petugas/lacak-dampak").status_code == 200
+    admin_dashboard = client.get("/admin/dashboard").get_data(as_text=True)
+    assert "Lacak dampak" not in admin_dashboard
+    assert client.get("/petugas/lacak-dampak").status_code == 404
 
 
 def test_network_page_shows_empty_state_when_only_osm_sources_are_verified(app):
@@ -204,7 +206,7 @@ def test_network_page_shows_empty_state_when_only_osm_sources_are_verified(app):
     assert 'data-visual="graph"' not in network_page
 
 
-def test_network_pages_explain_missing_paths_and_admin_can_connect_sources(app):
+def test_admin_can_connect_sources_and_update_network_graph(app):
     with app.app_context():
         upstream = WaterSource(
             nama="Sumber Terputus",
@@ -231,21 +233,7 @@ def test_network_pages_explain_missing_paths_and_admin_can_connect_sources(app):
 
     warga = app.test_client()
     assert _login(warga, "warga@example.test").status_code == 302
-    nearest = warga.post(
-        "/warga/terdekat",
-        data={"csrf_token": _csrf(warga), "source_id": upstream_id},
-    )
-    assert nearest.status_code == 200
-    assert "Belum ditemukan sumber bersih yang terhubung" in nearest.get_data(as_text=True)
-
-    staff = app.test_client()
-    assert _login(staff, "petugas@example.test").status_code == 302
-    impacts = staff.post(
-        "/petugas/lacak-dampak",
-        data={"csrf_token": _csrf(staff), "source_id": upstream_id},
-    )
-    assert impacts.status_code == 200
-    assert "Belum ada jalur hilir" in impacts.get_data(as_text=True)
+    assert warga.get("/warga/terdekat").status_code == 404
 
     admin = app.test_client()
     assert _login(admin, "admin@example.test").status_code == 302
@@ -265,18 +253,6 @@ def test_network_pages_explain_missing_paths_and_admin_can_connect_sources(app):
         assert RiverEdge.query.filter_by(
             dari_source_id=upstream_id, ke_source_id=clean_id
         ).count() == 1
-
-    nearest = warga.post(
-        "/warga/terdekat",
-        data={"csrf_token": _csrf(warga), "source_id": upstream_id},
-    )
-    assert "Sumber Bersih Terpisah" in nearest.get_data(as_text=True)
-    assert "1.25 km" in nearest.get_data(as_text=True)
-    impacts = staff.post(
-        "/petugas/lacak-dampak",
-        data={"csrf_token": _csrf(staff), "source_id": upstream_id},
-    )
-    assert "1 sumber dapat ditelusuri di hilir" in impacts.get_data(as_text=True)
 
 
 def _csrf(client):

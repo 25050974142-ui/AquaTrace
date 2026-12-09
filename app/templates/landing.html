@@ -9,33 +9,35 @@
       <p class="lead">AquaTrace menghubungkan laporan warga, pemeriksaan laboratorium, dan riwayat kualitas air dalam satu alur yang mudah ditelusuri.</p>
       <div class="actions landing-hero-actions">
         <a class="button button-core" href="{{ url_for('pages.publik') }}">Cek Kualitas Air <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
-        <a class="button button-outline" href="#landing-map">Jelajahi Peta</a>
       </div>
       <div class="landing-secondary-links">
-        <a class="text-link" href="{{ url_for('pages.warga_terdekat') }}">Sumber terdekat <span class="material-symbols-outlined" aria-hidden="true">arrow_outward</span></a>
-        <span aria-hidden="true">·</span>
         <a class="text-link" href="{{ url_for('auth.login') }}">Masuk atau daftar <span class="material-symbols-outlined" aria-hidden="true">arrow_outward</span></a>
       </div>
       <p class="landing-note"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> Data ditampilkan sesuai sumber; indikator bukan sertifikasi kualitas air.</p>
     </div>
     <div class="landing-visual">
-      <img class="landing-water-image" src="{{ url_for('static', filename='img/hero-water.png') }}" alt="Aliran air jernih berkilau di bawah cahaya matahari, dikelilingi bebatuan sungai">
-      <div class="visual-card-float visual-card-source">
-        <span class="visual-icon"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span></span>
-        <span><strong>Sumber terpantau</strong><small>Jaringan air terlacak</small></span>
-        <span class="status-pulse" aria-label="Aktif"></span>
+      <div class="landing-image-frame">
+        <img class="landing-water-image" src="{{ url_for('static', filename='img/hero-water.png') }}" alt="Aliran air jernih berkilau di bawah cahaya matahari, dikelilingi bebatuan sungai">
+        <div class="visual-card-float visual-card-source">
+          <span class="visual-icon"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span></span>
+          <span><strong>Status sumber</strong><small>Asal dan verifikasi ditampilkan</small></span>
+        </div>
+        <div class="visual-card-float visual-card-reading">
+          <span class="reading-icon"><span class="material-symbols-outlined" aria-hidden="true">science</span></span>
+          <span><small>PEMERIKSAAN LAB</small><strong>Riwayat tercatat</strong></span>
+          <span class="reading-trend">Dapat ditinjau</span>
+        </div>
+        <div class="landing-visual-caption"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span> Visual air lokal · bukan data pengukuran</div>
       </div>
-      <div class="visual-card-float visual-card-reading">
-        <span class="reading-icon"><span class="material-symbols-outlined" aria-hidden="true">science</span></span>
-        <span><small>PEMERIKSAAN LAB</small><strong>Hasil terlacak</strong></span>
-        <span class="reading-trend">Antrean sampel</span>
-      </div>
-      <div class="landing-visual-caption"><span class="material-symbols-outlined" aria-hidden="true">photo_camera</span> Visual air lokal · bukan data pengukuran</div>
-      <div class="landing-telemetry-panel bento-card" aria-label="Ringkasan jaringan AquaTrace">
-        <div class="landing-telemetry-heading"><span class="status-pulse" aria-hidden="true"></span><span>RINGKASAN JARINGAN</span><a href="{{ url_for('pages.publik') }}">Buka data <span class="material-symbols-outlined" aria-hidden="true">arrow_outward</span></a></div>
-        <div class="landing-telemetry-metrics">
-          <div><span class="material-symbols-outlined" aria-hidden="true">water_drop</span><strong data-count-up="{{ metrics.sources }}">{{ metrics.sources }}</strong><small>sumber terpantau</small></div>
-          <div><span class="material-symbols-outlined" aria-hidden="true">science</span><strong data-count-up="{{ metrics.samples }}">{{ metrics.samples }}</strong><small>sampel tercatat</small></div>
+      <div class="landing-telemetry-panel bento-card" role="group" aria-label="Prinsip transparansi AquaTrace">
+        <div class="landing-telemetry-heading">
+          <span class="landing-telemetry-title"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span> TRANSPARANSI DATA</span>
+          <a href="{{ url_for('pages.publik') }}">Jelajahi data <span class="material-symbols-outlined" aria-hidden="true">arrow_outward</span></a>
+        </div>
+        <div class="landing-trust-points">
+          <p class="landing-trust-point"><span class="material-symbols-outlined" aria-hidden="true">database</span>Asal data dicantumkan</p>
+          <p class="landing-trust-point"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span>Status verifikasi terlihat</p>
+          <p class="landing-trust-point"><span class="material-symbols-outlined" aria-hidden="true">science</span>Riwayat uji dapat ditinjau</p>
         </div>
       </div>
     </div>
@@ -62,9 +64,9 @@
     </article>
     <article class="highlight-card feature-card bento-card">
       <span class="highlight-icon highlight-icon-green"><span class="material-symbols-outlined" aria-hidden="true">device_hub</span></span>
-      <div><h2>Informasi terbuka</h2><p>Jelajahi jaringan sumber dan riwayat hasil uji dengan asal data yang transparan.</p></div>
+      <div><h2>Informasi terbuka</h2><p>Pantau kondisi sumber dan riwayat hasil uji dengan asal data yang transparan.</p></div>
       <span class="highlight-index">03</span>
-      <a class="text-link highlight-link" href="{{ url_for('pages.publik') }}#public-network">Lihat data publik <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
+      <a class="text-link highlight-link" href="{{ url_for('pages.publik') }}#public-sources">Lihat data publik <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
     </article>
     </div>
   </section>
@@ -112,24 +114,11 @@
     </article>
   </section>
 
-  <section class="landing-section landing-map-section" id="landing-map" aria-labelledby="landing-map-title">
-    <div class="section-heading section-heading-inline">
-      <div><p class="eyebrow">JARINGAN SUMBER</p><h2 id="landing-map-title">Telusuri hubungan antar-sumber</h2><p>Diagram mengikuti informasi sumber yang tersedia. Lokasi yang belum diverifikasi tidak ditampilkan sebagai titik pasti.</p></div>
-      <div class="actions">
-        <a class="button button-secondary" href="{{ url_for('pages.publik') }}#public-network">Eksplorasi peta <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
-        <a class="button button-outline" href="{{ url_for('pages.warga_terdekat') }}">Sumber terdekat</a>
-      </div>
-    </div>
-    {% set visual_key = "landing-network-preview" %}{% set visual_type = "graph" %}{% set visual_title = "Pratinjau jaringan sumber air" %}{% set visual_caption = "Diagram interaktif · status dan jalur mengikuti data sumber." %}{% set visual_api_url = url_for("api.public_graph_visualization") %}
-    {% include "partials/_visualisasi.html" %}
-  </section>
-
   <section class="landing-cta" aria-labelledby="landing-cta-title">
     <div><p class="eyebrow">MULAI DARI SEKITAR</p><h2 id="landing-cta-title">Bantu membuat data sumber air lebih mudah ditelusuri.</h2><p>Daftar sebagai warga untuk melaporkan sumber dan mengikuti pengajuan sampel.</p></div>
     <div class="actions">
       <a class="button button-core" href="{{ url_for('auth.register') }}">Daftar sebagai warga <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span></a>
       <a class="button button-outline" href="{{ url_for('pages.publik') }}">Lihat informasi publik</a>
-      <a class="button button-outline" href="{{ url_for('pages.warga_terdekat') }}">Cek sumber terdekat</a>
     </div>
   </section>
 </section>

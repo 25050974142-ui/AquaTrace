@@ -14,7 +14,6 @@ from app.services.diagnosis import (
     build_diagnosis_trail,
     save_result,
 )
-from app.services.jaringan import trace_downstream
 from app.services.lab_activity import record_lab_activity
 from app.services.riwayat import (
     build_source_history,
@@ -562,27 +561,3 @@ def koreksi_riwayat(source_id, result_id):
         abort(404)
     flash(f"Entri #{result.id} berhasil dikoreksi: {result.vonis}.", "success")
     return redirect(url_for("petugas.riwayat_sumber", source_id=source_id))
-
-
-@petugas_bp.route("/lacak-dampak", methods=["GET", "POST"])
-@role_required("petugas_lab", "admin")
-def lacak_dampak():
-    from app.services.jaringan import network_snapshot
-
-    sources, edges = network_snapshot()
-    impacted = []
-    selected_source_id = None
-    if request.method == "POST":
-        try:
-            selected_source_id = int(request.form.get("source_id", ""))
-            impacted = trace_downstream(selected_source_id)
-        except (ValueError, LookupError) as error:
-            flash(str(error), "error")
-            selected_source_id = None
-    return render_template(
-        "petugas/lacak_dampak.html",
-        sources=sources,
-        edges=edges,
-        impacted=impacted,
-        selected_source_id=selected_source_id,
-    )

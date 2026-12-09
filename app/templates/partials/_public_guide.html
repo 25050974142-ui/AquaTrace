@@ -3,17 +3,17 @@
     <div>
       <p class="eyebrow">MULAI DARI SINI</p>
       <h2 id="public-guide-title">Tiga langkah mengenali kondisi air</h2>
-      <p>Pantau sumber di sekitar, sampaikan kondisi yang Anda temukan, lalu ikuti hasil pemeriksaannya.</p>
+      <p>Telusuri sumber yang tercatat, sampaikan kondisi yang Anda temukan, lalu ikuti hasil pemeriksaannya.</p>
     </div>
     <a class="button button-core" href="{% if current_user and current_user.role == 'warga' %}{{ url_for('warga.sumber_baru') }}{% else %}{{ url_for('auth.login') }}{% endif %}">Laporkan Kondisi Air</a>
   </div>
   <ol class="public-guide-steps">
     <li class="public-guide-step">
       <span class="public-guide-number">1</span>
-      <span class="material-symbols-outlined" aria-hidden="true">map</span>
-      <h3>Pantau Peta</h3>
-      <p>Lihat titik sumber air bersih atau yang perlu diwaspadai di sekitar Anda.</p>
-      <a class="text-link" href="{{ url_for('pages.publik') }}#public-network">Buka peta sumber</a>
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <h3>Telusuri Sumber</h3>
+      <p>Jelajahi sumber air yang tercatat beserta status pemeriksaan yang tersedia.</p>
+      <a class="text-link" href="{{ url_for('pages.publik') }}#public-sources">Cari sumber</a>
     </li>
     <li class="public-guide-step">
       <span class="public-guide-number">2</span>

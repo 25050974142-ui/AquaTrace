@@ -1,4 +1,3 @@
-import json
 import re
 import uuid
 
@@ -8,7 +7,6 @@ from app import create_app, db
 from app.models import (
     DiagnosisThresholdConfig,
     LabActivityLog,
-    Region,
     Sample,
     TestResult,
     User,
@@ -72,67 +70,12 @@ def _create_app(tmp_path):
     return application
 
 
-def test_map_search_uses_owned_and_verified_sources_with_real_coordinates(tmp_path):
+def test_warga_nearest_page_is_removed(tmp_path):
     application = _create_app(tmp_path)
-    with application.app_context():
-        warga_one = User.query.filter_by(email="satu@warga.test").one()
-        warga_two = User.query.filter_by(email="dua@warga.test").one()
-        region = Region(nama="Wilayah Peta", level="kecamatan")
-        db.session.add(region)
-        db.session.flush()
-        public_source = WaterSource(
-            nama="Sumber Publik Terpetakan",
-            tipe="mata_air",
-            region_id=region.id,
-            lat=-7.25,
-            lng=112.75,
-            status_verifikasi="terverifikasi",
-            dibuat_oleh=warga_one.id,
-        )
-        private_source = WaterSource(
-            nama="Sumber Privat Menunggu",
-            tipe="sumur",
-            lat=-7.3,
-            lng=112.8,
-            status_verifikasi="menunggu",
-            dibuat_oleh=warga_two.id,
-        )
-        own_pending_source = WaterSource(
-            nama="Sumber Milik Saya Menunggu",
-            tipe="sumur",
-            lat=None,
-            lng=None,
-            status_verifikasi="menunggu",
-            dibuat_oleh=warga_one.id,
-        )
-        db.session.add_all([public_source, private_source, own_pending_source])
-        db.session.commit()
-        public_source_id = public_source.id
-        own_pending_source_id = own_pending_source.id
 
     client = application.test_client()
     assert _login(client, "satu@warga.test").status_code == 302
-    response = client.get("/warga/terdekat")
-    assert response.status_code == 200
-    html = response.get_data(as_text=True)
-    assert "Sumber Publik Terpetakan" in html
-    assert "Sumber Privat Menunggu" not in html
-    assert "Sumber Milik Saya Menunggu" in html
-    assert "-7.25" in html and "112.75" in html
-    assert "data-citizen-source-map" in html
-    assert "data-source-view=\"list\"" in html
-
-    own_pending = client.get("/warga/terdekat?status_verifikasi=menunggu")
-    own_pending_html = own_pending.get_data(as_text=True)
-    map_json = re.search(
-        r'<script type="application/json" data-citizen-source-data>(.*?)</script>',
-        own_pending_html,
-    ).group(1)
-    map_sources = json.loads(map_json)
-    assert [source["name"] for source in map_sources] == [
-        "Sumber Milik Saya Menunggu"
-    ]
-    assert public_source_id != own_pending_source_id
+    assert client.get("/warga/terdekat").status_code == 404
 
 
 def test_citizen_navigation_report_form_and_map_defaults(tmp_path):
@@ -143,10 +86,10 @@ def test_citizen_navigation_report_form_and_map_defaults(tmp_path):
     dashboard = client.get("/warga/dashboard").get_data(as_text=True)
     assert all(
         label in dashboard
-        for label in ("Beranda", "Laporkan Sumber", "Kirim Sampel", "Cari Lokasi")
+        for label in ("Ringkasan", "Sumber", "Cari sumber", "Sampel")
     )
-    assert 'href="/warga/sampel/baru">Kirim Sampel</a>' in dashboard
-    assert 'href="/warga/terdekat">Cari Lokasi</a>' in dashboard
+    assert 'href="/warga/sampel">Sampel</a>' in dashboard
+    assert 'href="/warga/cari-sumber">Cari sumber</a>' in dashboard
     assert dashboard.count('aria-label="Menu warga"') == 1
     public = client.get("/publik").get_data(as_text=True)
     assert 'href="/warga/sumber/baru">Laporkan Kondisi Air</a>' in public
@@ -167,11 +110,9 @@ def test_citizen_navigation_report_form_and_map_defaults(tmp_path):
     ) in report_html
     assert 'class="field-group"' in report_html
 
-    nearby = client.get("/warga/terdekat").get_data(as_text=True)
-    assert "Cari lokasi" in nearby
-    assert "edge berarah" not in nearby
-    assert "Node dan rute" not in nearby
-    assert "OpenStreetMap" not in nearby
+    source_search = client.get("/warga/cari-sumber").get_data(as_text=True)
+    assert "Cari sumber air" in source_search
+    assert 'class="source-filter-form"' in source_search
 
 
 def test_sample_submission_tracking_is_idempotent_and_private_to_owner(tmp_path):

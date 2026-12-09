@@ -388,7 +388,7 @@ def _source_values(form, current=None):
 
 def _source_page():
     try:
-        results = search_water_sources(request.args)
+        results = search_water_sources(request.args, exclude_osm=True)
     except ValueError as error:
         flash(str(error), "error")
         results = []
@@ -593,7 +593,7 @@ def _safe_spreadsheet_text(value):
 
 def _export_rows():
     try:
-        results = search_water_sources(request.args)
+        results = search_water_sources(request.args, exclude_osm=True)
     except ValueError as error:
         abort(422, description=str(error))
     rows = []

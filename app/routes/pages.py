@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta
 
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
 from app import db
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
@@ -18,8 +18,7 @@ from app.models import (
 )
 from app.routes.auth import role_required
 from app.services.diagnosis import get_active_thresholds
-from app.services.hasil import REVIEW_STATUS_LABELS, quality_gauge_percent
-from app.services.jaringan import nearest_clean_source, upstream_pollution_impacts
+from app.services.jaringan import upstream_pollution_impacts
 from app.services.ika import build_ika_analytics, calculate_ika
 from app.services.pencarian import region_filter_options, search_water_sources
 from app.services.wilayah import region_dashboard_data
@@ -214,12 +213,20 @@ def landing():
 @pages_bp.get("/publik")
 def publik():
     all_sources = (
-        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
+        WaterSource.query.filter_by(
+            status_verifikasi="terverifikasi",
+            sumber_data="laporan",
+        )
+        .filter(WaterSource.creator.has(User.role == "warga"))
         .order_by(WaterSource.nama)
         .all()
     )
     try:
-        search_results = search_water_sources(request.args, verified_only=True)
+        search_results = search_water_sources(
+            request.args,
+            verified_only=True,
+            citizen_reports_only=True,
+        )
     except ValueError as error:
         flash(str(error), "error")
         search_results = []
@@ -229,6 +236,8 @@ def publik():
         TestResult.query.join(WaterSource)
         .filter(
             WaterSource.status_verifikasi == "terverifikasi",
+            WaterSource.sumber_data == "laporan",
+            WaterSource.creator.has(User.role == "warga"),
             TestResult.review_status.in_(
                 ("tervalidasi_internal", "tidak_perlu_telaah")
             ),
@@ -306,124 +315,4 @@ def admin_dashboard():
         analytics_regions=region_filter_options(),
         **_admin_dashboard_data(),
         **_workspace_overview(),
-    )
-
-
-@pages_bp.route("/warga/terdekat", methods=["GET", "POST"])
-@role_required("warga")
-def warga_terdekat():
-    try:
-        map_results = search_water_sources(
-            request.args, verified_only=True, owner_id=g.user.id
-        )
-    except ValueError as error:
-        flash(str(error), "error")
-        map_results = []
-    map_sources = []
-    for item in map_results:
-        source = item.source
-        result = item.latest_result
-        map_sources.append(
-            {
-                "id": source.id,
-                "name": source.nama,
-                "type": source.tipe,
-                "region": source.region.nama if source.region else None,
-                "lat": source.lat,
-                "lng": source.lng,
-                "verification_status": source.status_verifikasi,
-                "has_result": result is not None,
-                "quality_parameters": (
-                    [
-                        {
-                            "key": key,
-                            "name": label,
-                            "value": value,
-                            "unit": unit,
-                            "gauge_percent": quality_gauge_percent(key, value),
-                        }
-                        for key, label, value, unit in (
-                            ("ph", "pH", result.ph, ""),
-                            (
-                                "kekeruhan_ntu",
-                                "Kekeruhan",
-                                result.kekeruhan_ntu,
-                                "NTU",
-                            ),
-                            ("tds_mgl", "TDS", result.tds_mgl, "mg/L"),
-                            (
-                                "sisa_klorin_mgl",
-                                "Sisa klorin",
-                                result.sisa_klorin_mgl,
-                                "mg/L",
-                            ),
-                        )
-                    ]
-                    if result is not None
-                    else []
-                ),
-                "quality_status": (
-                    result.vonis
-                    if result is not None and result.vonis
-                    else "belum_diklasifikasikan"
-                    if result is not None
-                    else "belum_diperiksa"
-                ),
-                "review_status": result.review_status if result else None,
-                "result_id": result.id if result else None,
-                "result_url": (
-                    url_for("warga.hasil_detail", result_id=result.id)
-                    if result
-                    else None
-                ),
-                "latest_test_at": (
-                    (
-                        result.tanggal_pengambilan.isoformat()
-                        if result.tanggal_pengambilan
-                        else result.created_at.isoformat()
-                    )
-                    if result
-                    else None
-                ),
-                "source_url": url_for(
-                    "warga.riwayat_sumber", source_id=source.id
-                ),
-                "sample_url": url_for(
-                    "warga.sampel_baru", source_id=source.id
-                ),
-            }
-        )
-    sources = (
-        WaterSource.query.filter_by(status_verifikasi="terverifikasi")
-        .order_by(WaterSource.nama)
-        .all()
-    )
-    result = None
-    selected_source_id = None
-    if request.method == "POST":
-        try:
-            selected_source_id = int(request.form.get("source_id", ""))
-            result = nearest_clean_source(selected_source_id)
-        except (ValueError, LookupError) as error:
-            flash(str(error), "error")
-            selected_source_id = None
-        return render_template(
-            "warga/terdekat.html",
-            sources=sources,
-            result=result,
-            selected_source_id=selected_source_id,
-            map_sources=map_sources,
-            map_filters=request.args,
-            regions=region_filter_options(),
-            review_status_labels=REVIEW_STATUS_LABELS,
-        )
-    return render_template(
-        "warga/terdekat.html",
-        sources=sources,
-        result=result,
-        selected_source_id=None,
-        map_sources=map_sources,
-        map_filters=request.args,
-        regions=region_filter_options(),
-        review_status_labels=REVIEW_STATUS_LABELS,
     )

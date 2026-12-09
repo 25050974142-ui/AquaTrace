@@ -153,12 +153,8 @@ def test_get_routes_render_for_all_roles_with_empty_and_sparse_data(app):
     assert "Belum ada titik pantau terverifikasi" in admin.get(
         "/admin/jaringan"
     ).get_data(as_text=True)
-    assert "Belum ada sumber terverifikasi" in staff.get(
-        "/petugas/lacak-dampak"
-    ).get_data(as_text=True)
-    assert "Belum ada sumber terverifikasi" in warga.get(
-        "/warga/terdekat"
-    ).get_data(as_text=True)
+    assert staff.get("/petugas/lacak-dampak").status_code == 404
+    assert warga.get("/warga/terdekat").status_code == 404
 
     _add_sparse_test_data(app)
     _assert_routes_open_without_server_errors(clients, paths)
@@ -169,7 +165,7 @@ def test_get_routes_render_for_all_roles_with_empty_and_sparse_data(app):
     assert "Reset filter" in admin_filter.get_data(as_text=True)
     public_filter = anonymous.get("/publik?q=tidak-ada-hasil")
     assert public_filter.status_code == 200
-    assert "Ubah atau reset kriteria pencarian" in public_filter.get_data(
+    assert "Belum ada sumber warga terverifikasi yang cocok" in public_filter.get_data(
         as_text=True
     )
     warga_filter = warga.get("/warga/cari-sumber?q=tidak-ada-hasil")

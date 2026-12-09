@@ -77,9 +77,6 @@ def test_publication_import_preserves_measurements_without_invented_verdict(
     import_publication_results(csv_path)
     import_publication_results(csv_path)
 
-    public_page = app.test_client().get("/publik").get_data(as_text=True)
-    assert "Belum dapat dinilai" in public_page
-
     with app.app_context():
         result = TestResult.query.filter_by(
             source_id=source_id, sumber_data="publikasi"

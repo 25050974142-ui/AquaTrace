@@ -70,23 +70,17 @@ def test_public_routes_render_without_login(app):
         assert client.get(path).status_code == 404
     public_page = client.get("/publik").get_data(as_text=True)
     landing_page = client.get("/").get_data(as_text=True)
+    assert 'class="site-footer"' not in public_page
+    assert 'class="site-footer"' not in landing_page
     assert "Perangkat IoT" not in public_page
     assert "Telemetri" not in public_page
     assert 'class="public-indicators-grid"' in public_page
     assert public_page.index('class="public-status-grid"') < public_page.index('class="hero-telemetry"')
-    assert 'data-graph-view-switch-host' in public_page
-    assert 'id="public-network-title">Jaringan sumber air</h2>' in public_page
+    assert 'data-graph-view-switch-host' not in public_page
+    assert "Jaringan sumber air" not in public_page
+    assert "Belum ada sumber warga terverifikasi yang cocok" in public_page
     assert 'class="public-filter-actions form-actions"' in public_page
-    assert all(
-        phrase in public_page
-        for phrase in (
-            "Pantau Peta",
-            "Laporkan Kondisi Air",
-            "Cek Hasil Uji Lab",
-            "Menunggu uji",
-        )
-    )
-    assert 'href="/login">Laporkan Kondisi Air</a>' in public_page
+    assert 'href="/publik#public-network"' not in public_page
     login_page = client.get("/login").get_data(as_text=True)
     register_page = client.get("/register").get_data(as_text=True)
     for rendered_page in (public_page, landing_page, login_page, register_page):
@@ -97,7 +91,7 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5018" in landing.data
+    assert b"aquatrace.css?v=5024" in landing.data
     assert b"visualisasi.js?v=5009" in landing.data
     assert b"app.js?v=5012" in landing.data
     assert b"live.js?v=5004" in landing.data
@@ -105,10 +99,16 @@ def test_public_routes_render_without_login(app):
     assert b"fonts.googleapis.com" not in landing.data
     assert b"img/hero-water.png" in landing.data
     assert client.get("/static/img/hero-water.png").status_code == 200
+    assert client.get("/static/img/warga-sumber-air.png").status_code == 200
+    assert b"TRANSPARANSI DATA" in landing.data
+    assert b"Asal data dicantumkan" in landing.data
+    assert b"landing-image-frame" in landing.data
+    assert b"RINGKASAN JARINGAN" not in landing.data
+    assert b'aria-label="Aktif"' not in landing.data
     assert b'id="fitur"' in landing.data and b'id="alur"' in landing.data
-    assert b'data-visual="graph"' in landing.data
-    assert b"Cek Kualitas Air" in landing.data and b"Jelajahi Peta" in landing.data
-    assert b'href="#landing-map"' in landing.data
+    assert b'data-visual="graph"' not in landing.data
+    assert b"Cek Kualitas Air" in landing.data
+    assert b'href="#landing-map"' not in landing.data
     assert 'id="public-sources"' in public_page
     with app.app_context():
         assert f'data-value="{WaterSource.query.count()}"'.encode() in landing.data
@@ -141,19 +141,101 @@ def test_public_routes_render_without_login(app):
     assert "/static/vendor/leaflet/leaflet.js" in public_page
     assert "Perangkat sensor" not in public_page
     assert "Telemetri" not in public_page
-    assert "Data peta publik" in public_page
-    assert "<h3>Kali Surabaya</h3>" in public_page
+    assert "Data peta publik" not in public_page
+    assert "Data nyata (sumber: OSM)" not in public_page
+    assert "Kali Surabaya · simpul OSM di sisi Mlirip" not in public_page
     assert "Menunggu uji" in public_page
     assert "data-count-up=" in public_page
     assert "Status titik pantau" in public_page
     assert "Skor IKA AquaTrace" in public_page
     assert public_page.count("data-public-status-card") == 4
     assert "public-summary-panel" in public_page and "public-status-grid" in public_page
-    assert 'id="public-network"' in public_page
+    assert 'id="public-network"' not in public_page
     assert 'data-source-filter' in public_page
     assert 'data-filter-toggle' in public_page and 'data-filter-advanced' in public_page
     assert "public-telemetry-details" not in public_page
-    assert 'data-graph-view-switch-host' in public_page
+    assert 'data-graph-view-switch-host' not in public_page
+
+
+def test_public_source_list_shows_citizen_reports_and_lab_status_only(app):
+    with app.app_context():
+        warga = User.query.filter_by(email="warga@example.test").one()
+        reported_source = WaterSource(
+            nama="Mata Air Laporan Warga",
+            tipe="mata_air",
+            status_verifikasi="terverifikasi",
+            sumber_data="laporan",
+            dibuat_oleh=warga.id,
+        )
+        osm_source = WaterSource(
+            nama="Simpul OSM Lama",
+            tipe="sungai",
+            status_verifikasi="terverifikasi",
+            sumber_data="osm",
+        )
+        admin_report = WaterSource(
+            nama="Sumber Laporan Admin",
+            tipe="mata_air",
+            status_verifikasi="terverifikasi",
+            sumber_data="laporan",
+            dibuat_oleh=User.query.filter_by(email="admin@example.test").one().id,
+        )
+        db.session.add_all([reported_source, osm_source, admin_report])
+        db.session.flush()
+        db.session.add(
+            TestResult(
+                source_id=reported_source.id,
+                ph=4.0,
+                kekeruhan_ntu=40,
+                tds_mgl=900,
+                sisa_klorin_mgl=0.1,
+                vonis="TIDAK_LAYAK",
+                jejak_keputusan="Hasil uji terverifikasi",
+                review_status="tervalidasi_internal",
+            )
+        )
+        db.session.commit()
+
+    public_page = app.test_client().get("/publik").get_data(as_text=True)
+
+    assert "Mata Air Laporan Warga" in public_page
+    assert "LAPORAN WARGA" in public_page
+    assert "Tidak layak" in public_page
+    assert "Simpul OSM Lama" not in public_page
+    assert "Sumber Laporan Admin" not in public_page
+
+
+def test_warga_source_search_shows_citizen_reports_not_osm(app):
+    with app.app_context():
+        warga = User.query.filter_by(email="warga@example.test").one()
+        db.session.add_all(
+            [
+                WaterSource(
+                    nama="Laporan Warga Menunggu",
+                    tipe="mata_air",
+                    status_verifikasi="menunggu",
+                    sumber_data="laporan",
+                    dibuat_oleh=warga.id,
+                ),
+                WaterSource(
+                    nama="Simpul OSM Tidak Relevan",
+                    tipe="sungai",
+                    status_verifikasi="terverifikasi",
+                    sumber_data="osm",
+                ),
+            ]
+        )
+        db.session.commit()
+
+    client = app.test_client()
+    assert _login(client, "warga@example.test").status_code == 302
+    response = client.get("/warga/cari-sumber")
+    page = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "Laporan Warga Menunggu" in page
+    assert "Simpul OSM Tidak Relevan" not in page
+    assert "Kali Surabaya · simpul OSM di sisi Mlirip" not in page
 
 
 def test_warga_routes_render_and_visual_apis_are_present(app):
@@ -175,12 +257,13 @@ def test_warga_routes_render_and_visual_apis_are_present(app):
         "/warga/sampel/baru",
         f"/warga/sampel/{sample_id}",
         f"/warga/sumber/{source_id}/riwayat",
-        "/warga/terdekat",
     ]
     _get_all(client, paths)
+    assert client.get("/warga/terdekat").status_code == 404
     warga_dashboard = client.get("/warga/dashboard").get_data(as_text=True)
     assert "Halo, Test Citizen" in warga_dashboard
     assert 'data-stat="my-sources"' in warga_dashboard
+    assert "Terdekat" not in warga_dashboard
     assert "Sampel saya" in warga_dashboard
     report_form = client.get("/warga/sumber/baru").get_data(as_text=True)
     assert 'enctype="multipart/form-data"' in report_form
@@ -217,10 +300,10 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
         f"/petugas/diagnosis/{sample_id}",
         "/petugas/riwayat-entri",
         f"/petugas/sumber/{source_id}/riwayat",
-        "/petugas/lacak-dampak",
         "/admin/simulasi-iot",
     ]
     _get_all(client, paths)
+    assert client.get("/petugas/lacak-dampak").status_code == 404
     dashboard = client.get("/petugas/dashboard").get_data(as_text=True)
     assert "Ringkasan pemeriksaan" in dashboard
     assert "Ruang kerja siap digunakan" not in dashboard
@@ -261,15 +344,11 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
         in activity_page
     )
     assert 'class="field-group lab-filter-field"' in activity_page
-    impact_page = client.get("/petugas/lacak-dampak").get_data(as_text=True)
-    assert "PENELUSURAN ALIRAN SUNGAI" in impact_page
-    assert 'class="field-group lab-filter-field"' in impact_page
-    assert "/static/vendor/leaflet/leaflet.css" in impact_page
-    assert "/static/vendor/leaflet/leaflet.js" in impact_page
     empty_results = client.get("/petugas/hasil?q=__no_matching_result__").get_data(
         as_text=True
     )
     assert "Hasil tidak ditemukan" in empty_results
+    assert "Lacak dampak" not in staff_layout_page
     page = client.get(f"/petugas/diagnosis/{sample_id}").get_data(as_text=True)
     token = re.search(r'name="csrf_token" value="([^"]+)"', page).group(1)
     response = client.post(
@@ -296,11 +375,12 @@ def test_admin_routes_and_styleguide_render_with_visualization_apis(app):
             "/petugas/dashboard",
             "/petugas/antrean",
             "/petugas/riwayat-entri",
-            "/petugas/lacak-dampak",
             "/profil",
         ],
     )
     admin_dashboard = client.get("/admin/dashboard").get_data(as_text=True)
+    assert "Lacak dampak" not in admin_dashboard
+    assert client.get("/petugas/lacak-dampak").status_code == 404
     assert "Perangkat IoT" not in admin_dashboard
     assert "Telemetri" not in admin_dashboard
     network_page = client.get("/admin/jaringan").get_data(as_text=True)

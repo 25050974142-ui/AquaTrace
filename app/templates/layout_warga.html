@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block app_layout %}
 <nav class="citizen-tabs" aria-label="Menu warga">
-  <a class="pill-tab {% if request.path == '/warga/dashboard' %}is-active{% endif %}" href="{{ url_for('warga.dashboard') }}">Beranda</a>
-  <a class="pill-tab {% if request.path.startswith('/warga/sumber') %}is-active{% endif %}" href="{{ url_for('warga.sumber_baru') }}">Laporkan Sumber</a>
-  <a class="pill-tab {% if request.path.startswith('/warga/sampel') %}is-active{% endif %}" href="{{ url_for('warga.sampel_baru') }}">Kirim Sampel</a>
-  <a class="pill-tab {% if request.path in ('/warga/terdekat', '/warga/cari-sumber') %}is-active{% endif %}" href="{{ url_for('pages.warga_terdekat') }}">Cari Lokasi</a>
+  <a class="pill-tab {% if request.path == '/warga/dashboard' %}is-active{% endif %}" href="{{ url_for('warga.dashboard') }}">Ringkasan</a>
+  <a class="pill-tab {% if request.path.startswith('/warga/sumber') %}is-active{% endif %}" href="{{ url_for('warga.sumber_baru') }}">Sumber</a>
+  <a class="pill-tab {% if request.path == '/warga/cari-sumber' %}is-active{% endif %}" href="{{ url_for('warga.cari_sumber') }}">Cari sumber</a>
+  <a class="pill-tab {% if request.path.startswith('/warga/sampel') %}is-active{% endif %}" href="{{ url_for('warga.daftar_sampel') }}">Sampel</a>
 </nav>
 <main id="main-content" class="page-content citizen-content">
   {% include "partials/_toast.html" %}
@@ -13,8 +13,8 @@
 </main>
 <nav class="mobile-bottom-nav" aria-label="Navigasi warga">
   <a class="{% if request.path == '/warga/dashboard' %}is-active{% endif %}" href="{{ url_for('warga.dashboard') }}"><span class="material-symbols-outlined" aria-hidden="true">home</span><span>Beranda</span></a>
-  <a class="{% if request.path.startswith('/warga/sumber') %}is-active{% endif %}" href="{{ url_for('warga.sumber_baru') }}"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span><span>Laporkan Sumber</span></a>
-  <a class="{% if request.path.startswith('/warga/sampel') %}is-active{% endif %}" href="{{ url_for('warga.sampel_baru') }}"><span class="material-symbols-outlined" aria-hidden="true">science</span><span>Kirim Sampel</span></a>
-  <a class="{% if request.path in ('/warga/terdekat', '/warga/cari-sumber') %}is-active{% endif %}" href="{{ url_for('pages.warga_terdekat') }}"><span class="material-symbols-outlined" aria-hidden="true">near_me</span><span>Cari Lokasi</span></a>
+  <a class="{% if request.path.startswith('/warga/sumber') %}is-active{% endif %}" href="{{ url_for('warga.sumber_baru') }}"><span class="material-symbols-outlined" aria-hidden="true">water_drop</span><span>Sumber</span></a>
+  <a class="{% if request.path == '/warga/cari-sumber' %}is-active{% endif %}" href="{{ url_for('warga.cari_sumber') }}"><span class="material-symbols-outlined" aria-hidden="true">search</span><span>Cari</span></a>
+  <a class="{% if request.path.startswith('/warga/sampel') %}is-active{% endif %}" href="{{ url_for('warga.daftar_sampel') }}"><span class="material-symbols-outlined" aria-hidden="true">science</span><span>Sampel</span></a>
 </nav>
 {% endblock %}

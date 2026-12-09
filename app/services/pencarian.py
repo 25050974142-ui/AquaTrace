@@ -6,7 +6,7 @@ from sqlalchemy import and_, case, func, or_
 from sqlalchemy.orm import aliased, joinedload
 
 from app import db
-from app.models import Region, Sample, TestResult, WaterSource
+from app.models import Region, Sample, TestResult, User, WaterSource
 from app.services.wilayah import region_subtree_ids
 
 SOURCE_TYPES = {"sumur", "sungai", "pdam", "mata_air"}
@@ -58,7 +58,14 @@ def _parse_date(filters, name):
         raise ValueError(f"Filter {name} harus berupa tanggal YYYY-MM-DD.") from error
 
 
-def search_water_sources(filters=None, *, verified_only=False, owner_id=None):
+def search_water_sources(
+    filters=None,
+    *,
+    verified_only=False,
+    owner_id=None,
+    citizen_reports_only=False,
+    exclude_osm=False,
+):
     """Search sources by combined server-side filters and their latest test."""
     filters = filters or {}
     keyword = str(filters.get("q", "") or "").strip()
@@ -155,6 +162,13 @@ def search_water_sources(filters=None, *, verified_only=False, owner_id=None):
                 )
             )
         query = query.filter(or_(*visibility))
+    if citizen_reports_only:
+        query = query.filter(
+            WaterSource.sumber_data == "laporan",
+            WaterSource.creator.has(User.role == "warga"),
+        )
+    if exclude_osm:
+        query = query.filter(WaterSource.sumber_data != "osm")
     if raw_verification_status:
         query = query.filter(
             WaterSource.status_verifikasi == raw_verification_status

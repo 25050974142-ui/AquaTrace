@@ -369,8 +369,41 @@ textarea:focus-visible, summary:focus-visible, [role="button"]:focus-visible {
 .record-heading { display: flex; align-items: center; gap: 9px; }
 .record-icon { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; color: var(--primary-deep); background: #eff8ff; }
 .citizen-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.citizen-tabs { width: min(1320px, calc(100% - 48px)); margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.citizen-content { padding-top: 28px; }
+.citizen-tabs {
+ position: relative;
+ isolation: isolate;
+ width: min(1320px, calc(100% - 48px));
+ margin: 14px auto 0;
+ display: flex;
+ flex-wrap: wrap;
+ gap: 6px;
+}
+.citizen-tabs::before {
+ position: absolute;
+ z-index: -1;
+ inset: -14px auto 0 50%;
+ width: 100vw;
+ transform: translateX(-50%);
+ background: #fff;
+ content: "";
+ pointer-events: none;
+}
+.citizen-content {
+ position: relative;
+ isolation: isolate;
+ padding-top: 28px;
+ background: #fff;
+}
+.citizen-content::before {
+ position: absolute;
+ z-index: -1;
+ inset: 0 auto 0 50%;
+ width: 100vw;
+ transform: translateX(-50%);
+ background: #fff;
+ content: "";
+ pointer-events: none;
+}
 .mobile-bottom-nav { display: none; }
 .sidebar-scrim { display: none; }
 
@@ -628,10 +661,24 @@ textarea:focus-visible, summary:focus-visible, [role="button"]:focus-visible {
 .data-caveat { margin: 11px 0 0; color: var(--slate); font-size: 11px; }
 .process-grid { margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; list-style: none; }
 .process-step { position: relative; min-height: 225px; padding: 22px; border: 1px solid var(--hairline); border-radius: 20px; background: white; box-shadow: var(--shadow-card); }
+.process-step:not(:last-child)::after {
+  position: absolute;
+  top: 39px;
+  right: -8px;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid #38bdf8;
+  border-right: 2px solid #38bdf8;
+  content: "";
+  transform: rotate(45deg);
+}
 .process-number { position: absolute; top: 17px; right: 18px; color: #94a3b8; font: 11px "JetBrains Mono", monospace; }
 .process-step > .material-symbols-outlined { width: 42px; height: 42px; margin-bottom: 19px; border-radius: 13px; display: grid; place-items: center; color: var(--primary-deep); background: #eff8ff; }
 .process-step h3 { margin: 0 0 7px; font-size: 14px; }
 .process-step p { margin: 0; color: var(--slate); font-size: 12px; line-height: 1.65; }
+@media (max-width: 1100px) {
+  .process-step:not(:last-child)::after { display: none; }
+}
 .landing-map-section .visual-card { margin: 0; }
 .landing-map-section .visual-content { min-height: 180px; }
 .landing-cta { margin: 64px 0 28px; padding: clamp(25px, 4vw, 44px); border: 1px solid #dbeafe; border-radius: 26px; display: flex; align-items: center; justify-content: space-between; gap: 24px; background: radial-gradient(ellipse at 92% 10%, rgba(45,212,191,.16), transparent 38%), linear-gradient(120deg, #fff, #f0f9ff 72%, #f0fdfa); }
@@ -1367,6 +1414,16 @@ tbody tr:hover { background: #f8fafc; }
 .staff-main .dashboard-intro .eyebrow, .citizen-content .dashboard-intro .eyebrow { color: #99f6e4; }
 .staff-main .dashboard-intro .lead, .citizen-content .dashboard-intro .lead { color: rgba(240,249,255,.76); }
 .staff-main .dashboard-intro .button-secondary, .citizen-content .dashboard-intro .button-secondary { border-color: rgba(255,255,255,.32); color: white; background: rgba(255,255,255,.08); }
+.staff-main .dashboard-intro {
+ background:
+   linear-gradient(90deg, rgba(7,31,58,.92), rgba(7,31,58,.68) 58%, rgba(7,31,58,.38)),
+   url("../img/staff-sumber-air.png") center / cover no-repeat;
+}
+.citizen-content .dashboard-intro {
+ background:
+   linear-gradient(90deg, rgba(7,31,58,.9), rgba(7,31,58,.6) 58%, rgba(7,31,58,.35)),
+   url("../img/warga-sumber-air.png") center / cover no-repeat;
+}
 .auth-shell { border-color: rgba(204,251,241,.42); box-shadow: 0 30px 90px rgba(11,31,58,.16), 0 3px 12px rgba(11,31,58,.06); }
 .auth-aside { background: radial-gradient(ellipse at 78% 12%, rgba(45,212,191,.34), transparent 38%), linear-gradient(135deg, #0b1f3a 0%, #0e4d64 62%, #0d766d 100%); }
 .auth-main { background: radial-gradient(ellipse at 100% 0, rgba(204,251,241,.22), transparent 36%), #fff; }
@@ -2401,6 +2458,7 @@ body {
   background: #80d5e6;
   box-shadow: 0 22px 56px rgba(0, 69, 107, .22);
 }
+.landing-image-frame { position: relative; min-width: 0; border-radius: 28px; }
 
 .landing-water-image {
   display: block;
@@ -2715,6 +2773,7 @@ body {
 }
 
 .landing-copy h1 {
+  font-size: clamp(42px, 5vw, 60px);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -.03em;
@@ -3242,7 +3301,36 @@ html, body { overflow-x: clip; }
   font-weight: 800;
   letter-spacing: .1em;
 }
-.landing-telemetry-heading .status-pulse { width: 7px; height: 7px; }
+.landing-telemetry-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.landing-telemetry-title .material-symbols-outlined {
+  color: #0e7490;
+  font-size: 15px;
+}
+.landing-trust-points {
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.landing-trust-point {
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #365764;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.landing-trust-point .material-symbols-outlined {
+  flex: 0 0 auto;
+  color: #0e7490;
+  font-size: 16px;
+}
 .landing-telemetry-heading a {
   color: #0284c7;
   font-size: 10px;
@@ -3250,11 +3338,6 @@ html, body { overflow-x: clip; }
   text-decoration: none;
 }
 .landing-telemetry-heading a .material-symbols-outlined { font-size: 14px; }
-.landing-telemetry-metrics { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.landing-telemetry-metrics > div { display: grid; grid-template-columns: 22px auto 1fr; align-items: center; gap: 5px; }
-.landing-telemetry-metrics .material-symbols-outlined { color: #0284c7; font-size: 17px; }
-.landing-telemetry-metrics strong { color: #0a1f33; font-size: 17px; font-variant-numeric: tabular-nums; }
-.landing-telemetry-metrics small { color: #60798e; font-size: 9px; }
 
 .public-hero {
   position: relative;
@@ -3487,6 +3570,7 @@ html, body { overflow-x: clip; }
   .landing-hero { min-height: 0; padding: 30px 24px 24px; }
   .landing-water-image { height: clamp(250px, 68vw, 360px); }
   .landing-telemetry-panel { margin-top: 12px; }
+  .landing-trust-points { grid-template-columns: 1fr; gap: 8px; }
   .public-hero { min-height: 0; padding: 30px 24px; }
   .hero-telemetry { width: 100%; }
   .public-status-card { min-height: 160px; }
@@ -3505,8 +3589,6 @@ html, body { overflow-x: clip; }
   .landing-copy h1 { font-size: clamp(38px, 10vw, 48px); }
   .landing-hero-actions, .public-hero-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
   .landing-hero-actions .button, .public-hero-actions .button { min-width: 0; width: 100%; min-height: 46px; padding-inline: 8px; font-size: 11px; }
-  .landing-telemetry-metrics > div { grid-template-columns: 20px auto; }
-  .landing-telemetry-metrics small { grid-column: 2; }
   .visual-card-float { padding: 9px 10px; gap: 7px; }
   .visual-card-float .visual-icon, .visual-card-float .reading-icon { width: 32px; height: 32px; }
   .visual-card-reading { right: 9px; bottom: 48px; }
@@ -3744,6 +3826,7 @@ html, body { overflow-x: clip; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: stretch;
+  margin-top: 20px;
   gap: 24px;
 }
 .public-indicators-grid > * { min-width: 0; margin: 0; }
@@ -3849,7 +3932,7 @@ html, body { overflow-x: clip; }
 @media (max-width: 767px) {
   .public-hero { min-height: 0; }
   .public-hero-topline { align-items: center; flex-direction: row; }
-  .public-indicators-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .public-indicators-grid { grid-template-columns: minmax(0, 1fr); margin-top: 16px; gap: 16px; }
   .public-indicators-grid .hero-telemetry { min-height: 0; }
   .public-indicators-grid .ika-public-summary.bento-card { padding: 0; }
   .public-filter {
@@ -3988,6 +4071,11 @@ html, body { overflow-x: clip; }
   color: white;
   background: linear-gradient(125deg, #0b4f6c, #0879a2 70%, #0284c7);
   box-shadow: 0 14px 34px rgba(11,79,108,.14);
+}
+.admin-source-header {
+  background:
+    linear-gradient(90deg, rgba(7,31,58,.92), rgba(7,31,58,.68) 58%, rgba(7,31,58,.38)),
+    url("../img/bg-air.jpg") center / cover no-repeat;
 }
 .admin-page-header > div:first-child { min-width: 0; }
 .admin-page-header .eyebrow { margin-bottom: 5px; color: #b8f3fb; }

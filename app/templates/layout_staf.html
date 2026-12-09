@@ -26,7 +26,6 @@
           <summary><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span> Riwayat &amp; simulasi</summary>
           <a class="staff-link {% if request.path.startswith('/admin/simulasi-iot') %}is-active{% endif %}" href="{{ url_for('admin.simulasi_iot') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Simulasi IoT</a>
           <a class="staff-link {% if request.path.startswith('/petugas/riwayat-pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">history</span>Riwayat pemeriksaan</a>
-          <a class="staff-link {% if request.path.startswith('/petugas/lacak-dampak') %}is-active{% endif %}" href="{{ url_for('petugas.lacak_dampak') }}"><span class="material-symbols-outlined" aria-hidden="true">route</span>Lacak dampak</a>
         </details>
       </div>
       <div class="staff-nav-group">
@@ -52,7 +51,6 @@
       </div>
       <div class="staff-nav-group">
         <span class="staff-nav-heading">ANALISIS &amp; SIMULASI</span>
-        <a class="staff-link {% if request.path.startswith('/petugas/lacak-dampak') %}is-active{% endif %}" href="{{ url_for('petugas.lacak_dampak') }}"><span class="material-symbols-outlined" aria-hidden="true">route</span>Lacak dampak</a>
         <a class="staff-link {% if request.path.startswith('/admin/simulasi-iot') %}is-active{% endif %}" href="{{ url_for('admin.simulasi_iot') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Simulasi IoT</a>
       </div>
       <div class="staff-nav-group">

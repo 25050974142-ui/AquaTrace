@@ -48,6 +48,7 @@ def app(tmp_path):
             region_id=region.id,
             status_verifikasi="terverifikasi",
             status_terakhir="WASPADA",
+            dibuat_oleh=warga.id,
         )
         pending = WaterSource(
             nama="Sumber Menunggu",
