@@ -1,6 +1,6 @@
 from datetime import date, datetime, time, timedelta
 
-from flask import Blueprint, flash, g, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from app import db
 from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
@@ -25,6 +25,11 @@ from app.services.pencarian import region_filter_options, search_water_sources
 from app.services.wilayah import region_dashboard_data
 
 pages_bp = Blueprint("pages", __name__)
+
+
+@pages_bp.get("/favicon.ico")
+def favicon():
+    return redirect(url_for("static", filename="img/favicon.svg"))
 
 
 def _workspace_metrics(public_only=False):

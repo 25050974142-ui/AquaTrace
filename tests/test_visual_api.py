@@ -96,6 +96,13 @@ def test_public_graph_exposes_leaflet_coordinates_and_directed_river_edges(app):
         and edge["to"] in nodes
         for edge in data["edges"]
     )
+    river_edge = next(
+        edge for edge in data["edges"] if edge["geometry"] is not None
+    )
+    path = river_edge["geometry"]
+    assert len(path) > 2
+    assert path[0] == [nodes[river_edge["from"]]["lat"], nodes[river_edge["from"]]["lng"]]
+    assert path[-1] == [nodes[river_edge["to"]]["lat"], nodes[river_edge["to"]]["lng"]]
     assert any(
         nodes[edge["from"]]["lat"] is not None
         and nodes[edge["to"]]["lat"] is not None

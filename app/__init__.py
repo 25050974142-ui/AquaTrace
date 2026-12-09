@@ -69,17 +69,9 @@ def create_app(test_config=None):
 
     @app.after_request
     def set_content_security_policy(response):
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; "
-            "script-src 'self'; "
-            "style-src 'self'; "
-            "img-src 'self' data: blob: https://tile.openstreetmap.org; "
-            "font-src 'self'; "
-            "connect-src 'self'; "
-            "object-src 'none'; "
-            "base-uri 'self'; "
-            "frame-ancestors 'self'"
-        )
+        response.headers["Content-Security-Policy"] = app.config[
+            "CONTENT_SECURITY_POLICY"
+        ]
         return response
 
     @app.context_processor

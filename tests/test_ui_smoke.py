@@ -292,12 +292,16 @@ def test_map_tile_policy_and_admin_management_workspaces(app):
     public = client.get("/publik")
     policy = public.headers["Content-Security-Policy"]
     assert "script-src 'self'" in policy
-    assert "style-src 'self'" in policy
+    assert "style-src 'self' 'unsafe-inline'" in policy
     assert (
         "img-src 'self' data: blob: https://tile.openstreetmap.org"
     ) in policy
-    assert "'unsafe-inline'" not in policy
+    assert "connect-src 'self' https://tile.openstreetmap.org" in policy
     assert "/static/js/map_tiles.js" in public.get_data(as_text=True)
+    assert 'rel="icon"' in public.get_data(as_text=True)
+    favicon = client.get("/favicon.ico", follow_redirects=True)
+    assert favicon.status_code == 200
+    assert favicon.mimetype == "image/svg+xml"
     graph_nodes = client.get("/api/public/graph").json["data"]["nodes"]
     assert all(
         {"type", "source_url", "lat", "lng"} <= node.keys()

@@ -79,7 +79,7 @@
     tileLayer.on("tileload", () => {
       tileLoads += 1;
       if (!usingFallback) {
-        onStatus("Peta geografis Carto · OpenStreetMap.");
+        onStatus("Peta geografis OpenStreetMap.");
       }
     });
     tileLayer.on("tileerror", () => {

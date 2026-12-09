@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="AquaTrace — sistem pengujian dan pelacakan kualitas air.">
   <meta name="theme-color" content="#0284c7">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
   <title>{% block title %}AquaTrace{% endblock %}</title>
   {% if request.endpoint in ("pages.landing", "pages.publik", "pages.warga_terdekat", "warga.sumber_baru", "admin.jaringan", "admin.sumber_air", "petugas.lacak_dampak") %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">

@@ -150,7 +150,7 @@ def test_get_routes_render_for_all_roles_with_empty_and_sparse_data(app):
     admin = dict(clients)["admin"]
     staff = dict(clients)["petugas_lab"]
     warga = dict(clients)["warga"]
-    assert "Belum ada sumber terverifikasi" in admin.get(
+    assert "Belum ada titik pantau terverifikasi" in admin.get(
         "/admin/jaringan"
     ).get_data(as_text=True)
     assert "Belum ada sumber terverifikasi" in staff.get(

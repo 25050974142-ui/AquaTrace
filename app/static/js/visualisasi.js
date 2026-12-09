@@ -1161,10 +1161,12 @@
         const from = mapNodeById.get(edge.from);
         const to = mapNodeById.get(edge.to);
         if (!from || !to) return;
-        const points = [
-          [Number(from.lat), Number(from.lng)],
-          [Number(to.lat), Number(to.lng)]
-        ];
+        const points = Array.isArray(edge.geometry) && edge.geometry.length >= 2
+          ? edge.geometry.map(([lat, lng]) => [Number(lat), Number(lng)])
+          : [
+            [Number(from.lat), Number(from.lng)],
+            [Number(to.lat), Number(to.lng)]
+          ];
         const warningStatus = edge.warning_status;
         const line = window.L.polyline(points, {
           color: warningStatus ? edgeColors[warningStatus] : "#0f766e",
@@ -1195,8 +1197,10 @@
         const from = mapNodeById.get(edge.from);
         const to = mapNodeById.get(edge.to);
         if (!from || !to) return;
-        const start = leafletMap.latLngToLayerPoint([Number(from.lat), Number(from.lng)]);
-        const end = leafletMap.latLngToLayerPoint([Number(to.lat), Number(to.lng)]);
+        const linePoints = line.getLatLngs();
+        const arrowSegment = Math.floor((linePoints.length - 1) / 2);
+        const start = leafletMap.latLngToLayerPoint(linePoints[arrowSegment]);
+        const end = leafletMap.latLngToLayerPoint(linePoints[arrowSegment + 1]);
         const midpoint = leafletMap.layerPointToLatLng(start.add(end).divideBy(2));
         const angle = Math.atan2(end.y - start.y, end.x - start.x) * 180 / Math.PI;
         const arrow = window.L.marker(midpoint, {

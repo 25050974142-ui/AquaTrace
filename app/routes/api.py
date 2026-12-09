@@ -30,6 +30,7 @@ from app.services.diagnosis import (
 from app.services.jaringan import (
     build_source_graph,
     nearest_clean_source,
+    river_geometry_for_sources,
     trace_downstream,
     upstream_pollution_impacts,
 )
@@ -462,6 +463,7 @@ def _graph_data(
         sources_query = sources_query.filter(WaterSource.sumber_data != "osm")
     sources = sources_query.order_by(WaterSource.id).all()
     source_ids = [source.id for source in sources]
+    sources_by_id = {source.id: source for source in sources}
     edges = (
         RiverEdge.query.filter(
             RiverEdge.dari_source_id.in_(source_ids),
@@ -588,6 +590,10 @@ def _graph_data(
                 "distance_km": edge.jarak_km,
                 "distance_source": edge.sumber_jarak,
                 "verified": edge.terverifikasi,
+                "geometry": river_geometry_for_sources(
+                    sources_by_id[edge.dari_source_id],
+                    sources_by_id[edge.ke_source_id],
+                ),
             }
             for edge in edges
         ],

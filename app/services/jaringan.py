@@ -1,10 +1,96 @@
+import json
 import math
+import re
+from functools import lru_cache
+from pathlib import Path
 
 from sqlalchemy.exc import IntegrityError
 
 from app import db
 from app.ds.graph import Graph
 from app.models import RiverEdge, WaterSource
+
+
+@lru_cache(maxsize=1)
+def _river_geometry_by_node_pair():
+    snapshot_path = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "nyata"
+        / "osm_river_geometry.json"
+    )
+    with snapshot_path.open(encoding="utf-8") as snapshot_file:
+        snapshot = json.load(snapshot_file)
+
+    source_nodes = {
+        source["key"]: int(source["osm_node_id"])
+        for source in snapshot["sources"]
+    }
+    nodes = {
+        int(node["id"]): [float(node["lat"]), float(node["lon"])]
+        for node in snapshot["osm_nodes"]
+        if "id" in node and "lat" in node and "lon" in node
+    }
+    ways = {
+        str(way["id"]): way["nodes"]
+        for way in snapshot["osm_ways"]
+        if "id" in way and way.get("nodes")
+    }
+    geometries = {}
+
+    for edge in snapshot["edges"]:
+        start_node = source_nodes.get(edge["from"])
+        end_node = source_nodes.get(edge["to"])
+        if start_node is None or end_node is None:
+            continue
+
+        route_nodes = [start_node]
+        current_node = start_node
+        for reference in edge.get("referensi", []):
+            match = re.search(r"/way/(\d+)", reference)
+            way_nodes = ways.get(match.group(1)) if match else None
+            if not way_nodes:
+                route_nodes = []
+                break
+            if way_nodes[0] == current_node:
+                oriented_nodes = way_nodes
+            elif way_nodes[-1] == current_node:
+                oriented_nodes = list(reversed(way_nodes))
+            else:
+                route_nodes = []
+                break
+            route_nodes.extend(oriented_nodes[1:])
+            current_node = oriented_nodes[-1]
+
+        if not route_nodes or current_node != end_node:
+            continue
+        if any(node_id not in nodes for node_id in route_nodes):
+            continue
+        geometries[(start_node, end_node)] = [
+            nodes[node_id] for node_id in route_nodes
+        ]
+
+    return geometries
+
+
+def river_geometry_for_sources(source_from, source_to):
+    """Return OSM river coordinates for a source pair when a verified path exists."""
+    node_reference = re.compile(r"(?:openstreetmap\.org/)?node/(\d+)")
+    from_node_ids = sorted(
+        int(match)
+        for match in node_reference.findall(source_from.referensi or "")
+    )
+    to_node_ids = sorted(
+        int(match)
+        for match in node_reference.findall(source_to.referensi or "")
+    )
+    geometries = _river_geometry_by_node_pair()
+    for from_node_id in from_node_ids:
+        for to_node_id in to_node_ids:
+            geometry = geometries.get((from_node_id, to_node_id))
+            if geometry is not None:
+                return geometry
+    return None
 
 
 def build_source_graph():
