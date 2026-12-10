@@ -134,6 +134,27 @@ def test_admin_user_management_enforces_self_and_last_admin_protection(app):
         assert user.aktif is False
 
 
+def test_admin_source_search_shows_labeled_filters_and_grouped_actions(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    response = client.get("/admin/sumber-air")
+    assert response.status_code == 200
+    page = response.get_data(as_text=True)
+    for label_markup in (
+        '<label class="" for="source-search-query">Cari sumber</label>',
+        '<label class="" for="source-status-filter">Status kualitas</label>',
+        '<label for="source-verification-status">Status verifikasi</label>',
+    ):
+        assert label_markup in page
+
+    actions = page.index('<div class="actions form-actions admin-source-filter-actions">')
+    advanced_filter = page.index('<details class="admin-filter-disclosure"', actions)
+    apply_filter = page.index(">Terapkan</button>", advanced_filter)
+    reset_filter = page.index(">Reset</a>", apply_filter)
+    actions_end = page.index("</div>", reset_filter)
+    assert actions < advanced_filter < apply_filter < reset_filter < actions_end
+
+
 def test_admin_can_delete_citizen_and_staff_without_losing_related_records(app):
     client = app.test_client()
     assert _login(client).status_code == 302
@@ -148,8 +169,14 @@ def test_admin_can_delete_citizen_and_staff_without_losing_related_records(app):
 
     token = _csrf(client, "/admin/pengguna")
     page = client.get("/admin/pengguna").get_data(as_text=True)
-    assert 'data-confirm="Hapus akun ini?' in page
+    assert (
+        "onsubmit=\"return confirm('Hapus akun ini? Tindakan ini tidak dapat dibatalkan.')\""
+        in page
+    )
     assert ">Hapus</button>" in page
+    assert "RIWAYAT &amp; SIMULASI" in page
+    assert "AUDIT &amp; ALAT" in page
+    assert 'href="/publik"' in page and ">Peta Publik</a>" in page
 
     for user_id in (citizen_id, staff_id):
         response = client.post(

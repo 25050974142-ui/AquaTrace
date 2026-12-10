@@ -41,7 +41,7 @@
                 <div class="form-actions"><button class="button button-core btn-sm" type="submit">Simpan hak akses</button></div>
               </form>
             </details>
-            <form method="post" action="{{ url_for('admin.hapus_pengguna', user_id=user.id) }}" data-confirm="Hapus akun ini? Tindakan ini tidak dapat dibatalkan.">
+            <form method="post" action="{{ url_for('admin.hapus_pengguna', user_id=user.id) }}" onsubmit="return confirm('Hapus akun ini? Tindakan ini tidak dapat dibatalkan.')">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="button button-danger btn-sm" type="submit">Hapus</button>
             </form>

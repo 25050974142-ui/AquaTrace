@@ -444,7 +444,9 @@ def test_map_tile_policy_and_admin_management_workspaces(app):
     assert 'class="admin-kpi-grid"' in dashboard
     assert "Tindakan cepat" in dashboard and "Prioritas terbaru" in dashboard
     assert dashboard.count('class="metric-card"') >= 4
-    assert dashboard.count('class="staff-nav-heading"') == 4
+    assert dashboard.count('class="staff-nav-heading"') == 5
+    assert "RIWAYAT &amp; SIMULASI" in dashboard
+    assert "AUDIT &amp; ALAT" in dashboard
 
     source_page = client.get("/admin/sumber-air").get_data(as_text=True)
     assert 'data-coordinate-picker' in source_page
