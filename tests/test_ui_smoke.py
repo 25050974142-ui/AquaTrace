@@ -93,9 +93,9 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5027" in landing.data
+    assert b"aquatrace.css?v=5028" in landing.data
     assert b"visualisasi.js?v=5009" in landing.data
-    assert b"app.js?v=5013" in landing.data
+    assert b"app.js?v=5014" in landing.data
     assert b"live.js?v=5004" in landing.data
     assert b"cdnjs.cloudflare.com" not in landing.data
     assert b"fonts.googleapis.com" not in landing.data

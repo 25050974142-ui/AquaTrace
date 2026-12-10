@@ -1,5 +1,6 @@
 {% set public_mode = public_search|default(false) %}
 {% set filters = search_filters|default({}) %}
+{% set advanced_open = filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to') %}
 <form class="{% if public_mode %}public-filter{% else %}source-filter-form{% endif %}" method="get" action="{{ search_action }}"
   {% if public_mode %}data-source-filter role="search" aria-label="Filter sumber air"{% endif %}>
   {% if not public_mode %}<div class="admin-source-filter-row filter-grid">{% endif %}
@@ -21,7 +22,7 @@
     </select>
   </div>
   {% if source_verification_statuses %}
-  <div class="field-group">
+  <div class="field-group source-verification-filter">
     <label for="source-verification-status">Status verifikasi</label>
     <select id="source-verification-status" name="status_verifikasi">
       <option value="">Semua status verifikasi</option>
@@ -33,9 +34,12 @@
   {% endif %}
   {% if not public_mode %}
   <div class="actions form-actions admin-source-filter-actions">
-  <details class="admin-filter-disclosure"{% if filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to') %} open{% endif %}>
-    <summary class="button button-outline">Filter lanjutan</summary>
-    <div class="admin-filter-disclosure-panel">
+    <button class="button button-secondary" type="button" data-source-advanced-toggle aria-controls="source-filter-advanced" aria-expanded="{{ 'true' if advanced_open else 'false' }}">Filter lanjutan</button>
+    <button class="button button-core" type="submit">Terapkan</button>
+    <a class="button button-secondary" href="{{ search_action }}">Reset</a>
+  </div>
+  </div>
+  <div id="source-filter-advanced" class="admin-filter-disclosure-panel source-filter-advanced-row" data-source-advanced-panel{% if not advanced_open %} hidden{% endif %}>
   {% endif %}
   {% if public_mode %}
   <div class="status-filter-pills" role="group" aria-label="Filter cepat status kualitas" data-source-quick-filters>
@@ -48,10 +52,10 @@
       Filter lanjutan <span class="material-symbols-outlined public-filter-chevron" data-filter-chevron aria-hidden="true">expand_more</span>
     </button>
     <button class="button button-core" type="submit">Terapkan</button>
-    <a class="button button-ghost" href="{{ search_action }}" data-source-reset>Reset</a>
+    <a class="button button-secondary" href="{{ search_action }}" data-source-reset>Reset</a>
   </div>
   <div class="public-filter-advanced" id="public-filter-advanced" data-filter-advanced
-    {% if not (filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to')) %}hidden{% endif %}>
+  {% if not advanced_open %}hidden{% endif %}>
     <div class="public-filter-advanced-inner filter-grid">
   {% endif %}
   <div class="field-group">
@@ -93,11 +97,6 @@
     </div>
   </div>
   {% else %}
-    </div>
-  </details>
-    <button class="button button-core" type="submit">Terapkan</button>
-    <a class="button button-ghost" href="{{ search_action }}">Reset</a>
-  </div>
   </div>
   {% endif %}
 </form>

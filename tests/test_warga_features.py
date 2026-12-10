@@ -113,6 +113,8 @@ def test_citizen_navigation_report_form_and_map_defaults(tmp_path):
     source_search = client.get("/warga/cari-sumber").get_data(as_text=True)
     assert "Cari sumber air" in source_search
     assert 'class="source-filter-form"' in source_search
+    assert "data-source-advanced-toggle" in source_search
+    assert 'class="field-group source-status-filter"' in source_search
 
 
 def test_sample_submission_tracking_is_idempotent_and_private_to_owner(tmp_path):

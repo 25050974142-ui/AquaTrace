@@ -148,11 +148,17 @@ def test_admin_source_search_shows_labeled_filters_and_grouped_actions(app):
         assert label_markup in page
 
     actions = page.index('<div class="actions form-actions admin-source-filter-actions">')
-    advanced_filter = page.index('<details class="admin-filter-disclosure"', actions)
-    apply_filter = page.index(">Terapkan</button>", advanced_filter)
+    advanced_toggle = page.index("data-source-advanced-toggle", actions)
+    apply_filter = page.index(">Terapkan</button>", advanced_toggle)
     reset_filter = page.index(">Reset</a>", apply_filter)
     actions_end = page.index("</div>", reset_filter)
-    assert actions < advanced_filter < apply_filter < reset_filter < actions_end
+    main_row_end = page.index("</div>", actions_end + len("</div>"))
+    advanced_panel = page.index(
+        'id="source-filter-advanced" class="admin-filter-disclosure-panel source-filter-advanced-row"',
+        main_row_end,
+    )
+    assert actions < advanced_toggle < apply_filter < reset_filter < actions_end < main_row_end < advanced_panel
+    assert 'class="button button-secondary" href="/admin/sumber-air">Reset</a>' in page
 
 
 def test_admin_can_delete_citizen_and_staff_without_losing_related_records(app):

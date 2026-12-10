@@ -1,5 +1,16 @@
 (() => {
   document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("[data-source-advanced-toggle]").forEach((toggle) => {
+      const panelId = toggle.getAttribute("aria-controls");
+      const panel = panelId ? document.getElementById(panelId) : null;
+      if (!panel) return;
+      toggle.addEventListener("click", () => {
+        const opening = toggle.getAttribute("aria-expanded") !== "true";
+        toggle.setAttribute("aria-expanded", String(opening));
+        panel.hidden = !opening;
+      });
+    });
+
     const topbar = document.querySelector(".topbar");
     if (topbar) {
       let scrollUpdateScheduled = false;
