@@ -293,7 +293,7 @@ def test_admin_dashboard_shows_global_counts_and_source_verification_monitor(app
         assert f'data-stat="{metric}" data-value="{count}"' in page_html
     assert "Notifikasi belum dibaca" in page_html
     assert "Verifikasi sumber air" in page_html
-    assert "Ingest perangkat nyata belum aktif" in page_html
+    assert "Data langsung dari perangkat belum aktif" in page_html
 
 
 def test_admin_audit_records_source_location_origin_and_verification_changes(app):

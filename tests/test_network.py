@@ -201,7 +201,7 @@ def test_network_page_shows_empty_state_when_only_osm_sources_are_verified(app):
     assert _login(client, "admin@example.test").status_code == 302
     network_page = client.get("/admin/jaringan").get_data(as_text=True)
     assert "Belum ada titik pantau terverifikasi" in network_page
-    assert "Simpul OSM tidak ditampilkan" in network_page
+    assert "Sumber dari OpenStreetMap belum dimasukkan ke jaringan" in network_page
     assert "Kali Surabaya · simpul OSM di sisi Mlirip" not in network_page
     assert 'data-visual="graph"' not in network_page
 

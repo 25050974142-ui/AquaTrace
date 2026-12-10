@@ -2,7 +2,7 @@
 {% set filters = search_filters|default({}) %}
 <form class="{% if public_mode %}public-filter{% else %}source-filter-form{% endif %}" method="get" action="{{ search_action }}"
   {% if public_mode %}data-source-filter role="search" aria-label="Filter sumber air"{% endif %}>
-  {% if not public_mode %}<div class="admin-source-filter-row">{% endif %}
+  {% if not public_mode %}<div class="admin-source-filter-row filter-grid">{% endif %}
   <div class="field-group source-search">
     <label class="visually-hidden" for="source-search-query">Cari nama sumber</label>
     <span class="source-search-control{% if public_mode %} has-search-icon{% endif %}">

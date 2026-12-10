@@ -10,7 +10,7 @@
   {% if request.endpoint in ("pages.landing", "pages.publik", "warga.sumber_baru", "admin.jaringan", "admin.sumber_air") %}
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet/leaflet.css') }}">
   {% endif %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5025&showcase=1&photos=3&layout=4&admin=1">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/aquatrace.css') }}?v=5026&showcase=1&photos=3&layout=4&admin=1">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Lewati ke konten utama</a>
@@ -26,13 +26,13 @@
           <span class="brand-mark material-symbols-outlined" aria-hidden="true">water_drop</span>
           <span>AquaTrace</span>
         </a>
+        <a class="pill-tab public-map-nav-link {% if request.path.startswith('/publik') %}is-active{% endif %}" href="{{ url_for('pages.publik') }}"{% if request.path.startswith('/publik') %} aria-current="page"{% endif %}>Peta Publik</a>
       </div>
-      <nav class="topbar-actions" aria-label="Akun dan navigasi">
+      <nav class="topbar-actions" aria-label="Menu utama">
         {% if request.endpoint == "pages.landing" %}
           <a class="pill-tab landing-nav-link" href="#fitur">Fitur</a>
           <a class="pill-tab landing-nav-link" href="#alur">Cara kerja</a>
         {% endif %}
-        <a class="pill-tab {% if request.path.startswith('/publik') %}is-active{% endif %}" href="{{ url_for('pages.publik') }}"{% if request.path.startswith('/publik') %} aria-current="page"{% endif %}>Publik</a>
         {% if current_user %}
           <a class="account-name" href="{{ url_for('auth.profile') }}" aria-label="Pengaturan profil {{ current_user.nama }}">{{ current_user.nama }} · Profil</a>
           <a class="notification-nav-link" href="{{ url_for('notifications.index') }}" aria-label="Notifikasi, {{ notification_unread_count }} belum dibaca">

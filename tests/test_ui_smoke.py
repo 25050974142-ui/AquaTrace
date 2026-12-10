@@ -70,6 +70,8 @@ def test_public_routes_render_without_login(app):
         assert client.get(path).status_code == 404
     public_page = client.get("/publik").get_data(as_text=True)
     landing_page = client.get("/").get_data(as_text=True)
+    assert ">Peta Publik</a>" in public_page
+    assert ">Peta Publik</a>" in landing_page
     assert 'class="site-footer"' not in public_page
     assert 'class="site-footer"' not in landing_page
     assert "Perangkat IoT" not in public_page
@@ -91,7 +93,7 @@ def test_public_routes_render_without_login(app):
     assert 'data-email-valid' in register_page and 'name="csrf_token"' in register_page
     landing = client.get("/")
     assert b"cdn.tailwindcss.com" not in landing.data
-    assert b"aquatrace.css?v=5025" in landing.data
+    assert b"aquatrace.css?v=5026" in landing.data
     assert b"visualisasi.js?v=5009" in landing.data
     assert b"app.js?v=5013" in landing.data
     assert b"live.js?v=5004" in landing.data
@@ -108,6 +110,9 @@ def test_public_routes_render_without_login(app):
     assert b'id="fitur"' in landing.data and b'id="alur"' in landing.data
     assert b'data-visual="graph"' not in landing.data
     assert b"Cari Kualitas Air Sekitar" in landing.data
+    assert _login(client, "admin@example.test").status_code == 302
+    admin_page = client.get("/admin/dashboard").get_data(as_text=True)
+    assert ">Peta Publik</a>" in admin_page
     assert b"landing-status-legend" in landing.data
     assert b'href="#landing-map"' not in landing.data
     assert 'id="public-sources"' in public_page
@@ -316,8 +321,8 @@ def test_staff_routes_render_with_api_backed_visualizations(app):
     assert "Telemetri" not in dashboard
     assert "Pantau pekerjaan tertunda dan hasil terbaru" in dashboard
     staff_layout_page = client.get("/admin/simulasi-iot").get_data(as_text=True)
-    assert "Simulasi IoT" in staff_layout_page
-    assert "PETUGAS LAB · SIMULASI SENSOR" in staff_layout_page
+    assert "Simulasi sensor" in staff_layout_page
+    assert "SIMULASI SENSOR · NILAI CONTOH" in staff_layout_page
     for section in (
         "RINGKASAN",
         "ALUR PENGUJIAN",

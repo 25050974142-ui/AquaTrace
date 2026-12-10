@@ -11,26 +11,28 @@
         {% if active.REGULATION_SOURCE %}<p class="message message-info">Referensi verifikasi yang dipilih: {{ active.REGULATION_SOURCE }}. Nilai tetap perlu diperiksa manusia dan tidak membuktikan kepatuhan.</p>{% endif %}
         <form method="post" action="{{ url_for('admin.diagnosis') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label for="threshold-preset">Preset screening (perlu verifikasi)</label>
-          <select id="threshold-preset" data-threshold-preset>
-            <option value="">Pilih preset untuk mengisi nilai</option>
-            {% for preset in presets %}
-            <option value="{{ preset.id }}" data-ph-min="{{ preset.ph_min }}" data-ph-max="{{ preset.ph_max }}" data-turbidity-max="{{ preset.kekeruhan_max_ntu }}" data-tds-max="{{ preset.tds_max_mgl }}" data-chlorine-min="{{ preset.sisa_klorin_min_mgl }}" data-chlorine-max="{{ preset.sisa_klorin_max_mgl }}" data-note="{{ preset.turbidity_note }}">{{ preset.label }}</option>
-            {% endfor %}
-          </select>
+          <div class="field-group">
+            <label for="threshold-preset">Contoh rentang screening (perlu ditinjau)</label>
+            <select id="threshold-preset" data-threshold-preset>
+              <option value="">Pilih contoh rentang</option>
+              {% for preset in presets %}
+              <option value="{{ preset.id }}" data-ph-min="{{ preset.ph_min }}" data-ph-max="{{ preset.ph_max }}" data-turbidity-max="{{ preset.kekeruhan_max_ntu }}" data-tds-max="{{ preset.tds_max_mgl }}" data-chlorine-min="{{ preset.sisa_klorin_min_mgl }}" data-chlorine-max="{{ preset.sisa_klorin_max_mgl }}" data-note="{{ preset.turbidity_note }}">{{ preset.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
           <input id="threshold-preset-id" type="hidden" name="preset" value="">
-          <p class="muted">Preset hanya nilai awal untuk ditinjau. Manusia wajib memeriksa angka dan peruntukannya terhadap Permenkes No. 2 Tahun 2023 dan PP No. 22 Tahun 2021. PP No. 22 Tahun 2021 mengatur TSS, bukan kekeruhan; nilai NTU preset sungai adalah nilai screening internal AquaTrace.</p>
-          <div class="admin-threshold-fields">
-            <label for="ph-min">pH minimum (0–14)</label><input id="ph-min" name="ph_min" type="number" step="any" min="0" max="14" value="{{ active.PH_MIN }}" required>
-            <label for="ph-max">pH maksimum (0–14)</label><input id="ph-max" name="ph_max" type="number" step="any" min="0" max="14" value="{{ active.PH_MAX }}" required>
-            <label for="turbidity-max">Kekeruhan maksimum (NTU)</label><input id="turbidity-max" name="kekeruhan_max_ntu" type="number" step="any" min="0" max="1000" value="{{ active.KEKERUHAN_MAX_NTU }}" required>
-            <label for="tds-max">TDS maksimum (mg/L)</label><input id="tds-max" name="tds_max_mgl" type="number" step="any" min="0" max="5000" value="{{ active.TDS_MAX_MGL }}" required>
-            <label for="chlorine-min">Sisa klorin minimum (mg/L)</label><input id="chlorine-min" name="sisa_klorin_min_mgl" type="number" step="any" min="0" max="5" value="{{ active.SISA_KLORIN_MIN_MGL }}" required>
-            <label for="chlorine-max">Sisa klorin maksimum (mg/L)</label><input id="chlorine-max" name="sisa_klorin_max_mgl" type="number" step="any" min="0" max="5" value="{{ active.SISA_KLORIN_MAX_MGL }}" required>
+          <p class="muted">Contoh rentang hanya nilai awal untuk ditinjau. Periksa angka dan peruntukannya terhadap Permenkes No. 2 Tahun 2023 dan PP No. 22 Tahun 2021. PP No. 22 Tahun 2021 mengatur padatan tersuspensi (TSS), bukan kekeruhan; nilai NTU sungai di sini merupakan nilai screening internal AquaTrace.</p>
+          <div class="admin-threshold-fields filter-grid">
+            <div class="field-group"><label for="ph-min">pH minimum (0–14)</label><input id="ph-min" name="ph_min" type="number" step="any" min="0" max="14" value="{{ active.PH_MIN }}" required></div>
+            <div class="field-group"><label for="ph-max">pH maksimum (0–14)</label><input id="ph-max" name="ph_max" type="number" step="any" min="0" max="14" value="{{ active.PH_MAX }}" required></div>
+            <div class="field-group"><label for="turbidity-max">Kekeruhan maksimum (NTU)</label><input id="turbidity-max" name="kekeruhan_max_ntu" type="number" step="any" min="0" max="1000" value="{{ active.KEKERUHAN_MAX_NTU }}" required></div>
+            <div class="field-group"><label for="tds-max">TDS maksimum (mg/L)</label><input id="tds-max" name="tds_max_mgl" type="number" step="any" min="0" max="5000" value="{{ active.TDS_MAX_MGL }}" required></div>
+            <div class="field-group"><label for="chlorine-min">Sisa klorin minimum (mg/L)</label><input id="chlorine-min" name="sisa_klorin_min_mgl" type="number" step="any" min="0" max="5" value="{{ active.SISA_KLORIN_MIN_MGL }}" required></div>
+            <div class="field-group"><label for="chlorine-max">Sisa klorin maksimum (mg/L)</label><input id="chlorine-max" name="sisa_klorin_max_mgl" type="number" step="any" min="0" max="5" value="{{ active.SISA_KLORIN_MAX_MGL }}" required></div>
           </div>
           <p class="muted">Rentang sisa klorin merupakan nilai screening yang harus diverifikasi terhadap peruntukan dan regulasi yang berlaku.</p>
-          <label for="catatan">Catatan perubahan</label><textarea id="catatan" name="catatan" maxlength="1000" rows="3"></textarea>
-          <button class="button button-core" type="submit">Simpan versi baru</button>
+          <div class="field-group"><label for="catatan">Catatan perubahan</label><textarea id="catatan" name="catatan" maxlength="1000" rows="3"></textarea></div>
+          <div class="form-actions"><button class="button button-core" type="submit">Simpan versi baru</button></div>
         </form>
       </article>
     </details>
@@ -38,9 +40,9 @@
   {% include "partials/_threshold_notice.html" %}
   <section class="admin-table-section" aria-labelledby="threshold-history-title">
     <div class="admin-table-heading"><div><p class="eyebrow">VERSI &amp; AUDIT</p><h2 id="threshold-history-title">Riwayat perubahan</h2></div></div>
-    <div class="admin-table-toolbar" data-admin-table-filter>
-      <label>Cari riwayat<input type="search" data-admin-search placeholder="Versi, catatan, atau pengguna"></label>
-      <label>Catatan<select data-admin-filter-key="note"><option value="">Semua versi</option><option value="dengan-catatan">Dengan catatan</option><option value="tanpa-catatan">Tanpa catatan</option></select></label>
+    <div class="admin-table-toolbar filter-grid" data-admin-table-filter>
+      <label class="field-group"><span class="field-label">Cari riwayat</span><input type="search" data-admin-search placeholder="Versi, catatan, atau pengguna"></label>
+      <label class="field-group"><span class="field-label">Catatan</span><select data-admin-filter-key="note"><option value="">Semua versi</option><option value="dengan-catatan">Dengan catatan</option><option value="tanpa-catatan">Tanpa catatan</option></select></label>
       <span class="muted" data-admin-filter-count aria-live="polite"></span>
     </div>
     {% if history %}
@@ -58,7 +60,7 @@
         </tbody>
       </table>
     </div>
-    {% else %}<p class="muted">Belum ada perubahan. Nilai yang aktif masih menggunakan fallback contoh.</p>{% endif %}
+    {% else %}<p class="muted">Belum ada perubahan. Nilai yang aktif masih menggunakan nilai contoh awal.</p>{% endif %}
   </section>
 </section>
 {% endblock %}

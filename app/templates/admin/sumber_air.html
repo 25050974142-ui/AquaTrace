@@ -6,7 +6,7 @@
     <div>
       <p class="eyebrow">ADMIN · SUMBER AIR</p>
       <h1 id="admin-source-title">Kelola sumber air</h1>
-      <p class="muted">Tinjau asal data, verifikasi, lokasi, dan hasil kualitas sumber.</p>
+      <p class="muted">Periksa asal data dan lokasi, lalu tinjau atau perbarui status pemeriksaan sumber.</p>
     </div>
     <div class="actions">
       <a class="button button-secondary" href="{{ url_for('admin.ekspor_sumber_csv', **export_args) }}">Unduh CSV</a>
@@ -17,31 +17,31 @@
           <h2>Data sumber baru</h2>
           <form method="post" action="{{ url_for('admin.sumber_air') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <label for="new-source-name">Nama</label><input id="new-source-name" name="nama" maxlength="160" required>
-            <label for="new-source-type">Jenis</label><select id="new-source-type" name="tipe" required>
+            <div class="field-group"><label for="new-source-name">Nama sumber</label><input id="new-source-name" name="nama" maxlength="160" required></div>
+            <div class="field-group"><label for="new-source-type">Jenis sumber</label><select id="new-source-type" name="tipe" required>
               {% for tipe in source_types %}<option value="{{ tipe }}">{{ tipe|replace("_", " ")|title }}</option>{% endfor %}
-            </select>
-            <label for="new-source-region">Wilayah</label><select id="new-source-region" name="region_id">
+            </select></div>
+            <div class="field-group"><label for="new-source-region">Wilayah</label><select id="new-source-region" name="region_id">
               <option value="">Tidak ditentukan</option>{% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} · {{ region.level }}</option>{% endfor %}
-            </select>
-            <label for="new-source-lat">Lintang</label><input id="new-source-lat" name="lat" type="number" step="any" min="-90" max="90">
-            <label for="new-source-lng">Bujur</label><input id="new-source-lng" name="lng" type="number" step="any" min="-180" max="180">
+            </select></div>
+            <div class="field-group"><label for="new-source-lat">Lintang</label><input id="new-source-lat" name="lat" type="number" step="any" min="-90" max="90"></div>
+            <div class="field-group"><label for="new-source-lng">Bujur</label><input id="new-source-lng" name="lng" type="number" step="any" min="-180" max="180"></div>
             <div class="source-location-map admin-coordinate-map" data-coordinate-picker role="application" aria-label="Pilih koordinat sumber baru pada peta"></div>
             <p class="geolocation-status" data-coordinate-status role="status" aria-live="polite">Klik peta, geser pin, atau ketik koordinat.</p>
-            <label for="new-source-status">Status terakhir</label><select id="new-source-status" name="status_terakhir" required>
+            <div class="field-group"><label for="new-source-status">Status terakhir</label><select id="new-source-status" name="status_terakhir" required>
               {% for status in source_statuses %}<option value="{{ status }}">{{ status|replace("_", " ")|title }}</option>{% endfor %}
-            </select>
-            <label for="new-source-origin">Asal data</label><select id="new-source-origin" name="sumber_data" required>
+            </select></div>
+            <div class="field-group"><label for="new-source-origin">Asal data</label><select id="new-source-origin" name="sumber_data" required>
               {% for origin in source_data_types %}<option value="{{ origin }}" {% if origin == "laporan" %}selected{% endif %}>{{ origin|replace("_", " ")|upper }}</option>{% endfor %}
-            </select>
-            <label for="new-source-reference">Referensi asal data</label><textarea id="new-source-reference" name="referensi" maxlength="2000" rows="2"></textarea>
-            <button class="button button-core" type="submit">Simpan sumber</button>
+            </select></div>
+            <div class="field-group"><label for="new-source-reference">Referensi asal data</label><textarea id="new-source-reference" name="referensi" maxlength="2000" rows="2"></textarea></div>
+            <div class="form-actions"><button class="button button-core" type="submit">Simpan sumber</button></div>
           </form>
         </article>
       </details>
     </div>
   </header>
-  <p class="muted">Data OSM tidak ditampilkan di daftar ini. Status kualitas mengikuti hasil uji terakhir; sumber yang belum diuji akan ditandai Belum Diuji. Koordinat boleh dikosongkan bila belum diverifikasi. Sumber dengan riwayat, sampel, jaringan, atau data historis terkait tidak dapat dihapus.</p>
+  <p class="muted">Sumber dari OpenStreetMap tidak ditampilkan di daftar ini. Status kualitas mengikuti hasil uji terakhir; sumber yang belum diuji ditandai Belum diuji. Koordinat boleh dikosongkan jika belum dipastikan. Sumber yang sudah memiliki riwayat, sampel, atau koneksi tidak dapat dihapus.</p>
   {% set search_action = url_for("admin.sumber_air") %}{% set public_search = false %}
   {% include "partials/_source_search.html" %}
   <p class="source-result-count">{{ sources|length }} sumber cocok dengan filter.</p>
@@ -88,25 +88,25 @@
                 <summary class="button button-outline btn-sm">Edit</summary>
                 <form method="post" action="{{ url_for('admin.ubah_sumber_air', source_id=source.id) }}" class="admin-row-form">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <label for="source-name-{{ source.id }}">Nama</label><input id="source-name-{{ source.id }}" name="nama" value="{{ source.nama }}" maxlength="160" required>
-                  <label for="source-type-{{ source.id }}">Jenis</label><select id="source-type-{{ source.id }}" name="tipe" required>
+                  <div class="field-group"><label for="source-name-{{ source.id }}">Nama sumber</label><input id="source-name-{{ source.id }}" name="nama" value="{{ source.nama }}" maxlength="160" required></div>
+                  <div class="field-group"><label for="source-type-{{ source.id }}">Jenis sumber</label><select id="source-type-{{ source.id }}" name="tipe" required>
                     {% for tipe in source_types %}<option value="{{ tipe }}" {% if source.tipe == tipe %}selected{% endif %}>{{ tipe|replace("_", " ")|title }}</option>{% endfor %}
-                  </select>
-                  <label for="source-region-{{ source.id }}">Wilayah</label><select id="source-region-{{ source.id }}" name="region_id">
+                  </select></div>
+                  <div class="field-group"><label for="source-region-{{ source.id }}">Wilayah</label><select id="source-region-{{ source.id }}" name="region_id">
                     <option value="">Tidak ditentukan</option>{% for region in regions %}<option value="{{ region.id }}" {% if source.region_id == region.id %}selected{% endif %}>{{ region.nama }} · {{ region.level }}</option>{% endfor %}
-                  </select>
-                  <label for="source-lat-{{ source.id }}">Lintang</label><input id="source-lat-{{ source.id }}" name="lat" type="number" step="any" min="-90" max="90" value="{{ source.lat if source.lat is not none else '' }}">
-                  <label for="source-lng-{{ source.id }}">Bujur</label><input id="source-lng-{{ source.id }}" name="lng" type="number" step="any" min="-180" max="180" value="{{ source.lng if source.lng is not none else '' }}">
+                  </select></div>
+                  <div class="field-group"><label for="source-lat-{{ source.id }}">Lintang</label><input id="source-lat-{{ source.id }}" name="lat" type="number" step="any" min="-90" max="90" value="{{ source.lat if source.lat is not none else '' }}"></div>
+                  <div class="field-group"><label for="source-lng-{{ source.id }}">Bujur</label><input id="source-lng-{{ source.id }}" name="lng" type="number" step="any" min="-180" max="180" value="{{ source.lng if source.lng is not none else '' }}"></div>
                   <div class="source-location-map admin-coordinate-map" data-coordinate-picker role="application" aria-label="Pilih koordinat {{ source.nama }} pada peta"></div>
                   <p class="geolocation-status" data-coordinate-status role="status" aria-live="polite">Klik peta, geser pin, atau ketik koordinat.</p>
-                  <label for="source-status-{{ source.id }}">Status terakhir</label><select id="source-status-{{ source.id }}" name="status_terakhir" required>
+                  <div class="field-group"><label for="source-status-{{ source.id }}">Status terakhir</label><select id="source-status-{{ source.id }}" name="status_terakhir" required>
                     {% for status in source_statuses %}<option value="{{ status }}" {% if source.status_terakhir == status %}selected{% endif %}>{{ status|replace("_", " ")|title }}</option>{% endfor %}
-                  </select>
-                  <label for="source-origin-{{ source.id }}">Asal data</label><select id="source-origin-{{ source.id }}" name="sumber_data" required>
+                  </select></div>
+                  <div class="field-group"><label for="source-origin-{{ source.id }}">Asal data</label><select id="source-origin-{{ source.id }}" name="sumber_data" required>
                     {% for origin in source_data_types %}<option value="{{ origin }}" {% if source.sumber_data == origin %}selected{% endif %}>{{ origin|replace("_", " ")|upper }}</option>{% endfor %}
-                  </select>
-                  <label for="source-reference-{{ source.id }}">Referensi asal data</label><textarea id="source-reference-{{ source.id }}" name="referensi" maxlength="2000" rows="2">{{ source.referensi or "" }}</textarea>
-                  <button class="button button-secondary btn-sm" type="submit">Simpan perubahan</button>
+                  </select></div>
+                  <div class="field-group"><label for="source-reference-{{ source.id }}">Referensi asal data</label><textarea id="source-reference-{{ source.id }}" name="referensi" maxlength="2000" rows="2">{{ source.referensi or "" }}</textarea></div>
+                  <div class="form-actions"><button class="button button-secondary btn-sm" type="submit">Simpan perubahan</button></div>
                 </form>
               </details>
               <form method="post" action="{{ url_for('admin.hapus_sumber_air', source_id=source.id) }}" data-confirm="Hapus sumber air ini?">
@@ -123,7 +123,7 @@
   {% else %}
     {% if request.args %}
     <div class="empty-card"><h2>Tidak ada sumber yang cocok</h2><p>Ubah atau reset beberapa filter untuk melihat sumber lainnya.</p><a class="button button-secondary" href="{{ url_for('admin.sumber_air') }}">Reset filter</a></div>
-    {% else %}<p>Belum ada sumber non-OSM yang terdaftar.</p>{% endif %}
+    {% else %}<p>Belum ada sumber selain OpenStreetMap yang terdaftar.</p>{% endif %}
   {% endif %}
 </section>
 {% endblock %}

@@ -129,6 +129,8 @@ textarea:focus-visible, summary:focus-visible, [role="button"]:focus-visible {
 }
 .topbar-brand { gap: 12px; }
 .topbar-actions { justify-content: flex-end; gap: 8px; }
+.public-map-nav-link { flex: 0 0 auto; border-color: #d7e8ee; color: #075985; background: #f0f9ff; }
+.public-map-nav-link:hover { color: #0c4a6e; background: #e0f2fe; }
 .notification-nav-link { position: relative; min-height: 38px; padding: 6px 10px; border: 1px solid var(--hairline); border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; color: var(--ink-deep); font-size: 11px; font-weight: 750; text-decoration: none; white-space: nowrap; }
 .notification-nav-link > .material-symbols-outlined { font-size: 18px; }
 .notification-count { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-grid; place-items: center; color: white; background: var(--critical); font-size: 10px; }
@@ -4189,7 +4191,8 @@ html, body { overflow-x: clip; }
 .admin-form-panel h2 { margin: 0 0 14px; font-size: 18px; }
 .admin-form-panel form { display: grid; gap: 9px; }
 .admin-form-panel form > label { margin: 2px 0 -5px; }
-.admin-form-panel .button { justify-self: start; margin-top: 5px; }
+.admin-form-panel .form-actions, .admin-row-form .form-actions { margin-top: 0; }
+.admin-form-panel .button, .admin-row-form .button { justify-self: start; }
 .admin-table-toolbar { margin: 14px 0 10px; padding: 12px 14px; border: 1px solid var(--hairline); border-radius: 14px; display: grid; grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(150px, 1fr)) minmax(max-content, .5fr); align-items: end; gap: 10px; background: #fff; }
 .admin-table-toolbar label { min-width: 0; margin: 0; }
 .admin-table-toolbar input, .admin-table-toolbar select { min-height: 40px; }
@@ -4206,7 +4209,7 @@ html, body { overflow-x: clip; }
 .admin-data-table td .source-photo { width: 56px; height: 44px; margin: 8px 0; }
 .admin-data-table .source-provenance { margin: 6px 0 0; font-size: 10px; }
 .admin-data-table .status-badge, .admin-data-table .tag { margin: 2px 3px 2px 0; }
-.admin-row-actions { min-width: 150px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 5px; }
+.admin-row-actions { min-width: 150px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6rem; }
 .admin-row-actions > form { margin: 0; }
 .admin-row-disclosure { min-width: 0; }
 .admin-row-disclosure > summary { display: inline-flex; align-items: center; justify-content: center; }
@@ -4224,10 +4227,10 @@ html, body { overflow-x: clip; }
 .admin-source-filter-row { display: grid; grid-template-columns: minmax(180px, 1.5fr) minmax(130px, 1fr) minmax(145px, 1.1fr) max-content max-content; align-items: end; gap: 10px; }
 .admin-source-filter-row > label { min-width: 0; margin: 0; }
 .admin-source-filter-row input, .admin-source-filter-row select { min-height: 42px; }
-.admin-source-filter-actions { margin: 0; display: flex; align-items: end; gap: 6px; }
+.admin-source-filter-actions { margin: 0; display: flex; align-items: end; gap: .6rem; }
 .admin-source-filter-actions .button { min-height: 42px; padding-inline: 12px; }
 .admin-threshold-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
-.admin-threshold-fields label { align-self: end; margin: 0; }
+.admin-threshold-fields > label { align-self: end; margin: 0; }
 .admin-threshold-fields input { min-width: 0; }
 .map-popup-actions { margin-top: 9px; gap: 6px; }
 .map-popup-actions .button { min-height: 34px; padding: 7px 9px; font-size: 10px; }
@@ -4634,6 +4637,13 @@ html, body { overflow-x: clip; }
 .source-filter-form > .admin-source-filter-row { min-width: 0; }
 .admin-filter-disclosure-panel > .field-group { grid-column: auto; }
 .admin-source-filter-row > .form-actions { grid-column: 1 / -1; }
+.admin-source-filter-actions { margin-top: 0; }
+.admin-form-panel .field-group input,
+.admin-form-panel .field-group select,
+.admin-form-panel .field-group textarea,
+.admin-row-form .field-group input,
+.admin-row-form .field-group select,
+.admin-row-form .field-group textarea { width: 100%; }
 .search-range .field-group { min-width: 0; }
 .search-range .field-group > label { margin: 0; }
 .form-card > form:not(.auth-form) { gap: .85rem; }
@@ -4667,6 +4677,13 @@ html, body { overflow-x: clip; }
 }
 @media (max-width: 479px) {
   .public-guide-steps { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 767px) {
+    .public-map-nav-link { min-height: 34px; padding: 6px 8px; font-size: 10px; }
+    .topbar-brand { min-width: 0; gap: 6px; }
+  }
+  @media (max-width: 479px) {
+    .public-map-nav-link { padding-inline: 7px; font-size: 9px; }
+  }
   .public-guide-step:last-child { grid-column: auto; }
   .public-guide-heading > .button { width: auto; }
   .filter-grid { grid-template-columns: minmax(0, 1fr); }

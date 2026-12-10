@@ -3,28 +3,28 @@
 {% block content %}
 <section class="dashboard admin-management-page" aria-labelledby="admin-regions-title">
   <header class="admin-page-header">
-    <div><p class="eyebrow">ADMIN · WILAYAH</p><h1 id="admin-regions-title">Kelola hierarki wilayah</h1><p class="muted">Provinsi berada di akar; kabupaten/kota menjadi anak provinsi, kecamatan anak kabupaten/kota, dan desa anak kecamatan.</p></div>
+    <div><p class="eyebrow">ADMIN · WILAYAH</p><h1 id="admin-regions-title">Kelola wilayah</h1><p class="muted">Tambahkan dan susun provinsi, kabupaten/kota, kecamatan, serta desa sesuai wilayah induknya.</p></div>
     <details class="admin-add-disclosure">
       <summary class="button button-core">Tambah wilayah</summary>
       <article class="empty-card admin-form-panel">
         <h2>Data wilayah baru</h2>
         <form method="post" action="{{ url_for('admin.wilayah') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label for="new-region-name">Nama</label><input id="new-region-name" name="nama" maxlength="120" required>
-          <label for="new-region-level">Tingkat</label><select id="new-region-level" name="level" required>
+          <div class="field-group"><label for="new-region-name">Nama wilayah</label><input id="new-region-name" name="nama" maxlength="120" required></div>
+          <div class="field-group"><label for="new-region-level">Tingkat wilayah</label><select id="new-region-level" name="level" required>
             {% for level in levels %}<option value="{{ level }}">{{ level|title }}</option>{% endfor %}
-          </select>
-          <label for="new-region-parent">Induk</label><select id="new-region-parent" name="parent_id">
+          </select></div>
+          <div class="field-group"><label for="new-region-parent">Wilayah induk</label><select id="new-region-parent" name="parent_id">
             <option value="">Tanpa induk (provinsi)</option>{% for region in regions %}<option value="{{ region.id }}">{{ region.nama }} · {{ region.level }}</option>{% endfor %}
-          </select>
-          <button class="button button-core" type="submit">Simpan wilayah</button>
+          </select></div>
+          <div class="form-actions"><button class="button button-core" type="submit">Simpan wilayah</button></div>
         </form>
       </article>
     </details>
   </header>
-  <div class="admin-table-toolbar" data-admin-table-filter>
-    <label>Cari wilayah<input type="search" data-admin-search placeholder="Nama wilayah atau induk"></label>
-    <label>Tingkat<select data-admin-filter-key="level"><option value="">Semua tingkat</option>{% for level in levels %}<option value="{{ level }}">{{ level|title }}</option>{% endfor %}</select></label>
+  <div class="admin-table-toolbar filter-grid" data-admin-table-filter>
+    <label class="field-group"><span class="field-label">Cari wilayah</span><input type="search" data-admin-search placeholder="Nama wilayah atau induk"></label>
+    <label class="field-group"><span class="field-label">Tingkat wilayah</span><select data-admin-filter-key="level"><option value="">Semua tingkat</option>{% for level in levels %}<option value="{{ level }}">{{ level|title }}</option>{% endfor %}</select></label>
     <span class="muted" data-admin-filter-count aria-live="polite"></span>
   </div>
   {% if regions %}
@@ -40,15 +40,15 @@
               <summary class="button button-outline btn-sm">Edit</summary>
               <form method="post" action="{{ url_for('admin.ubah_wilayah', region_id=region.id) }}" class="admin-row-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <label for="region-name-{{ region.id }}">Nama</label><input id="region-name-{{ region.id }}" name="nama" value="{{ region.nama }}" maxlength="120" required>
-                <label for="region-level-{{ region.id }}">Tingkat</label><select id="region-level-{{ region.id }}" name="level" required>
+                <div class="field-group"><label for="region-name-{{ region.id }}">Nama wilayah</label><input id="region-name-{{ region.id }}" name="nama" value="{{ region.nama }}" maxlength="120" required></div>
+                <div class="field-group"><label for="region-level-{{ region.id }}">Tingkat wilayah</label><select id="region-level-{{ region.id }}" name="level" required>
                   {% for level in levels %}<option value="{{ level }}" {% if region.level == level %}selected{% endif %}>{{ level|title }}</option>{% endfor %}
-                </select>
-                <label for="region-parent-{{ region.id }}">Induk</label><select id="region-parent-{{ region.id }}" name="parent_id">
+                </select></div>
+                <div class="field-group"><label for="region-parent-{{ region.id }}">Wilayah induk</label><select id="region-parent-{{ region.id }}" name="parent_id">
                   <option value="">Tanpa induk (provinsi)</option>
                   {% for candidate in regions if candidate.id != region.id %}<option value="{{ candidate.id }}" {% if region.parent_id == candidate.id %}selected{% endif %}>{{ candidate.nama }} · {{ candidate.level }}</option>{% endfor %}
-                </select>
-                <button class="button button-secondary btn-sm" type="submit">Simpan perubahan</button>
+                </select></div>
+                <div class="form-actions"><button class="button button-secondary btn-sm" type="submit">Simpan perubahan</button></div>
               </form>
             </details>
             <form method="post" action="{{ url_for('admin.hapus_wilayah', region_id=region.id) }}" data-confirm="Hapus wilayah ini?"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger btn-sm" type="submit">Hapus</button></form>

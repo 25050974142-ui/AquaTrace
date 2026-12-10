@@ -6,39 +6,39 @@
     <div>
       <p class="eyebrow">ADMIN · JARINGAN HULU-HILIR</p>
       <h1 id="admin-network-title">Jaringan Hulu-Hilir</h1>
-      <p class="muted">Tinjau arah koneksi antarsumber dan lokasinya pada diagram maupun peta.</p>
+      <p class="muted">Koneksi hulu-hilir dibuat dari minimal dua titik pantau yang sudah terverifikasi; periksa arahnya pada diagram atau peta.</p>
     </div>
     {% if sources|length >= 2 %}
     <details class="admin-add-disclosure">
       <summary class="button button-core">Tambah koneksi</summary>
       <article class="empty-card admin-form-panel">
-        <h2>Tambah edge berarah</h2>
+        <h2>Tambah koneksi hulu-hilir</h2>
         <form method="post" action="{{ url_for('admin.jaringan') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label for="network-from">Dari</label>
-          <select id="network-from" name="dari_source_id" required><option value="">Pilih sumber asal</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select>
-          <label for="network-to">Ke</label>
-          <select id="network-to" name="ke_source_id" required><option value="">Pilih sumber tujuan</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select>
-          <label for="network-distance">Jarak (km)</label><input id="network-distance" name="jarak_km" type="number" step="any" min="0.000001" required>
-          <button class="button button-core" type="submit">Simpan koneksi</button>
+          <div class="field-group"><label for="network-from">Titik asal (hulu)</label>
+          <select id="network-from" name="dari_source_id" required><option value="">Pilih sumber asal</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></div>
+          <div class="field-group"><label for="network-to">Titik tujuan (hilir)</label>
+          <select id="network-to" name="ke_source_id" required><option value="">Pilih titik tujuan</option>{% for source in sources %}<option value="{{ source.id }}">{{ source.nama }}</option>{% endfor %}</select></div>
+          <div class="field-group"><label for="network-distance">Jarak (km)</label><input id="network-distance" name="jarak_km" type="number" step="any" min="0.000001" required></div>
+          <div class="form-actions"><button class="button button-core" type="submit">Simpan koneksi</button></div>
         </form>
       </article>
     </details>
     {% endif %}
   </header>
   {% if not sources %}
-  <div class="empty-card"><h2>Belum ada titik pantau terverifikasi</h2><p>Simpul OSM tidak ditampilkan pada jaringan ini karena belum jelas sebagai titik pantau. Tambahkan dan verifikasi sumber lapangan atau resmi melalui menu Sumber air.</p></div>
+  <div class="empty-card"><h2>Belum ada titik pantau terverifikasi</h2><p>Sumber dari OpenStreetMap belum dimasukkan ke jaringan karena belum dipastikan sebagai titik pantau. Tambahkan dan verifikasi sumber lapangan atau resmi melalui menu Sumber air.</p></div>
   {% elif not edges %}
-  <div class="empty-card"><h2>Koneksi hulu-hilir belum tersedia</h2><p>Catat koneksi antara sedikitnya dua sumber non-OSM yang sudah diverifikasi agar diagram dan peta dapat ditampilkan.</p></div>
+  <div class="empty-card"><h2>Koneksi hulu-hilir belum tersedia</h2><p>Catat koneksi antara sedikitnya dua titik pantau yang sudah diverifikasi agar diagram dan peta dapat ditampilkan.</p></div>
   {% else %}
   {% set visual_key = "network-graph" %}{% set visual_type = "graph" %}{% set visual_title = "Peta Jaringan Hulu-Hilir" %}{% set visual_caption = "Pilih Diagram Jaringan atau Peta Lokasi. Garis menunjukkan koneksi yang dicatat, bukan jalur sungai terverifikasi." %}{% set visual_api_url = url_for("api.graph_visualization", exclude_osm="1") %}
   {% include "partials/_visualisasi.html" %}
   <p class="muted">Atribusi peta: © OpenStreetMap contributors.</p>
   <section class="admin-table-section" aria-labelledby="network-edges-title">
     <div class="admin-table-heading"><div><p class="eyebrow">KONEKSI TERCATAT</p><h2 id="network-edges-title">Koneksi · arah hulu ke hilir</h2></div></div>
-    <div class="admin-table-toolbar" data-admin-table-filter>
-      <label>Cari koneksi<input type="search" data-admin-search placeholder="Nama sumber atau jarak"></label>
-      <label>Status
+    <div class="admin-table-toolbar filter-grid" data-admin-table-filter>
+      <label class="field-group"><span class="field-label">Cari koneksi</span><input type="search" data-admin-search placeholder="Nama titik pantau atau jarak"></label>
+      <label class="field-group"><span class="field-label">Status verifikasi</span>
         <select data-admin-filter-key="verification">
           <option value="">Semua status</option><option value="terverifikasi">Terverifikasi</option><option value="menunggu">Belum diverifikasi</option>
         </select>
