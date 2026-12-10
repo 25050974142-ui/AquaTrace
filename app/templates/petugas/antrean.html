@@ -5,7 +5,7 @@
   <p class="eyebrow">PETUGAS LAB · ANTREAN UJI</p><h1>Antrean sampel</h1>
   <p class="lead page-guidance">Periksa daftar sampel yang menunggu, lalu pilih sampel berikutnya untuk memulai pengujian.</p>
   <span class="live-indicator" data-live-indicator data-live-state="connecting" aria-live="polite"><span class="live-indicator-dot" aria-hidden="true"></span><span data-live-label>Menghubungkan antrean</span></span>
-  <form method="post" action="{{ url_for('petugas.proses_next') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-core" type="submit">Proses berikutnya</button></div></form>
+  <form class="queue-next-action" method="post" action="{{ url_for('petugas.proses_next') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="form-actions"><button class="button button-core" type="submit">Proses berikutnya</button></div></form>
   <p class="muted">Sampel prioritas diproses lebih dahulu; sampel lain mengikuti waktu masuk. Pencarian hanya menyaring tampilan.</p>
   <div class="queue-filter-tools">
     <form class="lab-filter-form lab-filter-search" method="get" data-live-filter-form>

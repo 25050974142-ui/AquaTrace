@@ -195,8 +195,13 @@ def perbarui_pengguna(user_id):
     if user.role == "admin" and user.aktif and (
         role != "admin" or not aktif
     ):
-        active_admins = User.query.filter_by(role="admin", aktif=True).count()
-        if active_admins <= 1:
+        active_admins = (
+            User.query.filter_by(role="admin", aktif=True)
+            .order_by(User.id)
+            .with_for_update()
+            .all()
+        )
+        if len(active_admins) <= 1:
             flash("Akun admin aktif terakhir tidak dapat dinonaktifkan atau diturunkan.", "error")
             return redirect(url_for("admin.pengguna"))
     before = _audit_snapshot(user, ("role", "aktif"))
@@ -214,6 +219,48 @@ def perbarui_pengguna(user_id):
         )
     db.session.commit()
     flash(f"Hak akses {user.nama} berhasil diperbarui.", "success")
+    return redirect(url_for("admin.pengguna"))
+
+
+@admin_bp.post("/pengguna/<int:user_id>/hapus")
+@role_required("admin")
+def hapus_pengguna(user_id):
+    user = db.session.get(User, user_id)
+    if user is None:
+        abort(404)
+    if user.id == g.user.id:
+        flash("Akun yang sedang digunakan tidak dapat dihapus.", "error")
+        return redirect(url_for("admin.pengguna"))
+    if user.role == "admin" and user.aktif:
+        active_admins = (
+            User.query.filter_by(role="admin", aktif=True)
+            .order_by(User.id)
+            .with_for_update()
+            .all()
+        )
+        if len(active_admins) <= 1:
+            flash(
+                "Admin aktif terakhir tidak dapat dihapus. Tambahkan atau aktifkan admin lain terlebih dahulu.",
+                "error",
+            )
+            return redirect(url_for("admin.pengguna"))
+
+    user_id = user.id
+    role = user.role
+    before = _audit_snapshot(user, ("role", "aktif"))
+    db.session.delete(user)
+    _record_admin_audit(
+        "hapus",
+        "pengguna",
+        user_id,
+        f"Akun pengguna #{user_id} ({role}) dihapus.",
+        before=before,
+    )
+    db.session.commit()
+    flash(
+        "Akun berhasil dihapus. Data sumber, sampel, dan catatan aktivitas terkait tetap disimpan.",
+        "success",
+    )
     return redirect(url_for("admin.pengguna"))
 
 

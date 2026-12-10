@@ -4,7 +4,7 @@
   {% if public_mode %}data-source-filter role="search" aria-label="Filter sumber air"{% endif %}>
   {% if not public_mode %}<div class="admin-source-filter-row filter-grid">{% endif %}
   <div class="field-group source-search">
-    <label class="visually-hidden" for="source-search-query">Cari nama sumber</label>
+    <label class="{% if public_mode %}visually-hidden{% endif %}" for="source-search-query">Cari sumber</label>
     <span class="source-search-control{% if public_mode %} has-search-icon{% endif %}">
       {% if public_mode %}<span class="material-symbols-outlined" aria-hidden="true">search</span>{% endif %}
       <input id="source-search-query" type="search" name="q" value="{{ filters.get('q', '') }}" placeholder="Cari nama sumber…" autocomplete="off"
@@ -12,7 +12,7 @@
     </span>
   </div>
   <div class="field-group source-status-filter">
-    <label class="visually-hidden" for="source-status-filter">Filter berdasarkan status kualitas</label>
+    <label class="{% if public_mode %}visually-hidden{% endif %}" for="source-status-filter">Status kualitas</label>
     <select id="source-status-filter" name="status" {% if public_mode %}data-source-status{% endif %}>
       <option value="">Semua status</option>
       {% for value, label in (("BERSIH", "Bersih"), ("WASPADA", "Waspada"), ("TIDAK_LAYAK", "Tidak layak"), ("BELUM_DIUJI", "Menunggu uji")) %}
@@ -32,6 +32,7 @@
   </div>
   {% endif %}
   {% if not public_mode %}
+  <div class="actions form-actions admin-source-filter-actions">
   <details class="admin-filter-disclosure"{% if filters.get('region_id') or filters.get('tipe') or filters.get('ph_min') or filters.get('ph_max') or filters.get('tds_min') or filters.get('tds_max') or filters.get('kekeruhan_min') or filters.get('kekeruhan_max') or filters.get('date_from') or filters.get('date_to') %} open{% endif %}>
     <summary class="button button-outline">Filter lanjutan</summary>
     <div class="admin-filter-disclosure-panel">
@@ -94,7 +95,6 @@
   {% else %}
     </div>
   </details>
-  <div class="actions form-actions admin-source-filter-actions">
     <button class="button button-core" type="submit">Terapkan</button>
     <a class="button button-ghost" href="{{ search_action }}">Reset</a>
   </div>

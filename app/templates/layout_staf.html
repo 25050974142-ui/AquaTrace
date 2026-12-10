@@ -22,21 +22,15 @@
         <a class="staff-link {% if request.path.endswith('/antrean') %}is-active{% endif %}" href="{{ url_for('petugas.antrean') }}"><span class="material-symbols-outlined" aria-hidden="true">low_priority</span>Antrean sampel</a>
         <a class="staff-link {% if request.path.startswith('/petugas/pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">biotech</span>Pemeriksaan aktif</a>
         <a class="staff-link {% if request.path.startswith('/petugas/hasil') %}is-active{% endif %}" href="{{ url_for('petugas.hasil') }}"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Hasil pengujian</a>
-        <details class="staff-nav-more">
-          <summary><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span> Riwayat &amp; simulasi</summary>
-          <a class="staff-link {% if request.path.startswith('/admin/simulasi-iot') %}is-active{% endif %}" href="{{ url_for('admin.simulasi_iot') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Simulasi sensor</a>
-          <a class="staff-link {% if request.path.startswith('/petugas/riwayat-pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">history</span>Riwayat pemeriksaan</a>
-        </details>
+        <a class="staff-link {% if request.path.startswith('/admin/simulasi-iot') %}is-active{% endif %}" href="{{ url_for('admin.simulasi_iot') }}"><span class="material-symbols-outlined" aria-hidden="true">sensors</span>Simulasi sensor</a>
+        <a class="staff-link {% if request.path.startswith('/petugas/riwayat-pemeriksaan') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_pemeriksaan') }}"><span class="material-symbols-outlined" aria-hidden="true">history</span>Riwayat pemeriksaan</a>
       </div>
       <div class="staff-nav-group">
         <span class="staff-nav-heading">Sistem</span>
         <a class="staff-link {% if request.path == '/admin/notifikasi' %}is-active{% endif %}" href="{{ url_for('notifications.admin_log') }}"><span class="material-symbols-outlined" aria-hidden="true">notifications</span>Log notifikasi</a>
-        <details class="staff-nav-more">
-          <summary><span class="material-symbols-outlined" aria-hidden="true">more_horiz</span> Audit &amp; panduan</summary>
-          <a class="staff-link {% if request.path.startswith('/admin/audit') %}is-active{% endif %}" href="{{ url_for('admin.audit') }}"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Audit aktivitas</a>
-          <a class="staff-link {% if request.path.startswith('/petugas/riwayat-entri') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_entri') }}"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Riwayat entri</a>
-          <a class="staff-link {% if request.path == '/styleguide' %}is-active{% endif %}" href="{{ url_for('pages.styleguide') }}"><span class="material-symbols-outlined" aria-hidden="true">palette</span>Styleguide</a>
-        </details>
+        <a class="staff-link {% if request.path.startswith('/admin/audit') %}is-active{% endif %}" href="{{ url_for('admin.audit') }}"><span class="material-symbols-outlined" aria-hidden="true">fact_check</span>Audit aktivitas</a>
+        <a class="staff-link {% if request.path.startswith('/petugas/riwayat-entri') %}is-active{% endif %}" href="{{ url_for('petugas.riwayat_entri') }}"><span class="material-symbols-outlined" aria-hidden="true">undo</span>Riwayat entri</a>
+        <a class="staff-link {% if request.path == '/styleguide' %}is-active{% endif %}" href="{{ url_for('pages.styleguide') }}"><span class="material-symbols-outlined" aria-hidden="true">palette</span>Styleguide</a>
       </div>
       {% else %}
       <div class="staff-nav-group">

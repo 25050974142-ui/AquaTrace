@@ -326,10 +326,13 @@ textarea:focus-visible, summary:focus-visible, [role="button"]:focus-visible {
 .lab-filter-field { min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
 .lab-filter-field > label { margin: 0; color: var(--ink-deep); font-size: 11px; font-weight: 700; }
 .lab-filter-field input, .lab-filter-field select { width: 100%; min-width: 0; min-height: 42px; }
-.lab-filter-actions { grid-column: 1 / -1; justify-self: end; display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.lab-filter-actions { grid-column: 1 / -1; justify-self: end; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.staff-main .lab-filter-grid .lab-filter-actions { grid-column: auto; justify-self: stretch; margin-top: 1rem; }
 .lab-filter-search { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
 .lab-filter-search .lab-filter-field { flex: 1 1 320px; }
 .lab-filter-search .lab-filter-actions, .lab-filter-single .lab-filter-actions { grid-column: auto; margin-top: 0; }
+.queue-next-action + .muted { margin: .75rem 0; line-height: 1.5; }
+.lab-result-note { margin: .75rem 0; line-height: 1.5; }
 .lab-filter-search-wide { grid-column: span 2; }
 .page-guidance { margin: -12px 0 20px; color: var(--slate); font-size: 14px; line-height: 1.6; }
 .lab-source-select-form { grid-template-columns: minmax(0, 1fr) max-content; align-items: end; }
@@ -4209,8 +4212,10 @@ html, body { overflow-x: clip; }
 .admin-data-table td .source-photo { width: 56px; height: 44px; margin: 8px 0; }
 .admin-data-table .source-provenance { margin: 6px 0 0; font-size: 10px; }
 .admin-data-table .status-badge, .admin-data-table .tag { margin: 2px 3px 2px 0; }
-.admin-row-actions { min-width: 150px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .6rem; }
+.admin-row-actions { min-width: 150px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
 .admin-row-actions > form { margin: 0; }
+.admin-row-actions .button,
+.admin-row-actions .admin-row-disclosure > summary { height: 42px; min-height: 42px; padding: .6rem 1rem; }
 .admin-row-disclosure { min-width: 0; }
 .admin-row-disclosure > summary { display: inline-flex; align-items: center; justify-content: center; }
 .admin-row-form { width: min(440px, calc(100vw - 48px)); margin: 8px 0 0; padding: 14px; border: 1px solid var(--hairline); border-radius: 12px; display: grid; gap: 8px; background: #f8fcfe; }
@@ -4224,11 +4229,12 @@ html, body { overflow-x: clip; }
 .admin-filter-disclosure-panel { position: absolute; z-index: 20; top: calc(100% + 8px); right: 0; width: min(720px, calc(100vw - 40px)); max-height: 70vh; padding: 16px; overflow: auto; border: 1px solid var(--hairline); border-radius: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; background: white; box-shadow: var(--shadow-float); }
 .admin-filter-disclosure-panel > label { margin: 0; }
 .admin-filter-disclosure-panel .search-range { min-width: 0; margin: 0; }
-.admin-source-filter-row { display: grid; grid-template-columns: minmax(180px, 1.5fr) minmax(130px, 1fr) minmax(145px, 1.1fr) max-content max-content; align-items: end; gap: 10px; }
+.admin-source-filter-row { display: grid; grid-template-columns: minmax(180px, 1.5fr) minmax(130px, 1fr) minmax(145px, 1.1fr); align-items: end; gap: 10px; }
 .admin-source-filter-row > label { min-width: 0; margin: 0; }
 .admin-source-filter-row input, .admin-source-filter-row select { min-height: 42px; }
-.admin-source-filter-actions { margin: 0; display: flex; align-items: end; gap: .6rem; }
+.admin-source-filter-actions { margin: 0; display: flex; align-items: end; gap: .5rem; }
 .admin-source-filter-actions .button { min-height: 42px; padding-inline: 12px; }
+.admin-source-filter-actions .admin-filter-disclosure { flex: 0 0 auto; }
 .admin-threshold-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .admin-threshold-fields > label { align-self: end; margin: 0; }
 .admin-threshold-fields input { min-width: 0; }
@@ -4260,6 +4266,8 @@ html, body { overflow-x: clip; }
   .admin-filter-disclosure { min-width: 0; }
   .admin-filter-disclosure-panel { position: static; width: 100%; max-height: none; margin-top: 8px; grid-column: 1 / -1; }
   .admin-source-filter-actions { grid-column: 1 / -1; }
+  .admin-source-filter-actions .admin-filter-disclosure { flex: 1 1 100%; }
+  .admin-source-filter-actions .admin-filter-disclosure > summary { width: 100%; }
   .admin-source-filter-actions .button { flex: 1; }
   .admin-add-disclosure { max-width: 100%; }
 }
@@ -4453,7 +4461,7 @@ html, body { overflow-x: clip; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .6rem;
+  gap: .5rem;
 }
 .staff-main .form-actions > .button {
   width: auto;
@@ -4607,7 +4615,7 @@ html, body { overflow-x: clip; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .6rem;
+  gap: .5rem;
 }
 .form-actions > .button {
   width: auto;
@@ -4620,7 +4628,7 @@ html, body { overflow-x: clip; }
 .filter-grid > .form-actions {
   grid-column: 1 / -1;
   justify-self: end;
-  margin-top: 0;
+  margin-top: 1rem;
 }
 .public-filter .form-actions { margin-top: 0; gap: .5rem; }
 .public-filter-actions {
@@ -4636,8 +4644,8 @@ html, body { overflow-x: clip; }
 .source-filter-form > .field-group { min-width: 0; }
 .source-filter-form > .admin-source-filter-row { min-width: 0; }
 .admin-filter-disclosure-panel > .field-group { grid-column: auto; }
-.admin-source-filter-row > .form-actions { grid-column: 1 / -1; }
-.admin-source-filter-actions { margin-top: 0; }
+.admin-source-filter-actions { margin-top: 1rem; }
+.admin-source-filter-row > .form-actions { grid-column: 1 / -1; justify-self: end; }
 .admin-form-panel .field-group input,
 .admin-form-panel .field-group select,
 .admin-form-panel .field-group textarea,
@@ -4695,7 +4703,7 @@ html, body { overflow-x: clip; }
   .form-actions, .staff-main .form-actions {
     display: grid;
     grid-template-columns: 1fr;
-    gap: .6rem;
+    gap: .5rem;
   }
   .form-actions > .button, .staff-main .form-actions > .button { width: 100%; }
 }

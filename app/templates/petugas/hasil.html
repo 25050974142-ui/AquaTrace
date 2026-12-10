@@ -73,7 +73,7 @@
         <a class="button button-outline" href="{{ url_for('petugas.riwayat_sumber', source_id=result.source_id) }}">Riwayat sumber</a>
       </div>
       {% if result.sumber_data == "publikasi" %}
-      <p class="muted">Hasil publikasi tidak menggunakan alur telaah screening internal.</p>
+      <p class="muted lab-result-note">Hasil publikasi tidak menggunakan alur telaah screening internal.</p>
       {% elif result.diuji_oleh == current_user.id %}
       <p class="muted">Anda adalah pemeriksa hasil ini. Telaah harus dilakukan oleh Admin atau Petugas Lab lain.</p>
       {% else %}

@@ -2,6 +2,7 @@ import json
 import re
 
 import pytest
+from flask import g, get_flashed_messages
 
 from app import create_app, db
 from app.config import thresholds
@@ -11,6 +12,7 @@ from app.models import (
     RiverEdge,
     Sample,
     SystemAuditLog,
+    TestResult,
     User,
     WaterSource,
 )
@@ -130,6 +132,88 @@ def test_admin_user_management_enforces_self_and_last_admin_protection(app):
         user = db.session.get(User, warga_id)
         assert user.role == "petugas_lab"
         assert user.aktif is False
+
+
+def test_admin_can_delete_citizen_and_staff_without_losing_related_records(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        citizen = User.query.filter_by(role="warga").one()
+        staff = User.query.filter_by(role="petugas_lab").one()
+        source_id = WaterSource.query.filter_by(dibuat_oleh=citizen.id).first().id
+        sample_id = Sample.query.filter_by(diajukan_oleh=citizen.id).first().id
+        result_id = TestResult.query.filter_by(diuji_oleh=staff.id).first().id
+        citizen_id = citizen.id
+        staff_id = staff.id
+
+    token = _csrf(client, "/admin/pengguna")
+    page = client.get("/admin/pengguna").get_data(as_text=True)
+    assert 'data-confirm="Hapus akun ini?' in page
+    assert ">Hapus</button>" in page
+
+    for user_id in (citizen_id, staff_id):
+        response = client.post(
+            f"/admin/pengguna/{user_id}/hapus",
+            data={"csrf_token": token},
+            follow_redirects=True,
+        )
+        assert "Akun berhasil dihapus" in response.get_data(as_text=True)
+
+    with app.app_context():
+        assert db.session.get(User, citizen_id) is None
+        assert db.session.get(User, staff_id) is None
+        assert db.session.get(WaterSource, source_id).dibuat_oleh is None
+        assert db.session.get(Sample, sample_id).diajukan_oleh is None
+        assert db.session.get(TestResult, result_id).diuji_oleh is None
+        for user_id in (citizen_id, staff_id):
+            audit = SystemAuditLog.query.filter_by(
+                action="hapus", entity_type="pengguna", entity_id=str(user_id)
+            ).one()
+            assert audit.actor_id is not None
+
+
+def test_admin_cannot_delete_self_or_last_active_admin(app):
+    client = app.test_client()
+    assert _login(client).status_code == 302
+    with app.app_context():
+        current_admin = User.query.filter_by(email="admin@example.test").one()
+        current_admin_id = current_admin.id
+
+    token = _csrf(client, "/admin/pengguna")
+    own_account = client.post(
+        f"/admin/pengguna/{current_admin_id}/hapus",
+        data={"csrf_token": token},
+        follow_redirects=True,
+    )
+    assert "Akun yang sedang digunakan tidak dapat dihapus" in own_account.get_data(
+        as_text=True
+    )
+
+    with app.app_context():
+        current_admin = db.session.get(User, current_admin_id)
+        current_admin.aktif = False
+        last_active_admin = User(
+            nama="Admin Aktif",
+            email="active-admin@example.test",
+            password_hash="not-used",
+            role="admin",
+            aktif=True,
+        )
+        db.session.add(last_active_admin)
+        db.session.commit()
+        last_active_admin_id = last_active_admin.id
+
+    with app.test_request_context(
+        f"/admin/pengguna/{last_active_admin_id}/hapus", method="POST"
+    ):
+        g.user = db.session.get(User, current_admin_id)
+        blocked = app.view_functions["admin.hapus_pengguna"](last_active_admin_id)
+        assert blocked.status_code == 302
+        assert any(
+            "Admin aktif terakhir tidak dapat dihapus" in message
+            for message in get_flashed_messages()
+        )
+        assert db.session.get(User, last_active_admin_id) is not None
 
 
 def test_admin_region_crud_validates_parent_child_and_restricts_delete(app):
