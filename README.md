@@ -1,3 +1,13 @@
+Masalah
+Kualitas air bersih sulit dipantau warga secara cepat dan transparan. Hasil uji laboratorium tersebar, tidak ada satu tempat untuk melihat status kelayakan sumber air di sekitar, dan pencemaran di hulu sulit dilacak dampaknya ke hilir.
+
+Tujuan
+Menyediakan aplikasi web yang membantu warga melaporkan sumber air, mengajukan sampel uji, melihat antrean dan status kelayakan, serta melacak jaringan hulu-hilir berdasarkan ambang baku mutu Permenkes No. 2 Tahun 2023, untuk mendukung SDG 6 (Air Bersih dan Sanitasi Layak).
+
+Solusi
+AquaTrace — aplikasi web multi-user (warga, petugas lab, admin) dengan diagnosis otomatis berdasarkan pH, kekeruhan, dan TDS, antrean sampel, riwayat uji, dan peta jaringan hulu-hilir. Enam struktur data (Stack, Queue, Linked List, Rekursi, Tree, Graph) diimplementasikan dari nol untuk operasi-operasi inti aplikasi.
+
+
 # AquaTrace
 
 AquaTrace adalah aplikasi web untuk pelaporan sumber, antrean dan diagnosis
